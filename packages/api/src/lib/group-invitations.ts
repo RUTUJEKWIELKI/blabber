@@ -37,7 +37,7 @@ const eligible = Prisma.sql`
   )
 `;
 
-export async function queueGroupInvitations(tx: Query, conversationId: string, inviterId: string, recipientIds: string[]) {
+export async function queueGroupInvitations(tx: Query, conversationId: string, inviterId: string, recipientIds: string[], wide16 = false) {
   const ids = [...new Set(recipientIds)].filter(id => id !== inviterId).sort().slice(0, 100);
   if (!ids.length) return;
   // Serialize sender budget, recipient capacity, and preference changes. Stable
@@ -68,7 +68,7 @@ export async function queueGroupInvitations(tx: Query, conversationId: string, i
     LIMIT LEAST(
       (SELECT greatest(0,20-count(*)) FROM "conversation_join_request"
         WHERE "inviterId"=${inviterId} AND "createdAt" > ${utcNow}-INTERVAL '24 hours'),
-      COALESCE((SELECT greatest(0,4-
+      COALESCE((SELECT greatest(0,(CASE WHEN ${wide16} THEN incommon_native_v3_owner_limit(r."conversationId") ELSE 4 END)-
         (SELECT count(*) FROM "conversation_participant" p WHERE p."conversationId"=r."conversationId" AND p.status='active')-
         (SELECT count(*) FROM "conversation_join_request" q WHERE q."conversationId"=r."conversationId" AND q.status='pending' AND q."expiresAt">${utcNow}))
         FROM (SELECT "conversationId" FROM "native_mls_required" UNION ALL SELECT "conversationId" FROM "native_mls_existing_required") r
@@ -98,7 +98,7 @@ export async function listGroupInvitations(db: Query, recipientId: string) {
   return rows.map(row => ({ ...row, expiresAt: row.expiresAt.toISOString() }));
 }
 
-export async function respondToGroupInvitation(tx: Query, recipientId: string, id: string, action: "accept" | "decline") {
+export async function respondToGroupInvitation(tx: Query, recipientId: string, id: string, action: "accept" | "decline", wide16 = false) {
   await tx.$queryRaw`SELECT id FROM "user" WHERE id=${recipientId} FOR NO KEY UPDATE`;
   // Every terminal case (decline, expired, unavailable, already consumed,
   // wrong recipient) has the same response and never grants membership.
@@ -124,7 +124,7 @@ export async function respondToGroupInvitation(tx: Query, recipientId: string, i
         AND (NOT incommon_native_existing_frozen(c.id) OR EXISTS (SELECT 1 FROM "native_mls_existing_required" n WHERE n."conversationId"=c.id))
         AND ((NOT EXISTS (SELECT 1 FROM "native_mls_required" n WHERE n."conversationId"=c.id)
           AND NOT EXISTS (SELECT 1 FROM "native_mls_existing_required" n WHERE n."conversationId"=c.id))
-          OR (SELECT count(*) FROM "conversation_participant" p WHERE p."conversationId"=c.id AND p.status='active')<4)
+          OR (SELECT count(*) FROM "conversation_participant" p WHERE p."conversationId"=c.id AND p.status='active') < CASE WHEN ${wide16} THEN incommon_native_v3_owner_limit(c.id) ELSE 4 END)
       ON CONFLICT ("conversationId","userId") DO NOTHING RETURNING "conversationId"
     ), consumed AS (
       UPDATE "conversation_join_request" q SET status='closed',"updatedAt"=${utcNow}

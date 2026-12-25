@@ -9,7 +9,7 @@ import { nativeMlsHistoryArchivePilotEnabled, registerNativeMlsHistoryArchive } 
 import { registerNativeMlsDmPilot } from "./native-mls-dm";
 import { nativeMlsDmV2PilotEnabled, registerNativeMlsDmV2Pilot } from "./native-mls-dm-v2";
 import { nativeMlsMediaV2Store, nativeMlsMediaV3Store, registerNativeMlsMediaV2, registerNativeMlsMediaV3 } from "./native-mls-media";
-import { nativeMlsDmV3PilotEnabled, nativeMlsCutoverPilotEnabled, registerNativeMlsDmV3Pilot } from "./native-mls-dm-v3";
+import { nativeMlsWide16PilotEnabled, nativeMlsDmV3PilotEnabled, nativeMlsCutoverPilotEnabled, registerNativeMlsDmV3Pilot } from "./native-mls-dm-v3";
 import { parseOrigins } from "@blabber/auth";
 import { fastifyTrustProxy, resolveClientIp } from "@blabber/api/lib/client-ip";
 import { isPublicInvitePreviewCurrent, readInvitePreviewMetadata, readPublicInvitePreview } from "@blabber/api/lib/public-invite-preview";
@@ -156,7 +156,7 @@ if (nativeDeviceOrigin && nativeMlsHistoryArchivePilotEnabled(process.env, nativ
 });
 
 if (nativeDeviceOrigin && nativeMlsDmV3PilotEnabled(process.env, nativeDeviceOrigin)) {
-  const nativeOptions={db,origin:nativeDeviceOrigin,
+  const nativeOptions={db,origin:nativeDeviceOrigin,wide16Enabled:nativeMlsWide16PilotEnabled(process.env,nativeDeviceOrigin),
     session: async (req:import("fastify").FastifyRequest) => {
       const current = await auth.api.getSession({ headers: fromNodeHeaders(req.headers), query: { disableCookieCache: true } });
       return current ? { userId: current.user.id, sessionId: current.session.id } : null;
@@ -384,7 +384,9 @@ registerInvitePreviewRoutes(fastify, configuredOrigins[0]!, {
 
 // Public share/embed surfaces (Discord/Facebook/X crawlers, oEmbed, iframes).
 // CORS_ORIGIN is the web origin, BETTER_AUTH_URL is this server's public origin.
+const publicEmbedBudget = createSharedRateLimiter({ name: "public-rich-embed", limit: 120, windowMs: 60_000 });
 registerEmbedRoutes(fastify as never, {
+  allow: publicEmbedBudget.allow,
   db: db as never,
   webOrigin: configuredOrigins[0]!, // parseOrigins guarantees non-empty
   serverOrigin: authOrigin,

@@ -18,6 +18,7 @@ model NativeMlsV3Generation {
   previousRosterHash String?
   coordinatorOwnerId String
   coordinatorDeviceId String
+  capacityTier String @default("base8")
   ownerCount Int
   leafCount Int
   rosterHash String
@@ -122,4 +123,12 @@ model NativeMlsV3Challenge {
   @@index([sessionId])
   @@index([conversationId])
   @@map("native_mls_v3_challenge")
+}
+
+/// Explicit operator-controlled admission of wider already-converted groups.
+model NativeMlsV3CapacityPolicy {
+  id String @id
+  enabled Boolean @default(false)
+
+  @@map("native_mls_v3_capacity_policy")
 }

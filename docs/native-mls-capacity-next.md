@@ -1,180 +1,41 @@
-# Native MLS capacity: next independent release gate
+# Native MLS group capacity: local candidate and remaining gates
 
-**Current limit is an Incommon application limit, not a measured Wire limit.**
-The existing-policy candidate must remain unchanged while its browser
-acceptance runs. No capacity flag, production migration or browser run was
-performed in this investigation. Expand only in a subsequent local-only stage.
+**Status: implemented for a bounded, local test configuration, not deployed or independently audited.** The application uses the existing `@wireapp/core-crypto@12.0.0` integration. These are Incommon admission limits, not a measured limit of MLS or the SDK. No change here encrypts old plaintext, grants a new member access to old history or turns on production messaging.
 
-## 1. Evidence from the pinned implementation
+## 1. Which groups qualify?
 
-* `@wireapp/core-crypto@12.0.0`, installed
-  `dist/corecrypto.d.ts`, exposes actual SDK
-  `addClientsToConversation`, `removeClientsFromConversation`,
-  `updateKeyingMaterial`, `commitPendingProposals`,
-  `decryptMessage`, `processWelcomeMessage`,
-  `conversationEpoch`, `getClientIds`, `getDeviceIdentities` and
-  `exportSecretKey`. Commit bundles have a commit, optional Welcome,
-  GroupInfo and optional encryptedMessage. The SDK distinguishes application
-  messages, commits and proposals; commit results include authenticated
-  WireIdentity, isActive and possibly buffered messages. Its documented
-  transaction/own-commit merge semantics must be honored. No published
-  maximum supported browser group size was established by this inspection.
-* Current app V3 intentionally seals one exact roster at epoch 1 and
-  replaces the generation on membership change. Actual prior mounted
-  acceptance used 3 owners/4 leaves. The older isolated
-  `experiments/native-mls-delivery/browser/smoke.mjs` includes a genuine
-  remove/consumeCommit test using the maintained library; that fixture's
-  simpler authorization is not the application dynamic-group protocol.
-* [MLS RFC 9420](https://www.rfc-editor.org/rfc/rfc9420.html) specifies the
-  ratchet tree, per-recipient encrypted group secrets in a Welcome and
-  epoch-bound exporter. [MLS Architecture RFC 9750](https://www.rfc-editor.org/rfc/rfc9750.html)
-  describes one-use KeyPackage distribution and delivery/application
-  policy. These support the architecture, not an Incommon throughput,
-  capacity or security assertion.
+| Conversation | Owners / selected devices | Result |
+|---|---|---|
+| Eligible private DM | 2 owners, 1–2 devices each | Existing `base8` behavior. |
+| Eligible group, ordinary-size | 2–4 owners, 1–2 devices each (8 total maximum) | Existing `base8` signed request; no tier field on the wire. |
+| Ordinary, private, **previously converted** mandatory group with the physical plaintext fence | 5–8 active owners, 1–2 devices each (16 total maximum) | Can select `wide16` on a **new** generation only when all gates below are enabled. |
+| Converted group with 9+ active owners | Unsupported | Keep membership and the legacy archive's access rules. Sending stays locked; do not silently remove people, split the group or use plaintext. |
+| Native-required **at birth**, historical voluntary cutover, public channel, Space/Project-linked chat, Matrix chat | **Not eligible for the wider tier** | The wider limits cannot admit these conversations or change their separate policies. |
 
-### Current concrete ceilings
+“Owner” here means the account associated with a selected device, not the group administrator role. Directory enrollment and selection are different: at most 8 enrolled candidates per owner, but only 1–2 selected leaves per owner. The signed request must represent every eligible active account. Adding a person is not consent to an encrypted generation.
 
-| Layer | Enforced today |
-|---|---|
-| Server V3 | accepted human owners 2–4 (DM exactly 2), 1–2 selected leaves/owner, total 2–8, up to 8 enrolled candidate devices/owner |
-| Browser | selected max 8; directory max 4 owners, 32 peer records; exact SDK roster check hardcoded max 7 peers |
-| SQL V3 | ownerCount 2–4, leafCount 2–8, unique group/receipt/leaf keys, fixed epoch 0/1, seq 0–512, generations 1–8 |
-| Historical cutover | archive audience 2–4, activation leaves 2–8, all signed proof; independent of mandatory-policy archive |
-| Quota | 8 native V3 histories per owner, 8 generation allocations per history, 512 events/generation (incl initial commit), local retained cache 500, initial local window 50 |
-| Opaque wire | each KeyPackage/commit/Welcome/application max 65,536 decoded bytes or 87,382 canonical Base64URL chars; execute payload max 177,000 chars, request body 185,000 bytes; SQL column checks mirror blob limit |
-| Media | one opaque object/message, max 3 MiB; owner and room 64 objects/64 MiB, pending 8, lifetime 512; upload/download ACL independent |
-| Proof | V3 IP720 and owner220 per minute, 8 outstanding device challenges, 2-minute challenge TTL; current 15-second foreground poll is scoped status/read/final status (~6 HTTP requests, not independent device check/complete) |
+### Independent opt-ins and compatibility
 
-**Synthetic byte bound (ran Node locally, no SDK/browser/DB):** a maximal
-65,536-byte zero-filled *opaque placeholder* encodes to 87,382 Base64URL
-characters. Serialization with real field names, 255-char owner and
-conversation IDs, 32-byte digests and 64-byte signature gives maximal
-two-blob commit inner 174,963 bytes, outer execute body 175,821 bytes.
-Headroom under present inner/outer caps: 2,037 and 9,179 bytes. Max-size
-claim response for 7 packages = 612,696 bytes; 15 = 1,312,904 bytes.
-A sampled 16-envelope read JSON shape with a maximum-sized initial Welcome
-= 1,487,682 bytes before optional attachment references (allow additional
-bounded metadata). One run of 100 warmed local JSON.parse samples on these synthetic
-claim responses: 8 leaves p50/p95 0.112/0.241 ms, 16 leaves
-0.264/0.482 ms. These are size/math and single-process JSON parse
-measurements, **not real MLS Welcome sizes, browser runtime, network or
-production performance**. Run actual SDK fixture below before changing
-wire limits. A server retaining 512 maximal envelopes plus one Welcome
-could store about 44.83 MB of encoded blob columns per generation before
-indexes/metadata; 8 generations about 358.6 MB, 8 such histories about
-2.87 GB associated with an owner (group ciphertext is shared, not stored
-again for every member). This worst case is why numerical history caps
-cannot simply be multiplied. At 16 foreground leaves the present poll
-cadence implies up to ~384 proof requests/min for the group, before setup,
-retries or sends; shared fixture IP720 and owner budgets are finite,
-and every operation currently locks all current owner rows.
+* **Server:** `E2EE_NATIVE_MLS_V3_CAPACITY_16_PILOT=true` in addition to the `DEVICE`, `DM`, `DM_RESTART`, `GROUP`, `REQUIRED` and `EXISTING_POLICY` native MLS pilots. `NODE_ENV` must be `test` or `development`; hosted Vercel production/preview is denied. The exact configured and allowed `E2EE_NATIVE_MLS_WEB_ORIGIN` must be an admitted localhost/127.0.0.1 origin. Matrix conversation cutover cannot also be selected. See `nativeMlsWide16PilotEnabled` in [`native-mls-dm-v3.ts`](../apps/server/src/native-mls-dm-v3.ts) for the executable gate.
+* **Database:** the [additive migration](../packages/db/prisma/migrations/20261225030000_native_mls_group_capacity_tier/migration.sql) makes existing generations `base8`, and creates the singleton `native_mls_v3_capacity_policy(id='wide16', enabled=false)`. Applying it does **not** freeze/convert chats, enable this policy, or enable any environment flag. The locked server reads this policy and verifies the physical conversion marker and current conversation eligibility. DB triggers independently bound new admissions and generation creation.
+* **Browser:** `VITE_E2EE_NATIVE_MLS_V3_CAPACITY_16_PILOT=true` plus the web DM, restart, group, mandatory and existing-policy pilot flags, on an admitted local origin. A build flag is not an entitlement. The authenticated status operation advertises `wide16Available:true` for an eligible group only; once selected, a wider generation exposes `capacityTier:"wide16"`. A normal authenticated conversation response may provide a display-only `nativeWide16Available:true` hint. A browser same-origin GET may omit `Origin`; an explicit `Sec-Fetch-Site: same-origin` allows this read-only hint for an authenticated accepted member but never authorizes an invite, acceptance or other write. Foreign, missing-both and ambiguous headers do not get this exception.
+* **Protocol:** the wider creation request explicitly signs `capacityTier:"wide16"` along with the exact selected device IDs, receipt, predecessor and `nativeRequiredLegacyPolicy`. Base-size requests omit the tier. Existing checks still require all selected device consents, valid bound packages and unanimous confirmation of the exact group state before delivery. Neither updating a flag nor a larger selection can enlarge an old generation. With an incompatible build or a gate disabled there is no fallback to legacy sending. A retained 9+ roster is not published as usable.
+* **Membership:** privacy and invitation acceptance still apply. In eligible converted groups, pending invitations reserve seats, and ordinary moderator removals and device revocations invalidate the selected generation. Survivors explicitly reestablish a fresh generation; there is no in-place MLS rekey in this candidate. After real removals reduce the roster to four accounts, the survivors can establish a new `base8` generation even if the wide gate is off. Losing access now cannot erase copies a device already received.
 
-## 2. First practical follow-up: 8 owners / 16 leaves, sealed V3 only
+## 2. Evidence and limits
 
-Add separate default-OFF local capacity policy for **new generations**
-(e.g. `E2EE_NATIVE_MLS_V3_CAPACITY_16_PILOT` and matching web flag plus
-durable DB admission/tier). Existing small generations remain readable
-with their original scope and capacity; old clients cannot create or
-silently downgrade larger ones. Keep fixed epoch=1, existing 8 generation/
-history and 512 event quotas, existing 2 devices per selected owner and
-up to 8 actual enrolled candidates per owner, no new protocol or split
-room. Only already-migrated mandatory private human groups initially:
-historical voluntary cutover limits stay unchanged unless separately
-migrated/tested; no bypass of birth/ordinary membership guards. Existing
-groups larger than supported keep their old server-readable archive and
-all current members, with sending locked, never force removal or split.
+| Check | What it establishes | What it does not establish |
+|---|---|---|
+| Clean PostgreSQL 16.16 + Prisma | 52 migrations applied; second deploy had none pending; schema diff found no differences. | Safe application to a production database of unknown size/traffic or readiness for cutover. |
+| [`native-mls-capacity.pg.test.ts`](../apps/server/src/native-mls-capacity.pg.test.ts) on PostgreSQL 16.16 and Fastify | Explicit invitation/acceptance from five to eight members; denied ninth owner, 17th leaf, unsigned tier or missing final confirmation; generations at 8 owners/16 devices, 8/15 after revocation, then 4 owners/base8 after ordinary removals. Each independently activates and exchanges opaque application bytes both ways. Revoked/removed devices lose relay access and late joiners do not gain archive access. | This **control-plane** test signs operations using per-device keys but uses opaque fixture bytes. It does not show real MLS encryption/decryption or prove cryptographic strength. |
+| [`native-mls-dm-v3.test.ts`](../apps/server/src/native-mls-dm-v3.test.ts), server and API TypeScript | All six local gate/read-hint tests passed, including denial with a missing flag or hosted production/preview. Server and API type checks passed. | Independent security review or support on real phones. |
+| [`native-mls-wide-browser.mjs`](../apps/server/test/native-mls-wide-browser.mjs), [`native-mls-cutover.yml`](../.github/workflows/native-mls-cutover.yml) | In a separate local Chromium run, eight signed-in accounts enrolled 16 distinct browser devices; all 16 decrypted messages sent in both directions through canonical Messages. This is the Wire text round-trip, not the opaque SQL fixture. See the run for any additional assertions. | Merely adding the fixture or a green unrelated workflow is not evidence that the wide-browser test ran, nor is a single environment a production load test. |
 
-Exact touchpoints:
+**Unchanged ceilings:** sealed V3 epoch 0/1; eight generation allocations per history, eight histories per owner, 512 events/generation (including the initial commit), 16 events per relay read, 500 retained local entries. Historical voluntary cutover stays 2–4 owners, up to 8 activation leaves. Each opaque wire artifact is capped at 65,536 decoded bytes. One encrypted attachment per application message remains optional, with its own 3 MiB size cap, private store, signed authorization and quotas. Overflow fails closed rather than truncating the object. Per-owner and per-IP rate limits, fresh-origin/session/roster checks and outstanding challenge limits remain in force.
 
-1. `packages/db/prisma/schema/native-mls-v3.prisma` and additive
-   migration following `20261224220000_native_mls_group_candidate`:
-   immutable per-generation capacity tier/maximums, default 4/8 for
-   existing rows. Replace/explicitly name ownerCount and leafCount CHECKs
-   with tier-bounded 4/8 or 8/16. Preserve unique actual leaves, no
-   duplicate keys, 1–2 leaves per owner, exact head/previous/receipt and
-   membership equality checks in `incommon_guard_native_v3_head`/member
-   guards. DB policy validates larger generation admission; never
-   update existing roster/tier to enlarge a group. Verify migration
-   against actual pg_constraint names. Add conditional active admission
-   cap for *new* members in
-   `incommon_guard_existing_new_members` (current 4 limit), not a
-   restriction on existing oversized members/role/removal; preserve
-   birth and historical cutover guards unless explicit separate gate.
-2. `apps/server/src/native-mls-dm-v3.ts`: derive per-generation/tier
-   maximums from trusted policy, require exact accepted roster (DM=2,
-   group≤8 for enabled eligible mode), exact all-device count, sorted
-   selected IDs≤16, directory max 8 owners/8 candidates each (up to 56
-   peer candidates for other 7 owners), package/approval list strict
-   bounds 15/32 and current signature, expiry, one-use and actual
-   owner/device checks. Signed request and roster hash remain exact;
-   include tier/protocol selection in signed creation intent if changed.
-   Preserve legacy policy predecessor binding and no historical close
-   vote for mandatory threads. Existing small-generation request
-   transcripts remain valid under their original version/tier. Keep
-   capability/status consistent with DB gate and physical plaintext
-   fence. Do not accept client-chosen cap. Make `cutoverAvailable`
-   explicitly false for larger candidate if historic-cutover guard is
-   not extended.
-3. `apps/web/src/lib/e2ee/native-group.ts`,
-   `native-group-generation.ts`, `native-dm-device.mjs`:
-   introduce hard safe max16 leaves, validated server tier and exact
-   per-generation cap, selected array≤16, eligibleMembers≤8,
-   peerDevices≤56/64 absolute bound, package/approved/consent arrays
-   ≤15/16/32. Update hardcoded `assertRoster(peers.length <= 7)` only
-   with explicit scope-bound limit; verify every actual MLS client
-   credential/thumbprint, no relaxed pinning, and unanimous signed
-   exporter confirmation for all selected leaves. Existing local ledger
-   lineage, exact bound policy request, journals and Web Lock persist.
-   Show actual verified status, not merely bigger directory or 16
-   approvals without local SDK validation.
-4. `native-required-thread.tsx`, `native-group-panel.tsx`,
-   `packages/api/src/routers/chat.ts` (invite active+reserved cap),
-   `packages/api/src/lib/group-invitations.ts`: derive same authoritative
-   invitation/active cap; retain all historic members and archive ACL.
-   Existing 5–8 owner policy-converted group becomes eligible only with
-   flag/tier. UI groups by account, visible all selected leaves/consent
-   counts, explicit independent fingerprint field per device, compact
-   scroll/paged directory, no auto-selection except local device. i18n
-   26 locales including capacity difference; older builds fail closed.
-5. Keep actual 64 KiB opaque cap until measured SDK artifacts. At larger
-   roster aggregate Welcome has per-added-member secrets and ratchet-tree
-   material; it may grow, and Wire API does not expose a documented cap.
-   Fixture first measures real commit and serialized Welcome; if either
-   exceeds caps, stop rather than truncate/reassemble a cryptographic
-   object or auto-enable all groups. If truly necessary separately design
-   bounded opaque commit/Welcome attachment storage with signed digest,
-   exact current scope/recipient ACL, atomic reference to ordered commit,
-   per-object/room/account byte quotas and no plaintext; do not broaden
-   generic Fastify bodyLimit or all SQL envelope sizes. Retain one-use
-   KeyPackage TTL; generate after all consent, no stale package reuse.
+**Do not extrapolate performance:** 15 *maximum-sized* packages alone can exceed 1 MiB encoded. Simultaneous foreground polling, full-group proof validation and initial synchronization on slow devices still need capacity measurements. Capture real Welcome/package sizes, client memory, lock waits, end-to-end send/catch-up latency and failure rates under realistic network/storage conditions. Do not remove admission or device checks to obtain a better benchmark. A real production deployment additionally needs supported-target/browser tests, a rollout and rollback procedure that preserves plaintext fences, storage and recovery review, corresponding-source/license review and independent security review.
 
-### Real verification plan, not completed
-
-Run a disposable PostgreSQL16 + real Fastify/Better Auth + same pinned Wire
-WASM local browser fixture with 8 synthetic accounts and 2 independently
-enrolled device contexts each. Keep no existing accounts or external
-requests. Start with 2,4,8 then 16 selected leaves; sequentially enroll
-and compare genuine local device fingerprints across isolated contexts
-(the test runner simulates an independent channel, not server-derived
-approval), prepare actual real packages, exact all consent, one aggregate
-Welcome and verify actual group ID/cipher suite/leaf count/identity +
-exporter tag on **every** independent leaf. Record actual package sizes,
-commit+Welcome sizes, serialized response bytes, OPFS/IDB storage, heap,
-SDK initialization/add/join/verify durations, per-operation p50/p95 at
-known fixture load, DB locks/retry codes/429 and proof-endpoint counts.
-Use foreground batches and genuine rate budgets, no disabling checks;
-local fixture can keep accounts offline until their action. Include
-8 owners with original old archive converted by mandatory policy,
-5-owner initial existing group, 8-owner group, 9 owners/17 leaves
-rejected, omit any one leaf/owner, duplicate key, stale/invalid package,
-wrong independent pin, delayed package, swapped signed roster, lost
-ACK/reload, two coordinator attempts, removal and replacement device,
-old pre-policy/old-generation ciphertext inaccessible, new text and
-encrypted file genuine roundtrip. Test all 16 text directions with
-at least one recipient offline/catchup, desktop and physical browser
-mobile constraints. OFF build no Wire executable artifact, policy fence
-still permanent. No '16 supported' claim until the above actual run
-passes independently.
+The sections below describe **future protocol and operational work**, not features unlocked by `wide16`.
 
 ## 3. Dynamic membership and long-lived keys: separate protocol stage
 
@@ -236,7 +97,7 @@ immutable proof verification only after measuring and caching exact
 already-verified signed bytes/pinned key/epoch, never cache authority or
 skip current account/session/member/revocation checks.
 
-Versioned IndexedDB storage:
+Additional history/recovery release criteria (local journal work is tracked separately in [scalable history](native-mls-scalable-history.md)):
 * journal metadata cursor/phase/head/nonextractable cache key, exact
   unobserved outbox receipts; encrypted timeline rows keyed protocol,
   owner/device/conversation/generation/roster/epoch/seq. Atomic IDB

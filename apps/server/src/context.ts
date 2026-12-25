@@ -1,6 +1,6 @@
 import { parseOrigins } from "@blabber/auth";
 import { nativeMlsDevicePilotOrigin } from "./native-mls-device";
-import { nativeMlsRequiredPilotEnabled } from "./native-mls-dm-v3";
+import { nativeMlsRequiredPilotEnabled, nativeMlsWide16RequestCapabilities } from "./native-mls-dm-v3";
 import { webOrigins } from "./env.server";
 import type { Context as ApiContext } from "@blabber/api/context";
 import { resolveClientIp } from "@blabber/api/lib/client-ip";
@@ -20,10 +20,15 @@ export async function createContext({ req }: CreateFastifyContextOptions): Promi
   const headers = fromNodeHeaders(req.headers);
   const session = await auth.api.getSession({ headers });
   const nativeOrigin = nativeMlsDevicePilotOrigin(process.env, parseOrigins(webOrigins));
+  const wide = nativeMlsWide16RequestCapabilities(process.env, nativeOrigin, {
+    authenticated: Boolean(session?.user?.id), method: req.method, origin: req.headers.origin, fetchSite: req.headers["sec-fetch-site"],
+  });
   return {
     db,
     session,
     authCapabilities,
+    nativeWide16: wide.write,
+    nativeWide16ReadHint: wide.read,
     nativePrivateChatRequired: Boolean(nativeOrigin && req.headers.origin === nativeOrigin && nativeMlsRequiredPilotEnabled(process.env, nativeOrigin)),
     // Same resolver as Fastify trustProxy and the auth route header
     // rewrite, so tRPC rate limits, Better Auth and req.ip consumers

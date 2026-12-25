@@ -60,6 +60,7 @@ const DISPLAY_VALUES = new Map([
   ["IS NULL AND d.", "SQL clause in the public post count, not display text"],
   ["incommon", "brand name"],
   ["DejaVu Sans", "Pango font family for PNG share cards"],
+  ["DejaVu Sans Bold", "Pango font face for PNG invite cards"],
   ["Neon Auth", "authentication provider name"],
   ["Facebook", "service name in share dialog"],
   ["Telegram", "service name in share dialog"],
@@ -109,6 +110,7 @@ const ALLOWLIST = new Map([
   ...DISPLAY_VALUES,
   ["select 1 from pg_advisory_xact_lock(hashtext( ), hashtext( ))", "parameterized PostgreSQL transaction lock on one secure inbox owner, not display text"],
   ["SELECT incommon_native_existing_frozen_locked( ) AS frozen", "parameterized PostgreSQL existing-encryption admission fence query, not display text"],
+  ["SELECT incommon_native_v3_owner_limit( ) AS capacity", "parameterized PostgreSQL group-capacity policy lookup; not rendered copy"],
   // API enum values; only their labels are translated (docs/i18n.md).
   ["Hate speech", "report-reason enum value"],
   ["Prefer not to say", "gender enum value"],
@@ -121,6 +123,7 @@ const ALLOWLIST = new Map([
   ["Other", "enum value (gender / report reason)"],
   // HTML / framework directives, attributes and technical values.
   ["noreferrer noopener", "rel attribute"],
+  ["button secondary", "CSS class list for a public preview action"],
   ["noopener noreferrer nofollow ugc", "rel attribute on user links"],
   ["use client", "React directive"],
   ["use strict", "JS directive in embed.js source"],

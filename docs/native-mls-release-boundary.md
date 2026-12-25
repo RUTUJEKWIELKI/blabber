@@ -45,16 +45,21 @@ for the ordinary Messages transition.
 
 | Scope | Candidate boundary |
 | --- | --- |
-| Private human DMs / groups | Exact V3 accepted roster of 2–4 human accounts, 1–2 devices per account, at most 8 leaves. |
+| Private human DMs / groups | Base V3 roster: 2–4 human accounts, 1–2 devices each, at most 8 leaves. Independently gated local `wide16` candidate permits 5–8 accounts and at most 16 leaves only in policy-converted ordinary private groups. See [capacity evidence](native-mls-capacity-next.md). |
 | Changes of participants and devices | Retire the old native generation; create a fresh independently verified group. No in-place dynamic roster update or silent fallback. |
 | Text and files | One encrypted file per event, ciphertext at most 3 MiB; delivery is bounded to 512 events per generation. |
 | Retention and quotas | At most 8 generations per conversation and 8 V3 histories per owner in the local candidate. These are pilot resource bounds, not a viable unrestricted production chat capacity. |
-| Public channels / public posts / Spaces | Public content is a different visibility model; not covered. |
+| Public channels / public posts / Spaces; private invite-only channels, Space-/Project-linked chats | Not covered by this native candidate. Public content is a different visibility model; private linked/channel scopes need their own verified admission and lifecycle model. |
 | Server-operated bots / integrations / live media / calls | Not covered by native private-message MLS. Do not label these E2EE. |
 | Full automated cross-device history sync | Not provided by the snapshot archive. |
 | Polls, scheduled plaintext sends, server-side search, content previews | Must remain unavailable in a closed private transport unless an independently designed encrypted counterpart has been verified. |
 
 ## Dependency and delivery review
+
+The [candidate dependency provenance checkpoint](third-party/native-mls/README.md) records
+verified package attestations, exact upstream revisions, notices, and a
+fail-closed installed-artifact consistency check. It is not a completed
+independent cryptographic or distribution review.
 
 The locked browser dependencies at this stage include `@wireapp/core-crypto`
 12.0.0 (published package metadata reports GPL-3.0), `age-encryption` 0.4.0
@@ -128,8 +133,9 @@ transport. General availability is more than enabling these flags:
   policy introduction offers explicit device setup and optional read-only backup;
   no automatic key creation or reset. This policy remains disabled on real
   production. See [existing policy candidate](native-mls-existing-required-candidate.md).
-- Replace pilot-sized journal and delivery limits with bounded pagination,
-  storage quotas, retention/cleanup, safe generation/epoch lifecycle and
+- The split local V3 journal and converted-group capacity tier are implemented
+  in bounded test fixtures; replace the remaining pilot-sized **relay** limits
+  with pagination, storage quotas, retention/cleanup, safe generation/epoch lifecycle and
   independently verified dynamic group changes using the maintained MLS SDK.
   Test long histories, offline devices, concurrent writes, retries, removal,
   replacement devices and partial delivery under realistic latency and load.

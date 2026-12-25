@@ -7,14 +7,14 @@ set -euo pipefail
 script="$(realpath "$0")"
 # Strip inherited cloud credentials, then also guard the internal re-entry argument.
 if [[ "${1:-}" != --fixture-clean-environment ]]; then
-  exec env -i PATH="$PATH" NATIVE_MLS_LOCAL_SMOKE=1 NATIVE_MLS_LOCAL_RESTART_SMOKE="${NATIVE_MLS_LOCAL_RESTART_SMOKE:-}" NATIVE_MLS_LOCAL_REPLACEMENT_SMOKE="${NATIVE_MLS_LOCAL_REPLACEMENT_SMOKE:-}" NATIVE_MLS_LOCAL_GROUP_SMOKE="${NATIVE_MLS_LOCAL_GROUP_SMOKE:-}" NATIVE_MLS_LOCAL_CUTOVER_SMOKE="${NATIVE_MLS_LOCAL_CUTOVER_SMOKE:-}" NATIVE_MLS_LOCAL_REQUIRED_SMOKE="${NATIVE_MLS_LOCAL_REQUIRED_SMOKE:-}" NATIVE_MLS_LOCAL_EXISTING_SMOKE="${NATIVE_MLS_LOCAL_EXISTING_SMOKE:-}" NATIVE_MLS_LOCAL_ARCHIVE_SMOKE="${NATIVE_MLS_LOCAL_ARCHIVE_SMOKE:-}" \
+  exec env -i PATH="$PATH" NATIVE_MLS_LOCAL_SMOKE=1 NATIVE_MLS_LOCAL_WIDE16_SMOKE="${NATIVE_MLS_LOCAL_WIDE16_SMOKE:-}" NATIVE_MLS_LOCAL_RESTART_SMOKE="${NATIVE_MLS_LOCAL_RESTART_SMOKE:-}" NATIVE_MLS_LOCAL_REPLACEMENT_SMOKE="${NATIVE_MLS_LOCAL_REPLACEMENT_SMOKE:-}" NATIVE_MLS_LOCAL_GROUP_SMOKE="${NATIVE_MLS_LOCAL_GROUP_SMOKE:-}" NATIVE_MLS_LOCAL_CUTOVER_SMOKE="${NATIVE_MLS_LOCAL_CUTOVER_SMOKE:-}" NATIVE_MLS_LOCAL_REQUIRED_SMOKE="${NATIVE_MLS_LOCAL_REQUIRED_SMOKE:-}" NATIVE_MLS_LOCAL_EXISTING_SMOKE="${NATIVE_MLS_LOCAL_EXISTING_SMOKE:-}" NATIVE_MLS_LOCAL_ARCHIVE_SMOKE="${NATIVE_MLS_LOCAL_ARCHIVE_SMOKE:-}" \
     NATIVE_MLS_PG_BIN_DIR="${NATIVE_MLS_PG_BIN_DIR:-}" NATIVE_MLS_PG_LIB_DIR="${NATIVE_MLS_PG_LIB_DIR:-}" \
     NATIVE_MLS_POSTGRES_MODULE="${NATIVE_MLS_POSTGRES_MODULE:-}" NATIVE_MLS_CHROMIUM_PATH="${NATIVE_MLS_CHROMIUM_PATH:-}" \
     NATIVE_MLS_SCREENSHOT_DIR="${NATIVE_MLS_SCREENSHOT_DIR:-}" bash "$script" --fixture-clean-environment
 fi
 shift
 while IFS= read -r name; do
-  case "$name" in PATH|NATIVE_MLS_LOCAL_SMOKE|NATIVE_MLS_LOCAL_RESTART_SMOKE|NATIVE_MLS_LOCAL_REPLACEMENT_SMOKE|NATIVE_MLS_LOCAL_GROUP_SMOKE|NATIVE_MLS_LOCAL_CUTOVER_SMOKE|NATIVE_MLS_LOCAL_REQUIRED_SMOKE|NATIVE_MLS_LOCAL_EXISTING_SMOKE|NATIVE_MLS_LOCAL_ARCHIVE_SMOKE|NATIVE_MLS_PG_BIN_DIR|NATIVE_MLS_PG_LIB_DIR|NATIVE_MLS_POSTGRES_MODULE|NATIVE_MLS_CHROMIUM_PATH|NATIVE_MLS_SCREENSHOT_DIR|PWD|OLDPWD|SHLVL|_) ;;
+  case "$name" in PATH|NATIVE_MLS_LOCAL_SMOKE|NATIVE_MLS_LOCAL_WIDE16_SMOKE|NATIVE_MLS_LOCAL_RESTART_SMOKE|NATIVE_MLS_LOCAL_REPLACEMENT_SMOKE|NATIVE_MLS_LOCAL_GROUP_SMOKE|NATIVE_MLS_LOCAL_CUTOVER_SMOKE|NATIVE_MLS_LOCAL_REQUIRED_SMOKE|NATIVE_MLS_LOCAL_EXISTING_SMOKE|NATIVE_MLS_LOCAL_ARCHIVE_SMOKE|NATIVE_MLS_PG_BIN_DIR|NATIVE_MLS_PG_LIB_DIR|NATIVE_MLS_POSTGRES_MODULE|NATIVE_MLS_CHROMIUM_PATH|NATIVE_MLS_SCREENSHOT_DIR|PWD|OLDPWD|SHLVL|_) ;;
     *) unset "$name" ;;
   esac
 done < <(compgen -e)
@@ -25,6 +25,11 @@ for mode in "${NATIVE_MLS_LOCAL_RESTART_SMOKE:-}" "${NATIVE_MLS_LOCAL_REPLACEMEN
   case "$mode" in 1) ((modes+=1));; 0|'') ;; *) echo 'A fixture mode must be 0 or 1.' >&2; exit 1;; esac
 done
 [[ "$modes" -le 1 ]] || { echo 'Select at most one isolated fixture mode.' >&2; exit 1; }
+case "${NATIVE_MLS_LOCAL_WIDE16_SMOKE:-}" in
+  1) [[ "$NATIVE_MLS_LOCAL_EXISTING_SMOKE" == 1 ]] || { echo 'Wide capacity is only tested together with the existing conversion policy.' >&2; exit 1; };;
+  0|'') ;;
+  *) echo 'Invalid wide capacity fixture option.' >&2; exit 1;;
+esac
 : "${NATIVE_MLS_PG_BIN_DIR:?Set the PostgreSQL native bin directory.}"
 : "${NATIVE_MLS_CHROMIUM_PATH:?Set the Chromium executable path.}"
 [[ "$NATIVE_MLS_PG_BIN_DIR" = /* && -x "$NATIVE_MLS_PG_BIN_DIR/initdb" && -x "$NATIVE_MLS_PG_BIN_DIR/pg_ctl" && "$NATIVE_MLS_CHROMIUM_PATH" = /* && -x "$NATIVE_MLS_CHROMIUM_PATH" ]] || { echo 'Expected existing absolute local executable paths.' >&2; exit 1; }
@@ -109,6 +114,9 @@ else
   export E2EE_NATIVE_MLS_HISTORY_ARCHIVE_PILOT=false VITE_E2EE_NATIVE_MLS_HISTORY_ARCHIVE_PILOT=false
 fi
 export E2EE_MATRIX_BOUND_ENABLED=false E2EE_MATRIX_CONVERSATION_CUTOVER_ENABLED=false VITE_E2EE_EXPERIMENTAL=false VITE_E2EE_ACCOUNT_ENABLED=false VITE_E2EE_CONVERSATION_CUTOVER_ENABLED=false
+if [[ "$NATIVE_MLS_LOCAL_WIDE16_SMOKE" == 1 ]]; then
+  export E2EE_NATIVE_MLS_V3_CAPACITY_16_PILOT=true VITE_E2EE_NATIVE_MLS_V3_CAPACITY_16_PILOT=true
+fi
 pw="$(openssl rand -hex 16)"
 printf '%s\n' "$pw" > "$tmp/pw"
 export DATABASE_URL="postgresql://blabber:$pw@127.0.0.1:38319/blabber_test?schema=public"
@@ -166,7 +174,9 @@ start_fixture_app() {
   curl -sf http://localhost:3000/health >/dev/null && curl -sf http://localhost:3001/native-mls-browser-acceptance.local.html >/dev/null || { echo 'Disposable loopback app did not become ready.' >&2; exit 1; }
 }
 start_fixture_app
-if [[ "$NATIVE_MLS_LOCAL_EXISTING_SMOKE" == 1 ]]; then
+if [[ "$NATIVE_MLS_LOCAL_WIDE16_SMOKE" == 1 ]]; then
+  (cd apps/server; node --import tsx --import ../../packages/db/test/local-postgres.mjs test/native-mls-group-browser.mjs)
+elif [[ "$NATIVE_MLS_LOCAL_EXISTING_SMOKE" == 1 ]]; then
   (cd apps/server; NATIVE_MLS_LOCAL_API_LOG_FILE="$tmp/api.log" NATIVE_MLS_EXISTING_MANIFEST="$tmp/existing.json" node --import tsx --import ../../packages/db/test/local-postgres.mjs test/native-mls-existing-browser.mjs)
   # The first browser has closed. Restart only these two fixture processes with
   # all native app gates disabled, keeping the SAME durable synthetic DB policy.

@@ -4,6 +4,7 @@ import {
   nativeGroupEnabled,
   nativeGroupMediaEnabled,
   nativeGroupCutoverEnabled,
+  nativeGroupWide16Enabled,
 } from "./native-dm-config";
 import {
   nativeDmMediaPort,
@@ -43,7 +44,9 @@ import {
 } from "./native-dm-generation";
 import {
   GroupGenerationLedger,
-  MAX_NATIVE_GROUP_DEVICES,
+  MAX_WIDE_GROUP_DEVICES,
+  capacityForSelection,
+  type NativeGroupCapacityTier,
   groupGenerationLedgerKey,
 } from "./native-group-generation";
 import { CutoverLedger, type CutoverPayload } from "./native-cutover-ledger";
@@ -66,7 +69,7 @@ const deviceIdSchema = z.string().regex(/^[a-f0-9]{16}$/);
 const selectedIdsSchema = z
   .array(deviceIdSchema)
   .min(2)
-  .max(MAX_NATIVE_GROUP_DEVICES);
+  .max(MAX_WIDE_GROUP_DEVICES);
 const b64 = z
   .string()
   .regex(/^[A-Za-z0-9_-]+$/)
@@ -93,6 +96,8 @@ const activationApprovalSchema = approvalSchema.extend({
   action: z.literal("approveCutover"),
 });
 const statusSchema = z.object({
+  wide16Available: z.literal(true).optional(),
+  capacityTier: z.literal("wide16").optional(),
   state: z.enum([
     "unrequested",
     "pending",
@@ -109,20 +114,20 @@ const statusSchema = z.object({
     .regex(/^icmls_[a-f0-9]{32}$/)
     .nullable(),
   epoch: z.number().int().nonnegative().nullable(),
-  roster: z.array(deviceSchema).max(MAX_NATIVE_GROUP_DEVICES),
-  peerDevices: z.array(deviceSchema).max(32),
+  roster: z.array(deviceSchema).max(MAX_WIDE_GROUP_DEVICES),
+  peerDevices: z.array(deviceSchema).max(64),
   eligibleMembers: z
     .array(
       z.object({ ownerId: identifier, devices: z.array(deviceSchema).max(8) }),
     )
     .min(2)
-    .max(4),
-  consentedDeviceIds: z.array(deviceIdSchema).max(MAX_NATIVE_GROUP_DEVICES),
-  confirmedDeviceIds: z.array(deviceIdSchema).max(MAX_NATIVE_GROUP_DEVICES),
-  publishedDeviceIds: z.array(deviceIdSchema).max(MAX_NATIVE_GROUP_DEVICES - 1),
-  claimedDeviceIds: z.array(deviceIdSchema).max(MAX_NATIVE_GROUP_DEVICES - 1),
+    .max(8),
+  consentedDeviceIds: z.array(deviceIdSchema).max(MAX_WIDE_GROUP_DEVICES),
+  confirmedDeviceIds: z.array(deviceIdSchema).max(MAX_WIDE_GROUP_DEVICES),
+  publishedDeviceIds: z.array(deviceIdSchema).max(MAX_WIDE_GROUP_DEVICES - 1),
+  claimedDeviceIds: z.array(deviceIdSchema).max(MAX_WIDE_GROUP_DEVICES - 1),
   hasPackage: z.boolean(),
-  approvals: z.array(approvalSchema).max(MAX_NATIVE_GROUP_DEVICES * 2),
+  approvals: z.array(approvalSchema).max(MAX_WIDE_GROUP_DEVICES * 2),
 });
 const headSchema = z.strictObject({
   generation: z.number().int().positive().max(MAX_NATIVE_DM_GENERATIONS),
@@ -166,10 +171,10 @@ const successorStatusSchema = statusSchema.extend({
     .nullable(),
   activationApprovedDeviceIds: z
     .array(deviceIdSchema)
-    .max(MAX_NATIVE_GROUP_DEVICES),
+    .max(MAX_WIDE_GROUP_DEVICES),
   activationApprovals: z
     .array(activationApprovalSchema)
-    .max(MAX_NATIVE_GROUP_DEVICES),
+    .max(MAX_WIDE_GROUP_DEVICES),
 });
 const cutoverPayloadSchema = headSchema.extend({
   epoch: z.literal(1),
@@ -200,7 +205,7 @@ const packageSchema = z.strictObject({
       z.strictObject({ deviceId: deviceIdSchema, bytes: b64, signature: b64 }),
     )
     .min(1)
-    .max(MAX_NATIVE_GROUP_DEVICES - 1),
+    .max(MAX_WIDE_GROUP_DEVICES - 1),
 });
 const sequenceSchema = z.object({ seq: z.number().int().positive() });
 const messageSchema = z
@@ -229,6 +234,7 @@ export type NativeGroupAction = (
   | {
       kind: "request";
       selectedDeviceIds: string[];
+      capacityTier?: NativeGroupCapacityTier;
       fingerprints: Record<string, string>;
       expectedHead: GenerationHead | null;
     }
@@ -405,7 +411,10 @@ const exactSet = (actual: string[], expected: string[]) =>
 function validateCandidates(value: GroupStatus, self: DeviceRecord) {
   const owners = value.eligibleMembers.map((member) => member.ownerId);
   insist(
-    unique(owners) && owners.includes(self.expectedOwnerId),
+    unique(owners) && owners.includes(self.expectedOwnerId) &&
+      owners.length <= (value.wide16Available ? 8 : 4) &&
+      (!value.wide16Available || (value.nativeRequiredLegacy && value.nativeRequiredLegacyArchive)) &&
+      (!value.capacityTier || value.wide16Available),
     "INVALID_MLS_GROUP_MEMBERSHIP",
   );
   for (const member of value.eligibleMembers)
@@ -441,11 +450,13 @@ function validateRoster(
   value: GroupStatus,
   records: DeviceRecord[],
   self: DeviceRecord,
+  capacityTier: NativeGroupCapacityTier | undefined,
 ) {
   const candidates = validateCandidates(value, self);
   insist(
     records.length >= 2 &&
-      records.length <= MAX_NATIVE_GROUP_DEVICES &&
+      capacityForSelection(value.eligibleMembers.length, records.length) === capacityTier &&
+      (!capacityTier || value.wide16Available) &&
       unique(records.map((r) => r.deviceId)) &&
       records.some((r) => same(r, self)) &&
       records.every((record) =>
@@ -470,6 +481,12 @@ async function parseStatus(
   requireNativeRequiredLegacy = false,
 ) {
   const value = successorStatusSchema.parse(raw);
+  if (!nativeGroupWide16Enabled()) {
+    // Declining an advertised *optional* capability must not lock a valid
+    // base generation. Actual wide groups remain unavailable in this build.
+    insist(!value.capacityTier && value.eligibleMembers.length <= 4, "NATIVE_WIDE_GROUP_UNAVAILABLE");
+    delete value.wide16Available;
+  }
   insist(value.conversationId === conversationId && same(value.caller, device.identity));
   insist(
     (!requireNativeRequired || value.nativeRequired) &&
@@ -519,7 +536,7 @@ async function parseStatus(
         }) &&
         value.transitionReceipt,
     );
-    validateRoster(value, value.roster, device.identity);
+    validateRoster(value, value.roster, device.identity, value.capacityTier);
     const coordinator = value.roster.find(
       (record) => record.deviceId === value.coordinatorDeviceId,
     );
@@ -552,6 +569,7 @@ async function parseStatus(
         value.groupId === null &&
         value.rosterHash === null &&
         value.transitionReceipt === null &&
+        value.capacityTier === undefined &&
         value.requestApproval === null &&
         value.roster.length === 0 &&
         value.coordinatorDeviceId === null &&
@@ -648,7 +666,7 @@ function group(device: DeviceHandle, value: GroupStatus) {
       value.coordinatorDeviceId,
     "INVALID_MLS_GROUP",
   );
-  validateRoster(value, value.roster, device.identity);
+  validateRoster(value, value.roster, device.identity, value.capacityTier);
   const local = value.roster.find(
     (r) => r.deviceId === device.identity.deviceId,
   )!;
@@ -804,12 +822,14 @@ async function checkRequestApproval(
       receipt: z.string().uuid(),
       previous: headSchema.nullable(),
       nativeRequiredLegacyPolicy: requiredLegacyPolicySchema.optional(),
+      capacityTier: z.literal("wide16").optional(),
     })
     .parse(
       await verifyOperationProof(value.requestApproval, coordinator, scope),
     );
   insist(
     payload.receipt === value.transitionReceipt &&
+      payload.capacityTier === value.capacityTier &&
       sameNativeRequiredLegacyPolicy(
         payload.nativeRequiredLegacyPolicy ?? null,
         nativeRequiredLegacyPolicy(value.nativeRequiredLegacyArchive),
@@ -982,10 +1002,14 @@ async function verifiedRoster(
       Number(await engine.conversationEpoch(id)) === expectedEpoch,
     "NATIVE_MLS_EPOCH_UNAVAILABLE",
   );
-  if (ctx) await device.assertRoster(ctx, id, peers);
+  // The parsed status and independently verified request already agree on
+  // this exact roster. V1/V2 callers of assertRoster never opt into wide16.
+  const tier = capacityForSelection(new Set([device.identity.expectedOwnerId, ...peers.map(p => p.expectedOwnerId)]).size, peers.length + 1);
+  insist(!tier || nativeGroupWide16Enabled());
+  if (ctx) await device.assertRoster(ctx, id, peers, tier);
   else
     await device.engine.transaction((inner) =>
-      device.assertRoster(inner, id, peers),
+      device.assertRoster(inner, id, peers, tier),
     );
 }
 /** Key confirmation over the maintained SDK's RFC 9420 §8.5 MLS exporter.
@@ -1375,6 +1399,13 @@ export async function nativeGroup(
             "NATIVE_GENERATION_REQUEST_PENDING",
           );
           const pending = ledger.pending;
+          // A recovered intent must not become a new authorization after
+          // capacity or membership changed while the device was offline.
+          const records = validateCandidates(value, device.identity).filter(
+            record => pending.selectedDeviceIds.includes(record.deviceId),
+          );
+          insist(records.length === pending.selectedDeviceIds.length);
+          validateRoster(value, records, device.identity, pending.capacityTier);
           try {
             value = await parseStatus(
               await operation(device, conversationId, "request", pending),
@@ -1418,7 +1449,7 @@ export async function nativeGroup(
             selected.includes(record.deviceId),
           );
           insist(selectedRecords.length === selected.length);
-          validateRoster(value, selectedRecords, device.identity);
+          validateRoster(value, selectedRecords, device.identity, action.capacityTier);
           await pinRoster(
             device,
             selectedRecords.filter(
@@ -1431,6 +1462,7 @@ export async function nativeGroup(
             action.expectedHead,
             crypto.randomUUID(),
             action.expectedNativeRequiredLegacyPolicy,
+            action.capacityTier,
           );
           try {
             value = await parseStatus(

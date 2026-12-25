@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
+import { execFileSync } from "node:child_process";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { request as httpsRequest } from "node:https";
+import { join } from "node:path";
 import test from "node:test";
 import Fastify from "fastify";
 import { createPrismaClient } from "@blabber/db";
@@ -7,15 +11,25 @@ import { nativeMlsHistoryArchivePilotEnabled, registerNativeMlsHistoryArchive } 
 
 const origin = "http://localhost:3001";
 const env = { NODE_ENV:"test", E2EE_NATIVE_MLS_HISTORY_ARCHIVE_PILOT:"true", E2EE_NATIVE_MLS_DEVICE_PILOT:"true", E2EE_NATIVE_MLS_DM_PILOT:"true", E2EE_NATIVE_MLS_DM_RESTART_PILOT:"true" };
-test("history archive pilot is explicitly local and disabled in production/preview", () => {
-  assert.equal(nativeMlsHistoryArchivePilotEnabled(env,origin), true);
-  assert.equal(nativeMlsHistoryArchivePilotEnabled({...env,NODE_ENV:"production"},origin),false);
-  assert.equal(nativeMlsHistoryArchivePilotEnabled({...env,VERCEL_ENV:"preview"},origin),false);
-  assert.equal(nativeMlsHistoryArchivePilotEnabled({...env,E2EE_NATIVE_MLS_HISTORY_ARCHIVE_PILOT:undefined},origin),false);
-  assert.equal(nativeMlsHistoryArchivePilotEnabled(env,"https://external.example"),false);
+test("history archive pilot requires a canonical HTTP or HTTPS loopback origin, and stays disabled on hosted deployments", () => {
+  for (const local of [origin, "http://127.0.0.1:3001", "https://localhost:3001", "https://127.0.0.1:3001"]) {
+    assert.equal(nativeMlsHistoryArchivePilotEnabled(env,local), true);
+    assert.equal(nativeMlsHistoryArchivePilotEnabled({...env,NODE_ENV:"production"},local),false);
+    for(const mode of ["production","preview"]) assert.equal(nativeMlsHistoryArchivePilotEnabled({...env,VERCEL_ENV:mode},local),false);
+    for(const flag of ["E2EE_NATIVE_MLS_HISTORY_ARCHIVE_PILOT","E2EE_NATIVE_MLS_DEVICE_PILOT","E2EE_NATIVE_MLS_DM_PILOT","E2EE_NATIVE_MLS_DM_RESTART_PILOT"]) {
+      assert.equal(nativeMlsHistoryArchivePilotEnabled({...env,[flag]:undefined},local),false);
+    }
+  }
+  for(const other of ["https://external.example","http://external.example","https://localhost.example",
+    "https://127.0.0.2:3001","https://127.1:3001","https://LOCALHOST:3001","https://localhost:3001/",
+    "https://localhost:3001/path","https://localhost:3001?q=1","https://localhost:3001#x",
+    "https://fixture@localhost:3001","https://localhost:443","https://[::1]:3001","ftp://localhost:3001","about:blank"]) {
+    assert.equal(nativeMlsHistoryArchivePilotEnabled(env,other),false,other);
+  }
+  assert.equal(nativeMlsHistoryArchivePilotEnabled(env),false);
 });
 
-test("opaque account archive has strict current-session access, revision fence, exact receipt and a deletion tombstone", {
+for (const origin of ["http://localhost:3001", "https://localhost:3001"]) test(`opaque account archive at ${origin} has strict current-session access, revision fence, exact receipt and deletion tombstone`, {
   skip: process.env.RUN_NATIVE_MLS_HISTORY_ARCHIVE_PG !== "1",
 }, async t => {
   assert.equal(process.env.CI,"true"); assert.equal(process.env.NODE_ENV,"test");
@@ -24,7 +38,21 @@ test("opaque account archive has strict current-session access, revision fence, 
   assert.equal(url.pathname,"/blabber_test"); assert.equal(url.username,"blabber");
   assert.ok(process.execArgv.some(x=>x.endsWith("/db/test/local-postgres.mjs")));
   const db = createPrismaClient({DATABASE_URL:url.href});
-  const app = Fastify();
+  // The HTTPS case exercises actual TLS on an ephemeral loopback listener,
+  // trusting only this one synthetic certificate. No global TLS bypass.
+  const tlsDir = origin.startsWith("https:") ? await mkdtemp("/tmp/incommon-native-archive-https.") : null;
+  let cert: Buffer | undefined, key: Buffer | undefined;
+  if (tlsDir) {
+    t.after(async()=>rm(tlsDir,{recursive:true,force:true}));
+    const certPath=join(tlsDir,"cert.pem"),keyPath=join(tlsDir,"key.pem");
+    execFileSync("openssl",["req","-x509","-newkey","rsa:2048","-nodes","-days","1",
+      "-subj","/CN=localhost","-addext","subjectAltName=DNS:localhost,IP:127.0.0.1",
+      "-keyout",keyPath,"-out",certPath],{cwd:tlsDir,stdio:"ignore"});
+    [cert,key]=await Promise.all([readFile(certPath),readFile(keyPath)]);
+  }
+  // HTTP and HTTPS instances retain the same exact origin/session ACL.
+  // Keep the common inject helper typed for either Fastify server variant.
+  const app = cert&&key ? Fastify({https:{cert,key}}) : Fastify();
   const accounts = [randomUUID(),randomUUID()], users = new Map<string,{userId:string;sessionId:string}>();
   for (const [i,id] of accounts.entries()) {
     await db.user.create({data:{id,name:`Archive fixture ${i}`,email:id+"@example.test"}});
@@ -38,9 +66,34 @@ test("opaque account archive has strict current-session access, revision fence, 
     url:"/api/secure-messages/mls/history-archive/"+action,headers:{origin:requestOrigin,"x-fixture-actor":String(actor)},payload:data});
   const a=accounts[0]!, b=accounts[1]!, status={expectedOwnerId:a};
   const initial=await send("status",status); assert.equal(initial.statusCode,200); assert.equal(initial.json().revision,0); assert.equal(initial.json().present,false);
+  if(cert) {
+    const listener = await app.listen({host:"127.0.0.1",port:0});
+    const endpoint = new URL("/api/secure-messages/mls/history-archive/status",listener);
+    assert.equal(endpoint.protocol,"https:");
+    assert.equal(endpoint.hostname,"127.0.0.1");
+    const tlsStatus = (requestOrigin:string) => new Promise<{status?:number; body:unknown}>((resolve,reject)=>{
+      const body=JSON.stringify(status);
+      const req=httpsRequest(endpoint,{method:"POST",ca:cert,timeout:5000,headers:{
+        origin:requestOrigin,"x-fixture-actor":"0","Content-Type":"application/json","Content-Length":Buffer.byteLength(body),
+      }},response=>{
+        response.setEncoding("utf8");let data="";
+        response.on("data",chunk=>{data+=chunk;});
+        response.on("error",reject);
+        response.on("end",()=>{try{resolve({status:response.statusCode,body:JSON.parse(data)});}catch(error){reject(error);}});
+      });
+      req.on("error",reject);
+      req.on("timeout",()=>req.destroy(new Error("Disposable HTTPS archive request timed out")));
+      req.end(body);
+    });
+    const real = await tlsStatus(origin);
+    assert.equal(real.status,200);assert.deepEqual(real.body,initial.json());
+    assert.equal((await tlsStatus("http://localhost:3001")).status,403);
+  }
   assert.equal((await send("status",status,99)).statusCode,401);
   assert.equal((await send("status",status,1)).statusCode,403);
   assert.equal((await send("status",status,0,"https://foreign.example")).statusCode,403);
+  assert.equal((await send("status",status,0,origin.startsWith("https:") ? "http://localhost:3001" : "https://localhost:3001")).statusCode,403);
+  assert.equal((await send("status",status,0,origin.replace(":3001",":3002"))).statusCode,403);
   assert.equal((await send("read",status)).statusCode,404);
   const opaque = (tail:Buffer)=>
     Buffer.concat([Buffer.from("age-encryption.org/v1\n-> mlkem768x25519 "),tail]).toString("base64url");

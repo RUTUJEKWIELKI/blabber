@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import Fastify from "fastify";
 import sharp from "sharp";
 
-import { registerEmbedRoutes } from "./embed";
+import { escapeHtml, parseOembedTarget, registerEmbedRoutes, richTextHtml, type EmbedOptions } from "./embed";
 import { knownProcedurePath, loggablePath, registerMaintenance, registerPrivateNotFoundHandler, replyAlreadySent, resetMaintenanceCacheForTests } from "./maintenance";
 import { registerPlatformRoutes } from "./platform";
 import { drawOgPng } from "./og-png";
@@ -54,7 +55,10 @@ const profile = {
   _count: { posts: 3, followers: 4, following: 5 },
 };
 
+const replyFixture = { ...post, id: "reply1", parentId: post.id, content: "Synthetic reply", quotedPost: null };
+
 function fakeDb() {
+  const publicActor = (id: string) => ({ ...post.author, id, username: id });
   return {
     async $transaction(project: (db: unknown) => Promise<unknown>, options: unknown) {
       assert.deepEqual(options, { isolationLevel: "RepeatableRead" });
@@ -62,8 +66,11 @@ function fakeDb() {
     },
     post: {
       findUnique: async ({ where }: any) => (where.id === "post1" ? post : null),
-      findMany: async () => [],
+      findMany: async ({ where }: any) => where?.parentId === post.id ? [replyFixture] : [],
     },
+    like: { findMany: async () => ["like1", "like2"].map(id => ({ user: publicActor(id) })) },
+    repost: { findMany: async () => ["repost1", "repost2", "repost3"].map(id => ({ user: publicActor(id) })) },
+    pollVote: { findMany: async () => [] },
     user: {
       findFirst: async ({ where }: any) => (where.username === "ada" || where.id === "u1" ? profile : null),
       findMany: async () => [],
@@ -72,6 +79,7 @@ function fakeDb() {
     accountDeletion: { findMany: async () => [] },
     postMetaSocial: { findMany: async () => [
       { postId: "post1", authorId: "u1", visibility: "public", spoiler: false, contentWarning: null, threadId: null, threadPosition: null },
+      { postId: "reply1", authorId: "u1", visibility: "public", spoiler: false, contentWarning: null, threadId: null, threadPosition: null },
     ] },
     $queryRaw: async () => [{ count: 1n }],
     featureFlag: { findUnique: async () => null },
@@ -282,9 +290,9 @@ test(".env.schema keeps public origins @public and secrets sensitive", () => {
 });
 
 /** Exercise only synthetic data and the in-process Fastify adapter. */
-function publicApp(db: unknown) {
+function publicApp(db: unknown, loadRaster?: EmbedOptions["loadRaster"], allow?: EmbedOptions["allow"]) {
   const app = Fastify({ logger: false });
-  const options = { db: db as never, webOrigin: WEB, serverOrigin: SERVER };
+  const options = { db: db as never, webOrigin: WEB, serverOrigin: SERVER, loadRaster, allow };
   registerEmbedRoutes(app as never, options);
   registerPlatformRoutes(app as never, options);
   return app;
@@ -362,7 +370,7 @@ test("disabling a quoted author removes only the quote, not the public parent", 
   const quote = { ...post, id: "q", content: "quote-sentinel", author: { ...post.author, id: "u2" } };
   const app = publicApp({
     ...fakeDb(),
-    post: { findUnique: async () => ({ ...post, quotedPost: quote }) },
+    post: { ...fakeDb().post, findUnique: async () => ({ ...post, quotedPost: quote }) },
     postMetaSocial: { findMany: async () => [post, quote].map(({ id, author }) => ({
       postId: id, authorId: author.id, visibility: "public", spoiler: false, contentWarning: null, threadId: null, threadPosition: null,
     })) },
@@ -433,7 +441,7 @@ test("changing audience, withholding metadata or deleting a post invalidates eve
   let deletedAt: Date | null = null;
   const app = publicApp({
     ...db,
-    post: { findUnique: async () => ({ ...post, deletedAt }) },
+    post: { ...db.post, findUnique: async () => ({ ...post, deletedAt }) },
     postMetaSocial: { findMany: async () => audience === null ? [] : [
       { postId: post.id, authorId: post.author.id, visibility: audience, spoiler: false, contentWarning: null, threadId: null, threadPosition: null },
     ] },
@@ -481,34 +489,34 @@ test("OG and oEmbed advertise and serve first-party PNG bytes without reusing re
   const app = publicApp({
     ...db,
     user: { findFirst: async () => ({ ...profile, image: avatar }) },
-    post: { findUnique: async () => ({ ...post, author: { ...post.author, image: avatar } }) },
+    post: { ...db.post, findUnique: async () => ({ ...post, author: { ...post.author, image: avatar } }) },
   });
   t.after(() => app.close());
 
   const cards = [
-    ["/s/", "/og/default.png"],
-    ["/s/explore", "/og/explore.png?lang=en"],
-    ["/explore", "/og/explore.png?lang=en"],
-    ["/s/tags/news", "/og/tags/news.png?lang=en"],
-    ["/tags/news", "/og/tags/news.png?lang=en"],
-    ["/s/tags/%C5%BC%C3%B3%C5%82w", "/og/tags/%C5%BC%C3%B3%C5%82w.png?lang=en"],
-    ["/s/posts/post1", "/og/posts/post1.png?lang=en"],
-    ["/posts/post1", "/og/posts/post1.png?lang=en"],
-    ["/posts/post1/", "/og/posts/post1.png?lang=en"],
-    ["/s/users/ada", "/og/users/ada.png?lang=en"],
-    ["/users/by-username/ada", "/og/users/ada.png?lang=en"],
-    ["/users/by-username/ada/", "/og/users/ada.png?lang=en"],
-    ["/s/profiles/u1", "/og/profiles/u1.png?lang=en"],
-    ["/profile/u1", "/og/profiles/u1.png?lang=en"],
-    ["/profile/u1/", "/og/profiles/u1.png?lang=en"],
+    ["/s/", "/og/default.png?v=3"],
+    ["/s/explore", "/og/explore.png?lang=en&v=3"],
+    ["/explore", "/og/explore.png?lang=en&v=3"],
+    ["/s/tags/news", "/og/tags/news.png?lang=en&v=3"],
+    ["/tags/news", "/og/tags/news.png?lang=en&v=3"],
+    ["/s/tags/%C5%BC%C3%B3%C5%82w", "/og/tags/%C5%BC%C3%B3%C5%82w.png?lang=en&v=3"],
+    ["/s/posts/post1", "/og/posts/post1.png?lang=en&v=3"],
+    ["/posts/post1", "/og/posts/post1.png?lang=en&v=3"],
+    ["/posts/post1/", "/og/posts/post1.png?lang=en&v=3"],
+    ["/s/users/ada", "/og/users/ada.png?lang=en&v=3"],
+    ["/users/by-username/ada", "/og/users/ada.png?lang=en&v=3"],
+    ["/users/by-username/ada/", "/og/users/ada.png?lang=en&v=3"],
+    ["/s/profiles/u1", "/og/profiles/u1.png?lang=en&v=3"],
+    ["/profile/u1", "/og/profiles/u1.png?lang=en&v=3"],
+    ["/profile/u1/", "/og/profiles/u1.png?lang=en&v=3"],
   ] as const;
   const images = new Map<string, Buffer>();
   for (const [url, imagePath] of cards) {
     const page = await app.inject({ url, headers: { "accept-language": "en", "user-agent": "Discordbot/2.0" } });
     assert.equal(page.statusCode, 200, url);
-    assert.ok(page.body.includes(`<meta property="og:image" content="${SERVER}${imagePath}"`), url);
-    assert.ok(page.body.includes(`<meta property="og:image:secure_url" content="${SERVER}${imagePath}"`), url);
-    assert.ok(page.body.includes(`<meta name="twitter:image" content="${SERVER}${imagePath}"`), url);
+    assert.ok(page.body.includes(`<meta property="og:image" content="${escapeHtml(SERVER + imagePath)}"`), url);
+    assert.ok(page.body.includes(`<meta property="og:image:secure_url" content="${escapeHtml(SERVER + imagePath)}"`), url);
+    assert.ok(page.body.includes(`<meta name="twitter:image" content="${escapeHtml(SERVER + imagePath)}"`), url);
     assert.ok(page.body.includes('<meta property="og:image:type" content="image/png"'), url);
     assert.ok(page.body.includes('<meta name="twitter:image:alt" content="'), url);
     assert.ok(!page.body.includes(avatar), url);
@@ -517,7 +525,7 @@ test("OG and oEmbed advertise and serve first-party PNG bytes without reusing re
     assert.equal(raster.statusCode, 200, imagePath);
     assert.equal(raster.headers["content-type"], "image/png");
     assert.equal(raster.headers["x-content-type-options"], "nosniff");
-    assert.equal(raster.headers["cache-control"], imagePath === "/og/default.png" ? "public, max-age=86400"
+    assert.equal(raster.headers["cache-control"], imagePath === "/og/default.png?v=3" ? "public, max-age=86400"
       : imagePath.startsWith("/og/explore.png") ? "public, max-age=3600" : "no-store");
     const head = await app.inject({ method: "HEAD", url: imagePath });
     assert.equal(head.statusCode, 200);
@@ -529,12 +537,12 @@ test("OG and oEmbed advertise and serve first-party PNG bytes without reusing re
     images.set(imagePath, raster.rawPayload);
   }
 
-  assert.notDeepEqual(images.get("/og/posts/post1.png?lang=en"), images.get("/og/default.png"), "a live post should render its own card");
-  assert.notDeepEqual(images.get("/og/users/ada.png?lang=en"), images.get("/og/default.png"), "a live profile should render its own card");
+  assert.notDeepEqual(images.get("/og/posts/post1.png?lang=en&v=3"), images.get("/og/default.png?v=3"), "a live post should render its own card");
+  assert.notDeepEqual(images.get("/og/users/ada.png?lang=en&v=3"), images.get("/og/default.png?v=3"), "a live profile should render its own card");
 
-  assert.deepEqual(images.get("/og/profiles/u1.png?lang=en"), images.get("/og/users/ada.png?lang=en"));
-  assert.notDeepEqual(images.get("/og/explore.png?lang=en"), images.get("/og/tags/news.png?lang=en"));
-  assert.notDeepEqual(images.get("/og/tags/news.png?lang=en"), images.get("/og/tags/%C5%BC%C3%B3%C5%82w.png?lang=en"));
+  assert.deepEqual(images.get("/og/profiles/u1.png?lang=en&v=3"), images.get("/og/users/ada.png?lang=en&v=3"));
+  assert.notDeepEqual(images.get("/og/explore.png?lang=en&v=3"), images.get("/og/tags/news.png?lang=en&v=3"));
+  assert.notDeepEqual(images.get("/og/tags/news.png?lang=en&v=3"), images.get("/og/tags/%C5%BC%C3%B3%C5%82w.png?lang=en&v=3"));
   assert.equal((await app.inject({ url: "/og/tags/123.png" })).statusCode, 404);
   assert.equal((await app.inject({ url: "/og/tags/news.svg" })).statusCode, 404);
   for (const [url, imagePath] of [["/s/posts/post1", "/og/posts/post1.png"], ["/s/users/ada", "/og/users/ada.png"], ["/s/profiles/u1", "/og/profiles/u1.png"]]) {
@@ -542,7 +550,7 @@ test("OG and oEmbed advertise and serve first-party PNG bytes without reusing re
     assert.equal(oembed.statusCode, 200);
     const { thumbnail_url, thumbnail_width, thumbnail_height } = oembed.json();
     assert.deepEqual({ thumbnail_url, thumbnail_width, thumbnail_height }, {
-      thumbnail_url: SERVER + imagePath + "?lang=en", thumbnail_width: 1200, thumbnail_height: 630,
+      thumbnail_url: SERVER + imagePath + "?lang=en&v=3", thumbnail_width: 1200, thumbnail_height: 630,
     });
     const legacy = await app.inject({ url: imagePath!.replace(".png", ".svg") + "?lang=en" });
     assert.equal(legacy.statusCode, 308);
@@ -589,6 +597,88 @@ test("canonical profile metadata also works without a username; old username rou
   assert.ok(oembed.json().html.includes("/embed/profiles/u1"));
 });
 
+test("localized public metadata carries useful context without repeating profile titles", async t => {
+  const app = await buildApp();
+  t.after(() => app.close());
+  const postPage = await app.inject({ url: "/s/posts/post1?lang=en" });
+  assert.match(postPage.body, /property="og:title" content="Post by Ada \(@ada\)"/);
+  assert.match(postPage.body, /property="og:description" content="hello embed · 2 likes · 1 reply · 3 reposts"/);
+  assert.match(postPage.body, /property="article:author" content="https:\/\/web\.example\.test\/profile\/u1"/);
+  assert.match(postPage.body, /property="og:image:alt" content="Post by Ada \(@ada\) · hello embed"/);
+  assert.match(postPage.body, /property="og:locale" content="en_US"/);
+  const profilePage = await app.inject({ url: "/s/profiles/u1?lang=en" });
+  assert.match(profilePage.body, /property="og:title" content="Ada \(@ada\)"/);
+  assert.match(profilePage.body, /property="og:description" content="bio text · 1 post · 4 followers · 5 following"/);
+  assert.match(profilePage.body, /property="profile:username" content="ada"/);
+  assert.match(profilePage.body, /<h1 dir="auto">Ada<\/h1>/);
+  assert.doesNotMatch(profilePage.body, /location\.replace|<script/);
+  const polish = await app.inject({ url: "/s/profiles/u1?lang=pl" });
+  assert.match(polish.body, /property="og:locale" content="pl_PL"/);
+  assert.match(polish.body, /Otwórz w incommon/);
+  assert.match(polish.body, /&amp;format=json&amp;lang=pl/);
+});
+
+test("oEmbed resolves canonical local links only and respects dimensions", async t => {
+  const app = await buildApp();
+  t.after(() => app.close());
+  for (const url of [SERVER + "/s/posts/post1", WEB + "/posts/post1", "/posts/post1"]) {
+    const response = await app.inject({url: "/oembed?url=" + encodeURIComponent(url) + "&maxwidth=320&maxheight=220&lang=de"});
+    assert.equal(response.statusCode, 200);
+    const data = response.json();
+    assert.equal(data.author_url, SERVER + "/s/profiles/u1");
+    assert.equal(data.width, 320);
+    assert.equal(data.height, 220);
+    assert.ok(data.html.includes('height="220"') && data.html.includes('width="320"'));
+    assert.ok(data.html.includes('referrerpolicy="no-referrer"'));
+    assert.equal(data.thumbnail_url, SERVER + "/og/posts/post1.png?lang=de&v=3");
+  }
+  for (const raw of ["https://attacker.example.test/posts/post1", "//attacker.example.test/posts/post1",
+    "https://api.example.test@attacker.example.test/posts/post1", "https://name@api.example.test/posts/post1",
+    "https://api.example.test/posts/%2F", "javascript:/posts/post1"]) {
+    const response = await app.inject({url: "/oembed?url=" + encodeURIComponent(raw)});
+    assert.equal(response.statusCode, 404, raw);
+  }
+  for (const url of [WEB + "/profile/u1", WEB + "/users/by-username/ada", SERVER + "/s/users/ada"]) {
+    const response = await app.inject({url:"/oembed?url=" + encodeURIComponent(url)});
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.json().title, "Ada (@ada)");
+  }
+  assert.deepEqual(parseOembedTarget("https://incommon.rocks/posts/visible", ["https://www.incommon.rocks"]), { kind:"post", id:"visible" });
+  assert.equal(parseOembedTarget("https://evil.incommon.rocks/posts/visible", ["https://www.incommon.rocks"]), null);
+});
+
+test("embed presentation preserves distinct accessible identities, safe links and constrained resizing", async t => {
+  const app = await buildApp();
+  t.after(() => app.close());
+  for (const theme of ["light", "dark", "auto"]) {
+    const response = await app.inject({url:`/embed/posts/post1?theme=${theme}`});
+    assert.equal(response.statusCode, 200);
+    assert.match(response.body, /<h1 dir="auto">Ada<\/h1>/);
+    assert.match(response.body, /class="button" href="https:\/\/web\.example\.test\/posts\/post1"/);
+    assert.match(response.body, /class="stats"/);
+    assert.equal(response.headers["referrer-policy"], "no-referrer");
+    const csp = response.headers["content-security-policy"] as string;
+    // The renderer has one fixed, hash-authorized inline script. Inspect
+    // this known template, not user HTML or a regex-based sanitizer.
+    const scriptStart = response.body.indexOf("<script>");
+    const scriptEnd = response.body.indexOf("</script>", scriptStart + "<script>".length);
+    assert.ok(scriptStart >= 0 && scriptEnd > scriptStart);
+    const script = response.body.slice(scriptStart + "<script>".length, scriptEnd);
+    assert.ok(csp.includes(`script-src 'sha256-${createHash("sha256").update(script).digest("base64")}'`));
+    assert.match(csp, /frame-ancestors \*/);
+    assert.match(csp, /default-src 'none'/);
+    assert.doesNotMatch(script, /location\.href|document\.cookie/);
+  }
+  const linkified = richTextHtml('<script>bad</script> <SCRIPT>upper</SCRIPT> https://safe.test/path?q=1&x=2 #hello @ada https://user:pass@bad.test/', WEB);
+  assert.equal(linkified.toLowerCase().includes("<script"), false);
+  assert.equal(linkified.includes('href="https://user:pass'), false);
+  assert.match(linkified, /&lt;script&gt;bad/);
+  assert.match(linkified, /&lt;SCRIPT&gt;upper/);
+  assert.match(linkified, /href="https:\/\/safe\.test\/path\?q=1&amp;x=2"/);
+  assert.match(linkified, /href="https:\/\/web\.example\.test\/search\?q=%23hello"/);
+  assert.match(linkified, /href="https:\/\/web\.example\.test\/users\/by-username\/ada"/);
+});
+
 test("raster layouts stay bounded and distinct for long and multilingual copy", async () => {
   const exotic = 'Żółw <span foreground="green">مرحبا</span> Друзі ' + "e\u0301".repeat(220);
   const [postCard, profileCard] = await Promise.all([
@@ -625,4 +715,158 @@ test("routing selects the preview service only for raw public deep links with kn
   for (const path of ["/s/posts/post1", "/og/posts/post1.png", "/oembed"]) {
     assert.equal(service(path, ""), "server");
   }
+});
+
+test("post embed counts only currently public actors and eligible public replies; unknown counts are omitted", async t => {
+  const actor = (id: string, patch: Record<string, unknown> = {}) => ({ ...post.author, id, username: id, ...patch });
+  const reply = (id: string, patch: Record<string, unknown> = {}) => ({ ...replyFixture, id, ...patch });
+  const rows = [
+    reply("good"), reply("warned"), reply("labeled", { content: "[NSFW] example" }),
+    reply("locked", { author: actor("locked", { isPrivate: true }) }),
+    reply("paused", { author: actor("paused") }), reply("mismatch"), reply("private"),
+    reply("unrelated", { parentId: "other" }), reply("removed", { deletedAt: new Date() }),
+    reply("scheduled", { scheduledAt: new Date() }),
+  ];
+  const privateActors = [
+    actor("locked", { isPrivate: true }), actor("paused"), actor("closing"),
+    actor("suspended", { suspendedUntil: new Date("2099-01-01") }),
+    actor("banned", { name: "https://pornhub.com/example" }),
+  ];
+  let overBudget = false;
+  const app = publicApp({
+    ...fakeDb(),
+    post: {
+      findUnique: async () => post,
+      // Deliberately ignore database filters to test the JS visibility gate.
+      findMany: async () => rows,
+    },
+    like: { findMany: async () => overBudget
+      ? Array.from({ length: 1001 }, (_, n) => ({ user: actor("public" + n) }))
+      : [actor("visible"), ...privateActors].map(user => ({ user })) },
+    repost: { findMany: async () => [actor("visible"), actor("another"), ...privateActors].map(user => ({ user })) },
+    accountState: { findMany: async () => [{ userId: "paused", deactivatedAt: new Date() }] },
+    accountDeletion: { findMany: async () => [{ userId: "closing" }] },
+    postMetaSocial: { findMany: async () => [post, ...rows].map(row => ({
+      postId: row.id, authorId: row.id === "mismatch" ? "other" : row.author.id,
+      visibility: row.id === "private" ? "friends" : "public",
+      spoiler: false, contentWarning: row.id === "warned" ? "warning" : null,
+      threadId: null, threadPosition: null, title: null,
+    })) },
+  });
+  t.after(() => app.close());
+  for (const url of ["/s/posts/post1?lang=en", "/embed/posts/post1?lang=en"]) {
+    const result = await app.inject({ url });
+    assert.equal(result.statusCode, 200);
+    assert.ok(result.body.includes("1 like"));
+    assert.ok(result.body.includes("1 reply"));
+    assert.ok(result.body.includes("2 reposts"));
+    for (const value of ["pornhub.com", "paused", "closing", "suspended", "warned"]) assert.ok(!result.body.includes(value));
+  }
+  overBudget = true;
+  const limited = await app.inject({ url: "/s/posts/post1?lang=en" });
+  assert.equal(limited.statusCode, 200);
+  assert.match(limited.body, /property="og:description" content="hello embed · 1 reply · 2 reposts"/);
+  assert.doesNotMatch(limited.body, /1,001 likes|1,000 likes/);
+});
+
+test("post avatars and media are rendered only from the verified raster port, with no external browser request", async t => {
+  const avatar = await sharp({ create: { width: 96, height: 96, channels: 3, background: "#f15d42" } }).png().toBuffer();
+  const url = "https://first-party-assets.example.test/uploads/u1/123e4567-e89b-12d3-a456-426614174000.png";
+  const mediaUrl = "https://first-party-assets.example.test/uploads/u1/123e4567-e89b-12d3-a456-426614174001.png";
+  const calls: Array<{ url: string | null; ownerId: string; kind: string }> = [];
+  const current = { ...post, imageUrl: mediaUrl, author: { ...post.author, image: url } };
+  const app = publicApp({ ...fakeDb(), post: { findUnique: async () => current, findMany: async () => [] } }, async input => {
+    calls.push(input);
+    return avatar;
+  });
+  t.after(() => app.close());
+  for (const endpoint of ["/s/posts/post1", "/embed/posts/post1"]) {
+    const response = await app.inject({ url: endpoint });
+    assert.equal(response.statusCode, 200);
+    assert.match(response.body, /src="data:image\/png;base64,/);
+    assert.ok(!response.body.includes(url));
+    assert.ok(!response.body.includes(mediaUrl));
+  }
+  const share = await app.inject({ url: "/s/posts/post1" });
+  assert.match(String(share.headers["content-security-policy"]), /img-src 'self' data:;/);
+  const embedded = await app.inject({ url: "/embed/posts/post1" });
+  assert.match(String(embedded.headers["content-security-policy"]), /img-src data:;/);
+  const png = await app.inject({ url: "/og/posts/post1.png" });
+  assert.equal(png.statusCode, 200);
+  assert.equal(png.headers["content-type"], "image/png");
+  const { width, height } = await sharp(png.rawPayload).metadata();
+  assert.deepEqual({ width, height }, { width: 1200, height: 630 });
+  assert.ok(calls.some(call => call.kind === "post" && call.url === mediaUrl && call.ownerId === "u1"));
+  assert.ok(calls.some(call => call.kind === "avatar" && call.url === url && call.ownerId === "u1"));
+});
+
+test("a post or avatar revoked during the raster operation cannot return stale PNG or HTML", async t => {
+  const avatar = await sharp({ create: { width: 96, height: 96, channels: 3, background: "#f15d42" } }).png().toBuffer();
+  const url = "https://first-party-assets.example.test/uploads/u1/123e4567-e89b-12d3-a456-426614174000.png";
+  let revoked = false;
+  const db = {
+    ...fakeDb(),
+    post: {
+      findUnique: async () => ({ ...post, author: { ...post.author, image: url, isPrivate: revoked } }),
+      findMany: async () => [],
+    },
+  };
+  const app = publicApp(db, async () => { revoked = true; return avatar; });
+  t.after(() => app.close());
+  for (const endpoint of ["/og/posts/post1.png", "/s/posts/post1", "/embed/posts/post1"]) {
+    revoked = false;
+    const result = await app.inject({ url: endpoint });
+    assert.equal(result.statusCode, 404, endpoint);
+    assert.equal(result.headers["cache-control"], "no-store");
+    assert.ok(!result.body.includes("hello embed"));
+    assert.ok(!result.body.includes("data:image/png;base64,"));
+  }
+});
+
+
+test("busy public post PNG drops unstable counts without returning stale content or a 404", async t => {
+  let reads = 0;
+  let privateAfterRender = false;
+  const db = fakeDb();
+  const app = publicApp({
+    ...db,
+    post: {
+      ...db.post,
+      findUnique: async () => ({ ...post, author: { ...post.author, isPrivate: privateAfterRender && reads >= 3 } }),
+    },
+    like: { findMany: async () => Array.from({ length: ++reads }, (_, n) => ({
+      user: { ...post.author, id: "actor" + n },
+    })) },
+  });
+  t.after(() => app.close());
+  const png = await app.inject({ url: "/og/posts/post1.png" });
+  assert.equal(png.statusCode, 200);
+  assert.equal(reads, 4);
+  assert.equal(png.headers["content-type"], "image/png");
+  reads = 0;
+  privateAfterRender = true;
+  const revoked = await app.inject({ url: "/og/posts/post1.png" });
+  assert.equal(revoked.statusCode, 404);
+});
+
+test("shared preview IP budget denies before touching post data", async t => {
+  let queries = 0;
+  let allowed = true;
+  const db = fakeDb();
+  const app = publicApp({
+    ...db,
+    post: { ...db.post, findUnique: async () => { queries++; return post; } },
+  }, undefined, async ip => { assert.ok(ip); return allowed; });
+  t.after(() => app.close());
+  for (const url of ["/s/posts/post1", "/embed/posts/post1", "/og/posts/post1.png"]) {
+    allowed = false;
+    const denied = await app.inject({ url });
+    assert.equal(denied.statusCode, 429);
+    assert.equal(denied.headers["retry-after"], "60");
+    assert.equal(denied.headers["cache-control"], "no-store");
+  }
+  assert.equal(queries, 0);
+  allowed = true;
+  assert.equal((await app.inject({ url: "/s/posts/post1" })).statusCode, 200);
+  assert.ok(queries > 0);
 });

@@ -36,10 +36,8 @@ import {
   type AccentPreference,
 } from "@/lib/preferences";
 import { trpc } from "@/utils/trpc";
-import { nativeDmEnabled, nativeDevicePath, nativeGroupRequiredEnabled, nativeHistoryArchiveEnabled } from "@/lib/e2ee/native-dm-config";
-import { nativePolicyIntroCopy } from "@/lib/i18n/native-policy-intro";
-import { nativeRequiredCopy } from "@/lib/i18n/native-required";
-import { nativeDeviceCopy } from "@/lib/i18n/native-device";
+import { nativeDmEnabled, nativeDevicePath } from "@/lib/e2ee/native-dm-config";
+import { NativeOnboardingDevice } from "@/components/chat/native-onboarding-device";
 import { managedSecurePilot, pilotHomeserver, SECURE_INBOX_PATH } from "@/lib/e2ee/pilot-config";
 import { secureInboxCopy } from "@/lib/i18n/secure-inbox";
 import { secureRecoveryCopy } from "@/lib/i18n/secure-recovery";
@@ -402,14 +400,7 @@ function OnboardingPage() {
                   }}
                 />
               </section>
-              {nativeDmEnabled() && <section className="space-y-2 rounded-xl border border-border bg-card p-4">
-                <h3 className="font-semibold">{nativeGroupRequiredEnabled()?nativeRequiredCopy(language).deviceTitle:nativeDeviceCopy(language).title}</h3>
-                <p className="text-sm leading-5 text-muted-foreground">{nativeGroupRequiredEnabled()?nativeRequiredCopy(language).onboarding:nativeDeviceCopy(language).boundary}</p>
-                {nativeGroupRequiredEnabled() && <p className="text-sm leading-5 text-muted-foreground">{nativeHistoryArchiveEnabled()?nativePolicyIntroCopy(language).backupSteps+" "+nativeRequiredCopy(language).archiveBoundary:nativePolicyIntroCopy(language).backupUnavailable}</p>}
-                <Button type="button" variant="outline" className="min-h-11 w-full sm:w-auto" disabled={busy} onClick={() => finish("done", "native")}>
-                  {nativeGroupRequiredEnabled()?nativeRequiredCopy(language).setup:nativeDeviceCopy(language).title}
-                </Button>
-              </section>}
+              {nativeDmEnabled() && <NativeOnboardingDevice ownerId={user.id} busy={busy} onSetup={() => finish("done", "native")} />}
               {managedSecurePilot && pilotHomeserver() && <section className="space-y-2 rounded-xl border border-border bg-card p-4">
                 <h3 className="font-semibold">{secureInboxCopy(language).title}</h3>
                 <p className="text-sm leading-5 text-muted-foreground">{secureRecoveryCopy(language).contentBoundary}</p>

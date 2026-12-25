@@ -13,14 +13,27 @@ import {
   validNativeRequiredLegacyPolicy,
   type NativeRequiredLegacyPolicy,
 } from "./native-legacy-policy";
+// The legacy tier is a wire contract. Never infer expanded capacity solely
+// from a larger list, an unsigned server limit or the count of selected leaves.
 export const MAX_NATIVE_GROUP_DEVICES = 8;
+export const MAX_WIDE_GROUP_DEVICES = 16;
+export type NativeGroupCapacityTier = "wide16";
+export function capacityForSelection(ownerCount: number, deviceCount: number): NativeGroupCapacityTier | undefined {
+  if (!Number.isSafeInteger(ownerCount) || !Number.isSafeInteger(deviceCount) ||
+      ownerCount < 2 || ownerCount > 8 || deviceCount < ownerCount || deviceCount > ownerCount * 2)
+    throw Error("INVALID_MLS_GROUP_CAPACITY");
+  return ownerCount > 4 || deviceCount > MAX_NATIVE_GROUP_DEVICES ? "wide16" : undefined;
+}
+const selectionLimit = (tier?: NativeGroupCapacityTier) => tier === "wide16" ? MAX_WIDE_GROUP_DEVICES : MAX_NATIVE_GROUP_DEVICES;
 export type GroupGenerationRequest = {
+  capacityTier?: NativeGroupCapacityTier;
   selectedDeviceIds: string[];
   receipt: string;
   previous: GenerationHead | null;
   nativeRequiredLegacyPolicy?: NativeRequiredLegacyPolicy;
 };
 export type GroupGenerationObservation = {
+  capacityTier?: NativeGroupCapacityTier;
   restartFrom: GenerationHead | null;
   previous: GenerationHead | null;
   transitionReceipt: string | null;
@@ -37,6 +50,7 @@ const rank: Record<GroupGenerationObservation["state"], Rank> = {
   invalidated: 4,
 };
 export type GroupGenerationState = {
+  capacityTier?: NativeGroupCapacityTier;
   version: 1;
   key: string;
   head: GenerationHead | null;
@@ -67,11 +81,12 @@ const validId = (id: string) =>
 const validReceipt = (id: string) =>
   typeof id === "string" &&
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
-function validSelection(ids: unknown, self: string): ids is string[] {
+function validSelection(ids: unknown, self: string, tier?: NativeGroupCapacityTier): ids is string[] {
   return (
     Array.isArray(ids) &&
     ids.length >= 2 &&
-    ids.length <= MAX_NATIVE_GROUP_DEVICES &&
+    (tier === undefined || tier === "wide16") &&
+    ids.length <= selectionLimit(tier) &&
     ids.every((id, i) => validId(id) && (i === 0 || ids[i - 1] < id)) &&
     ids.includes(self)
   );
@@ -150,6 +165,7 @@ export class GroupGenerationLedger {
     }
     fail(
       existing.version === 1 &&
+        (existing.capacityTier === undefined || existing.capacityTier === "wide16") &&
         existing.key === key &&
         validHead(existing.head) &&
         validHead(existing.previous) &&
@@ -166,7 +182,8 @@ export class GroupGenerationLedger {
           ? existing.previous === null && existing.rank === 0
           : successor(existing.head, existing.previous)) &&
         (!existing.pending ||
-          (validSelection(existing.pending.selectedDeviceIds, deviceId) &&
+          (validSelection(existing.pending.selectedDeviceIds, deviceId, existing.pending.capacityTier) &&
+            (!existing.pending.capacityTier || !!existing.pending.nativeRequiredLegacyPolicy) &&
             validReceipt(existing.pending.receipt) &&
             validHead(existing.pending.previous) &&
             (existing.pending.nativeRequiredLegacyPolicy === undefined ||
@@ -220,13 +237,14 @@ export class GroupGenerationLedger {
       !validHead(head) ||
       !validHead(previous) ||
       nextRank === undefined ||
+      (value.capacityTier !== undefined && (value.capacityTier !== "wide16" || !selected)) ||
       (selected
         ? !receipt ||
           !validReceipt(receipt) ||
           !coordinator ||
           !validId(coordinator) ||
           value.roster.length < 2 ||
-          value.roster.length > MAX_NATIVE_GROUP_DEVICES ||
+          value.roster.length > selectionLimit(value.capacityTier) ||
           new Set(value.roster.map((r) => r.deviceId)).size !==
             value.roster.length ||
           !value.roster.every((r) => validId(r.deviceId)) ||
@@ -242,6 +260,7 @@ export class GroupGenerationLedger {
       if (
         !sameGeneration(previous, this.state.previous) ||
         nextRank < this.state.rank ||
+        (selected && this.state.receipt !== null && value.capacityTier !== this.state.capacityTier) ||
         (receipt !== null &&
           this.state.receipt !== null &&
           receipt !== this.state.receipt) ||
@@ -254,6 +273,7 @@ export class GroupGenerationLedger {
         await this.commit({
           ...this.state,
           rank: nextRank,
+          ...(selected && value.capacityTier ? { capacityTier: value.capacityTier } : {}),
           receipt: receipt ?? this.state.receipt,
           coordinator: coordinator ?? this.state.coordinator,
         });
@@ -284,6 +304,7 @@ export class GroupGenerationLedger {
       receipt === intent.receipt &&
       (!sameGeneration(previous, intent.previous) ||
         value.coordinatorDeviceId !== this.deviceId ||
+        value.capacityTier !== intent.capacityTier ||
         !sameSelection(
           value.roster.map((r) => r.deviceId).sort(),
           intent.selectedDeviceIds,
@@ -293,6 +314,7 @@ export class GroupGenerationLedger {
     await this.commit({
       ...this.state,
       head: copy(head),
+      capacityTier: value.capacityTier,
       previous: copy(previous),
       rank: nextRank,
       receipt,
@@ -329,6 +351,7 @@ export class GroupGenerationLedger {
     expected: GenerationHead | null,
     receipt: string = crypto.randomUUID(),
     policy?: NativeRequiredLegacyPolicy,
+    capacityTier?: NativeGroupCapacityTier,
   ) {
     fail(
       !this.state.blocked &&
@@ -336,7 +359,8 @@ export class GroupGenerationLedger {
         !this.writing &&
         sameGeneration(this.state.head, expected) &&
         (expected?.generation ?? 0) < MAX_NATIVE_DM_GENERATIONS &&
-        validSelection(selectedDeviceIds, this.deviceId) &&
+        validSelection(selectedDeviceIds, this.deviceId, capacityTier) &&
+        (!capacityTier || !!policy) &&
         validReceipt(receipt) &&
         (policy === undefined || validNativeRequiredLegacyPolicy(policy)),
       "NATIVE_GENERATION_REQUEST_NOT_CURRENT",
@@ -346,6 +370,7 @@ export class GroupGenerationLedger {
       receipt,
       previous: copy(expected),
       ...(policy ? { nativeRequiredLegacyPolicy: copy(policy) } : {}),
+      ...(capacityTier ? { capacityTier } : {}),
     };
     await this.commit({ ...this.state, pending });
     return copy(pending);

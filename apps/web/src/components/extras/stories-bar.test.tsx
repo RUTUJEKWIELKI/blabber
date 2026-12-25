@@ -3,10 +3,19 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Person, SocialStory } from "@/components/social/types";
+import { setCachedViewer } from "@/lib/viewer-cache";
+import { SUPPORTED_LANGUAGES } from "@/lib/preferences";
+import { storyMessageEntryCopy } from "@/lib/i18n/story-message-entry";
+import { nativeRequiredCreationInput } from "@/lib/e2ee/private-entry";
 import { trpc } from "@/utils/trpc";
 
 import { StoriesBar } from "./stories-bar";
 
+const { navigate } = vi.hoisted(() => ({ navigate: vi.fn() }));
+vi.mock("@tanstack/react-router", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@tanstack/react-router")>(),
+  useNavigate: () => navigate,
+}));
 vi.mock("@/components/social/story-editor", () => ({
   StoryEditorDialog: ({ open }: { open: boolean }) => open ? <div role="dialog" aria-label="Add story" /> : null,
 }));
@@ -29,27 +38,33 @@ function group(name: string, ...stories: SocialStory[]): Group {
   return { user: { id: name, name, username: name, image: null }, stories };
 }
 
-function setup(initial: Group[]) {
+function setup(initial: Group[], transport = "native-required", waitForDm?: Promise<void>) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+  setCachedViewer(client, "reader");
   let groups = initial;
   const key = trpc.social.listStories2.queryKey();
   client.setQueryData(key, { items: groups });
   client.setQueryData(trpc.social.coAuthorInvites.queryKey(), { items: [] });
   const writes: Array<{ name: string; input: unknown }> = [];
+  const reads: string[] = [];
   vi.stubGlobal("fetch", async (input: string, init?: RequestInit) => {
     const names = new URL(input).pathname.split("/").at(-1)!.split(",");
     const inputs = init?.body ? JSON.parse(String(init.body)) : {};
-    return Response.json(names.map((name, index) => {
+    const results = names.map((name, index) => {
       if (init?.method === "POST") writes.push({ name, input: inputs[index] });
+      else reads.push(name);
       return {
         result: { data: name === "social.listStories2" ? { items: groups }
           : name === "social.friendsOverview" ? { friends: [{ user: { id: "friend-7", name: "Jules" } }] }
+          : name === "chat.createDm" ? { conversationId: "dm-" + inputs[index]?.userId, transport, requestPending: false }
           : { items: [] } },
       };
-    }));
+    });
+    if (names.includes("chat.createDm") && waitForDm) await waitForDm;
+    return Response.json(results);
   });
   render(<QueryClientProvider client={client}><StoriesBar currentUser={{ id: "reader", name: "Reader" }} /></QueryClientProvider>);
-  return { writes, refresh: async (data: Group[]) => {
+  return { client, writes, reads, refresh: async (data: Group[]) => {
     groups = data;
     await act(async () => {
       client.setQueryData(key, { items: groups });
@@ -66,6 +81,15 @@ function open(name: string) {
 function read() { return within(screen.getByRole("dialog")); }
 function next() { fireEvent.click(read().getByRole("button", { name: "Next story" })); }
 function previous() { fireEvent.click(read().getByRole("button", { name: "Previous story" })); }
+function privateWrites(writes: Array<{ name: string; input: unknown }>) {
+  // The viewed receipt may race navigation; only its story ID is public
+  // metadata. Keep it separate from the exact message-related request list.
+  for (const receipt of writes.filter((item) => item.name === "extras.viewStory")) {
+    expect(receipt.input).toEqual({ storyId: expect.any(String) });
+  }
+  return writes.filter((item) => item.name !== "extras.viewStory");
+}
+const dmRequest = (userId: string) => ({ name: "chat.createDm", input: { userId, ...nativeRequiredCreationInput() } });
 function touch(x: number, y: number, id = 1) { return { identifier: id, clientX: x, clientY: y }; }
 function swipe(area: Element, from: ReturnType<typeof touch>, to: ReturnType<typeof touch>) {
   fireEvent.touchStart(area, { touches: [from] });
@@ -73,7 +97,7 @@ function swipe(area: Element, from: ReturnType<typeof touch>, to: ReturnType<typ
   fireEvent.touchEnd(area, { changedTouches: [to], touches: [] });
 }
 
-beforeEach(() => { localStorage.clear(); localStorage.setItem("incommon:language", "en"); });
+beforeEach(() => { localStorage.clear(); localStorage.setItem("incommon:language", "en"); navigate.mockReset(); });
 afterEach(() => { vi.unstubAllGlobals(); });
 
 describe("Stories viewer", () => {
@@ -110,17 +134,59 @@ describe("Stories viewer", () => {
     previous(); expect(read().getByRole("button", { name: "Previous story" })).toBeDisabled();
   });
 
-  it("shows story-specific replies again on returning, without copying the draft to another author", () => {
-    setup([group("Ari", story("Ari", "one")), group("Max", story("Max", "two"))]);
+  // The policy is deliberately unknown in every case: the viewer doesn't
+  // query it. Even a disabled policy is not proof of an ordinary legacy DM.
+  it.each(["native-required", "native-policy-required", "native", "matrix", "legacy"])("opens the canonical %s conversation using only contact metadata", async (transport) => {
+    const { writes, reads } = setup([group("Ari", story("Ari", "one")), group("Max", story("Max", "two"))], transport);
     open("Ari");
-    const box = read().getByRole("textbox");
-    fireEvent.change(box, { target: { value: "Only for Ari" } });
-    fireEvent.keyDown(box, { key: "ArrowRight" });
-    expect(read().getByText("one")).toBeVisible();
+    expect(read().queryByRole("textbox")).toBeNull();
+    expect(read().queryByRole("button", { name: /react with/i })).toBeNull();
     next();
-    expect(read().getByRole("textbox")).toHaveValue("");
     previous();
-    expect(read().getByRole("textbox")).toHaveValue("Only for Ari");
+    expect(read().getByText(/Nothing is sent from here/)).toBeVisible();
+    expect(privateWrites(writes)).toEqual([]);
+    fireEvent.click(read().getByRole("button", { name: "Reply or react in Messages" }));
+    await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith({ to: "/messages/$conversationId", params: { conversationId: "dm-Ari" } }));
+    expect(privateWrites(writes)).toEqual([dmRequest("Ari")]);
+    expect(reads).not.toContain("chat.nativeEncryptionPolicyStatus");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("does not navigate on a delayed opening response after selecting another story", async () => {
+    let resolve!: () => void;
+    const pending = new Promise<void>((done) => { resolve = done; });
+    const { writes } = setup([group("Ari", story("Ari", "one")), group("Max", story("Max", "two"))], "native-required", pending);
+    open("Ari");
+    fireEvent.click(read().getByRole("button", { name: "Reply or react in Messages" }));
+    await vi.waitFor(() => expect(privateWrites(writes)).toEqual([dmRequest("Ari")]));
+    next();
+    await act(async () => { resolve(); await new Promise((done) => setTimeout(done, 10)); });
+    expect(navigate).not.toHaveBeenCalled();
+    expect(read().getByText("two")).toBeVisible();
+    fireEvent.click(read().getByRole("button", { name: "Reply or react in Messages" }));
+    await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith({ to: "/messages/$conversationId", params: { conversationId: "dm-Max" } }));
+  });
+
+  it("prevents a delayed previous-owner opening response from navigating after an account switch", async () => {
+    let resolve!: () => void;
+    const pending = new Promise<void>((done) => { resolve = done; });
+    const { client, writes } = setup([group("Ari", story("Ari", "one"))], "native-required", pending);
+    open("Ari");
+    fireEvent.click(read().getByRole("button", { name: "Reply or react in Messages" }));
+    await vi.waitFor(() => expect(privateWrites(writes)).toHaveLength(1));
+    act(() => setCachedViewer(client, "other-account"));
+    await act(async () => { resolve(); await new Promise((done) => setTimeout(done, 10)); });
+    expect(navigate).not.toHaveBeenCalled();
+    expect(privateWrites(writes)).toEqual([dmRequest("Ari")]);
+  });
+
+  it("provides both new strings in every supported language", () => {
+    expect(SUPPORTED_LANGUAGES).toHaveLength(26);
+    for (const language of SUPPORTED_LANGUAGES) {
+      const { button, hint } = storyMessageEntryCopy(language);
+      expect(button.length).toBeGreaterThan(0);
+      expect(hint.length).toBeGreaterThan(0);
+    }
   });
 
   it("skips removed or expired stories and closes if the active story disappears", async () => {

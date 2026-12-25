@@ -21,6 +21,6 @@ export const groupInvitationsRouter = router({
       const me = ctx.session.user.id;
       assertViewer(me, input.viewerId);
       if (!await responses.allow(me)) throw new TRPCError({ code: "TOO_MANY_REQUESTS" });
-      return ctx.db.$transaction(tx => respondToGroupInvitation(tx, me, input.id, input.action));
+      return ctx.db.$transaction(tx => respondToGroupInvitation(tx, me, input.id, input.action, ctx.nativeWide16));
     }),
 });

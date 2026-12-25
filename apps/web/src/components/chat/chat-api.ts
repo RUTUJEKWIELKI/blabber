@@ -64,6 +64,8 @@ export type ConversationSummary = {
 };
 
 export type ConversationDetail = ConversationSummary & {
+  /** Authenticated display hint only; never authorizes V3 device enrollment. */
+  nativeWide16Available?: true;
   description?: string | null;
   announcement?: string | null;
   disappearingSeconds?: number | null;

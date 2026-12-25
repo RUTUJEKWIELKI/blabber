@@ -9,9 +9,10 @@ import {
   ArrowLeft, CheckCheck, ChevronDown, Eye, FileDown, Images, Link2, Maximize, Megaphone, MessageSquare, Minimize, MoreHorizontal, Phone,
   Pin, Reply, Search, Settings2, SmilePlus, Video, X, type LucideIcon,
 } from "lucide-react";
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 
+import { cachedViewer, subscribeViewer } from "@/lib/viewer-cache";
 import { useFullscreen } from "@/components/fullscreen-overlay";
 import { RichText } from "@/components/rich-text";
 import { nativeGroupCutoverEnabled, nativeGroupEnabled, nativeGroupPath, nativeDmEnabled, nativeDmPath } from "@/lib/e2ee/native-dm-config";
@@ -173,7 +174,11 @@ type ThreadProps = {
 type ThreadRow = ChatMessage & { senderId: string; onConfirmed?: () => void };
 
 export function MessageThread(props: ThreadProps) {
-  if (!props.myId) return null;
+  const cache=useQueryClient();
+  const viewer=useSyncExternalStore(subscribeViewer,()=>cachedViewer(cache));
+  // Unmount both the full and floating writer immediately if its account
+  // is lost or replaced, even before an old route has finished navigating.
+  if (!props.myId || viewer!==props.myId) return null;
   // Also isolate optimistic rows, reply targets and the separate edit form.
   return <TransportThread key={JSON.stringify([props.myId, props.conversationId])} {...props} myId={props.myId} />;
 }
@@ -185,7 +190,8 @@ function TransportThread(props: ThreadProps & {myId:string}) {
     ...chat.getConversation.queryOptions({conversationId}),
     refetchInterval:nativeGroupEnabled()?5_000:pollIntervalMs(realtimeConnected,5000,60_000),
   });
-  const conversation=conversationQuery.data as ConversationDetail|undefined;
+  const detail=conversationQuery.data as ConversationDetail|undefined;
+  const conversation=detail?.id===conversationId?detail:undefined;
   const [observed,setObserved]=useState<ThreadTransport>(()=>readWritableThreadTransport(myId,conversationId));
   const mode=retainThreadTransport(observed,declaredThreadTransport(conversation));
   // Render-time derivation prevents a one-render resurrection from stale query
@@ -208,7 +214,12 @@ function TransportThread(props: ThreadProps & {myId:string}) {
   if(conversationQuery.isError||!conversation)return <div className="px-4 py-10 text-center"><p role="alert" className="text-sm text-destructive">{t("chat.loadError")}</p><div className="mt-4 flex flex-wrap justify-center gap-2"><Button type="button" variant="outline" className="min-h-11" onClick={()=>void conversationQuery.refetch()}>{t("common.tryAgain")}</Button>{showBack&&<Button type="button" variant="ghost" className="min-h-11 lg:hidden" render={<Link to="/messages"/>}>{t("chat.backToList")}</Button>}</div></div>;
   if(props.compact&&(mode==="native-required"||mode==="native-policy-required"))return <section className="space-y-3 p-4"><p className="text-sm text-muted-foreground">{mode==="native-policy-required"&&conversation.nativePolicyConverted!==true?nativeRequiredLegacyCopy(language).frozen:nativeRequiredCopy(language).required}</p><Link to="/messages/$conversationId" params={{conversationId}} className="inline-flex min-h-11 items-center rounded-lg border border-border px-3 text-sm text-primary-text">{nativeRequiredCopy(language).setup}</Link></section>;
   if(mode==="native-required"||mode==="native-policy-required")return <NativeRequiredThread policyMode={mode==="native-policy-required"} ownerId={myId} conversationId={conversationId} conversation={conversation} showBack={showBack} onChanged={onChanged}/>;
-  if(props.compact&&mode!=="legacy"&&mode!=="matrix")return <section className="space-y-3 p-4"><p className="text-sm text-muted-foreground">{nativeCutoverCopy(language).unavailable}</p><Link to="/messages/$conversationId" params={{conversationId}} className="inline-flex min-h-11 items-center rounded-lg border border-border px-3 text-sm text-primary-text">{nativeCutoverCopy(language).list}</Link></section>;
+  // Keep the crypto engine single-surface. A compact preview links into
+  // the canonical verified thread instead of opening a competing Wire writer.
+  if(props.compact && mode!=="legacy")return <section className="space-y-3 p-4">
+    <p className="text-sm text-muted-foreground">{mode==="native" && conversation.transport==="native" && conversation.plaintextWritesClosed===true ? nativeCutoverCopy(language).list : mode==="matrix" ? secureContinuationCopy(language).title : nativeCutoverCopy(language).unavailable}</p>
+    <Link to="/messages/$conversationId" params={{conversationId}} className="inline-flex min-h-11 items-center rounded-lg border border-border px-3 text-sm text-primary-text">{t("chat.openFull")}</Link>
+  </section>;
   if(mode!=="legacy"&&mode!=="matrix")return <NativeClosedThread ownerId={myId} conversationId={conversationId} conversation={conversation} mode={mode} showBack={showBack} onChanged={onChanged}/>;
   return <ScopedThread {...props} conversationQuery={conversationQuery} forcedMatrixClosed={mode==="matrix"} onNativeClosed={onNativeClosed} onCutoverChanged={onChanged}/>;
 }

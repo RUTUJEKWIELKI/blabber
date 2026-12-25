@@ -11,6 +11,10 @@ export type Context = {
   /** Trusted server-local native transport creation capability. Durable DB
    * policy still controls whether new private conversation births are required. */
   nativePrivateChatRequired?: boolean;
+  /** Application gate only. Database eligibility separately caps each room. */
+  nativeWide16?: boolean;
+  /** Presentation only. Never use to authorize an invitation, acceptance or write. */
+  nativeWide16ReadHint?: boolean;
   /**
    * Resolved client IP (lib/client-ip.ts), set by the HTTP layer on
    * every request. Procedure rate limits key on it (and on the user).

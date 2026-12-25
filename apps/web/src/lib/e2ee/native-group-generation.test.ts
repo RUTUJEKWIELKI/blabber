@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   GroupGenerationLedger,
+  capacityForSelection,
   groupGenerationLedgerKey,
   type GroupGenerationObservation,
   type GroupGenerationState,
@@ -256,5 +257,37 @@ describe("existing mandatory policy generation request durability", () => {
     expect(reload.pending).toBeNull();
     await reload.observe(observed(second, first, "pending", receipts[2], bob));
     expect(reload.head).toEqual(second);
+  });
+});
+
+describe("wide16 is an explicit, immutable converted-group tier",()=>{
+  const keys=Array.from({length:15},(_,i)=>(i+1).toString(16).padStart(16,"0")).concat(self).sort();
+  const policy={policyId:"private-human-v1" as const,archiveClosedAt:"2026-12-24T18:00:00.000Z"};
+  it("chooses wide only for a roster that cannot fit the base tier",()=>{
+    expect(capacityForSelection(4,8)).toBeUndefined();expect(capacityForSelection(5,5)).toBe("wide16");expect(capacityForSelection(8,16)).toBe("wide16");
+    for(const [owners,leaves] of [[9,9],[8,17],[2,5],[1,2],[5,4],[2.5,4]]) expect(()=>capacityForSelection(owners!,leaves!)).toThrow();
+  });
+  it("requires a converted-group policy-bound request and persists the tier across a reload",async()=>{
+    const store=new Memory();let ledger=await open(store);
+    await expect(ledger.begin(keys,null,receipts[0],policy)).rejects.toThrow();
+    await expect(ledger.begin(keys,null,receipts[0],undefined,"wide16")).rejects.toThrow();
+    const request=await ledger.begin(keys,null,receipts[0],policy,"wide16");expect(request.capacityTier).toBe("wide16");
+    ledger=await open(store);expect(ledger.pending).toEqual(request);
+    await ledger.observe({...observed(first,null,"pending",receipts[0],self,keys),capacityTier:"wide16"});
+    expect(ledger.pending).toBeNull();
+    ledger=await open(store);
+    await expect(ledger.observe(observed(first,null,"active",receipts[0],self,selected))).rejects.toThrow("NATIVE_GENERATION_TRANSITION_QUARANTINED");
+  });
+  it("does not accept an altered tier in the coordinator acknowledgement even for five leaves",async()=>{
+    const ledger=await open(new Memory());const five=[...keys.slice(0,4),self].sort();
+    await ledger.begin(five,null,receipts[0],policy,"wide16");
+    await expect(ledger.observe(observed(first,null,"pending",receipts[0],self,five))).rejects.toThrow("NATIVE_GENERATION_TRANSITION_QUARANTINED");
+  });
+  it("permits returning to the base tier only in a distinct verified successor generation",async()=>{
+    const ledger=await open(new Memory());
+    await ledger.observe({...observed(first,null,"active",receipts[0],self,keys),capacityTier:"wide16"});
+    await ledger.observe(observed(first,null,"invalidated"));
+    await ledger.begin(selected,first,receipts[1],policy);
+    await ledger.observe(observed(second,first,"pending",receipts[1],self,selected));expect(ledger.head).toEqual(second);
   });
 });

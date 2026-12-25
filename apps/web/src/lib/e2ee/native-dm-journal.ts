@@ -41,6 +41,7 @@ export type Outbox = {
   receipt: string;
   cached?: Cached;
 };
+type TimelineEntry = Cached & { seq: number };
 export type JournalState = {
   version: 1;
   scope: string;
@@ -50,11 +51,19 @@ export type JournalState = {
   intent?: { kind: Kind; receipt: string };
   outbox?: Outbox;
   sent: Sent[];
-  timeline: Array<Cached & { seq: number }>;
+  timeline: TimelineEntry[];
+  /** Present only in the split V3 store. The bounded sorted index contains
+   * no ciphertext. Rows live under [scope, seq] in the same database. */
+  retainedSeqs?: number[];
 };
 export interface JournalStore {
   load(scope: string): Promise<JournalState | undefined>;
   save(state: JournalState): Promise<void>;
+  history?: {
+    create(state: JournalState): Promise<void>;
+    save(state: JournalState, additions: TimelineEntry[], removals: number[]): Promise<void>;
+    read(scope: string, sequences: number[]): Promise<TimelineEntry[]>;
+  };
 }
 // Preserve the existing retention/storage ceiling. The UI decrypts only an
 // explicitly bounded window by default, not the entire cache on every poll.
@@ -100,18 +109,27 @@ export function openBrowserJournalStore(): Promise<
     }
 > {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open("incommon-native-dm-journal-v1", 2);
+    let abandoned = false;
+    const request = indexedDB.open("incommon-native-dm-journal-v1", 3);
     request.onupgradeneeded = () => {
       const db = request.result;
       if (!db.objectStoreNames.contains("journal"))
         db.createObjectStore("journal", { keyPath: "scope" });
       if (!db.objectStoreNames.contains("generation"))
         db.createObjectStore("generation", { keyPath: "key" });
+      if (!db.objectStoreNames.contains("history-v3"))
+        db.createObjectStore("history-v3", { keyPath: ["scope", "seq"] });
+      // Only create the table here. Never read or decrypt other accounts'
+      // records during an IDB schema upgrade.
     };
-    request.onerror = request.onblocked = () =>
+    request.onerror = request.onblocked = () => {
+      abandoned = true;
       reject(Error("NATIVE_JOURNAL_UNAVAILABLE"));
+    };
     request.onsuccess = () => {
       const db = request.result;
+      if (abandoned) { db.close(); return; }
+      db.onversionchange = () => db.close();
       function op(
         table: "journal" | "generation",
         writable: boolean,
@@ -128,6 +146,64 @@ export function openBrowserJournalStore(): Promise<
       resolve({
         load: (key) => op("journal", false, (s) => s.get(key)),
         save: (state) => op("journal", true, (s) => s.put(state)),
+        history: {
+          // Do not silently mint a replacement key for a partially lost
+          // generation. Check for orphaned rows and reserve the metadata key
+          // without overwriting an independently created record.
+          create: state => new Promise<void>((ok, bad) => {
+            const tx = db.transaction(["journal", "history-v3"], "readwrite");
+            const rows = tx.objectStore("history-v3");
+            const prefix = IDBKeyRange.bound([state.scope], [state.scope, []]);
+            let foundOrphan = false;
+            const first = rows.getKey(prefix);
+            first.onsuccess = () => {
+              if (first.result !== undefined) {
+                foundOrphan = true;
+                tx.abort();
+              } else {
+                try { tx.objectStore("journal").add(state); }
+                catch { tx.abort(); }
+              }
+            };
+            tx.oncomplete = () => ok();
+            tx.onabort = () => bad(Error(foundOrphan
+              ? "NATIVE_GENERATION_STATE_MISSING_CANNOT_RESTORE" : "NATIVE_JOURNAL_STORAGE_FAILED"));
+          }),
+          // A single transaction commits the delivery checkpoint, pending
+          // receipt and history mutation. A duplicate key or quota failure
+          // aborts everything, never acknowledges an unrecorded message.
+          save: (state, additions, removals) => new Promise<void>((ok, bad) => {
+            const tx = db.transaction(["journal", "history-v3"], "readwrite");
+            const rows = tx.objectStore("history-v3");
+            tx.oncomplete = () => ok();
+            tx.onabort = () => bad(Error("NATIVE_JOURNAL_STORAGE_FAILED"));
+            try {
+              for (const row of additions) rows.add({ ...row, scope: state.scope });
+              for (const seq of removals) rows.delete([state.scope, seq]);
+              tx.objectStore("journal").put(state);
+            } catch {
+              tx.abort();
+            }
+          }),
+          read: (scope, sequences) => new Promise<TimelineEntry[]>((ok, bad) => {
+            if (!sequences.length) { ok([]); return; }
+            const tx = db.transaction("history-v3", "readonly");
+            const rows = tx.objectStore("history-v3");
+            const requests = sequences.map(seq => rows.get([scope, seq]));
+            tx.onabort = () => bad(Error("NATIVE_JOURNAL_STORAGE_FAILED"));
+            tx.oncomplete = () => {
+              try {
+                ok(requests.map((req, i) => {
+                  const value = req.result;
+                  fail(value && value.scope === scope && value.seq === sequences[i],
+                    "NATIVE_JOURNAL_HISTORY_MISSING");
+                  const { scope: _scope, ...entry } = value;
+                  return entry as TimelineEntry;
+                }));
+              } catch (error) { bad(error); }
+            };
+          }),
+        },
         loadGeneration: (key) => op("generation", false, (s) => s.get(key)),
         saveGeneration: (state: GenerationState) =>
           op("generation", true, (s) => s.put(state)),
@@ -320,13 +396,42 @@ function cleanCached(cached: Cached): Cached {
   };
 }
 
+// A pending send has no assigned server sequence yet. The receipt-bound
+// envelope stays unchanged until acknowledgement; the committed row is then
+// sealed with a fresh IV and an explicit domain + sequence in its AAD.
+function cacheAad(scope: string, entry: Pick<Cached, "receipt" | "deviceId" | "attachmentId">, seq?: number) {
+  return encoder.encode(JSON.stringify([
+    ...(seq === undefined ? [] : ["incommon:local-history:v3:seq", seq]),
+    scope, entry.receipt, entry.deviceId,
+    ...(entry.attachmentId === undefined ? [] : ["attachment", entry.attachmentId]),
+  ]));
+}
+async function sealCommitted(key: CryptoKey, scope: string, entry: TimelineEntry): Promise<TimelineEntry> {
+  const { seq, ...cached } = entry;
+  fail(Number.isSafeInteger(seq) && seq > 0);
+  checkedCache(cached, cached.receipt);
+  const bytes = await crypto.subtle.decrypt({
+    name: "AES-GCM", iv: cached.iv, additionalData: cacheAad(scope, cached),
+  }, key, cached.ciphertext);
+  try {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ciphertext = await crypto.subtle.encrypt({
+      name: "AES-GCM", iv, additionalData: cacheAad(scope, cached, seq),
+    }, key, bytes);
+    return { ...cached, seq, iv, ciphertext };
+  } finally { new Uint8Array(bytes).fill(0); }
+}
+
 export class DurableDmJournal {
   private writing = false;
-  private constructor(
-    private readonly store: JournalStore,
-    private readonly scope: Scope,
-    private state: JournalState,
-  ) {}
+  private readonly store: JournalStore;
+  private readonly scope: Scope;
+  private state: JournalState;
+  private constructor(store: JournalStore, scope: Scope, state: JournalState) {
+    this.store = store;
+    this.scope = scope;
+    this.state = state;
+  }
   static async open(store: JournalStore, scope: Scope, allowCreate: boolean) {
     const key = journalScope(scope);
     let state = await store.load(key);
@@ -344,8 +449,10 @@ export class DurableDmJournal {
         cursor: 0,
         sent: [],
         timeline: [],
+        ...(scope.protocol === 3 && store.history ? { retainedSeqs: [] } : {}),
       };
-      await store.save(state);
+      if (state.retainedSeqs !== undefined && store.history) await store.history.create(state);
+      else await store.save(state);
     }
     fail(
       state.version === 1 &&
@@ -358,6 +465,13 @@ export class DurableDmJournal {
         Array.isArray(state.timeline) &&
         state.timeline.length <= MAX_HISTORY,
     );
+    if (state.retainedSeqs !== undefined) {
+      const seqs = state.retainedSeqs;
+      fail(scope.protocol === 3 && store.history && state.timeline.length === 0 &&
+        Array.isArray(seqs) && seqs.length <= MAX_HISTORY &&
+        seqs.every((seq, i) => Number.isSafeInteger(seq) && seq > 0 && (i === 0 || seq > seqs[i - 1]!)),
+        "NATIVE_JOURNAL_HISTORY_INDEX_INVALID");
+    }
     if (state.phase === "preparing") {
       state = { ...state, phase: "quarantine" };
       await store.save(state);
@@ -393,6 +507,23 @@ export class DurableDmJournal {
       };
       await store.save(state);
     }
+    if (scope.protocol === 3 && store.history && state.retainedSeqs === undefined &&
+        state.phase !== "quarantine") {
+      // Lazy migration under the caller's existing device lock. Authenticate
+      // the original tuple before re-sealing each value. The legacy format
+      // never authenticated seq; preserve its order, not a new claim of
+      // historical authenticity. A failed migration leaves the old row intact.
+      const rows: TimelineEntry[] = [];
+      let last = 0;
+      for (const entry of state.timeline) {
+        fail(entry.seq > last, "NATIVE_JOURNAL_HISTORY_INDEX_INVALID");
+        rows.push(await sealCommitted(state.cacheKey, key, entry));
+        last = entry.seq;
+      }
+      const metadata = { ...state, timeline: [], retainedSeqs: rows.map(row => row.seq) };
+      await store.history.save(metadata, rows, []);
+      state = metadata;
+    }
     return new DurableDmJournal(store, scope, state);
   }
   get phase() {
@@ -410,15 +541,26 @@ export class DurableDmJournal {
     return structuredClone(this.state.sent);
   }
   get hasTimeline() {
-    return this.state.timeline.length > 0;
+    return this.retainedMessageCount > 0;
   }
-  private async commit(next: JournalState) {
+  private async commit(next: JournalState, add?: TimelineEntry) {
     // One device lock excludes another tab; a separate synchronous guard
     // excludes overlapping operations inside the same async lock callback.
     fail(!this.writing, "NATIVE_JOURNAL_WRITE_ALREADY_IN_PROGRESS");
     this.writing = true;
     try {
-      await this.store.save(next);
+      if (add && next.retainedSeqs !== undefined) {
+        const previous = next.retainedSeqs;
+        fail(!previous.includes(add.seq), "NATIVE_JOURNAL_HISTORY_DUPLICATE");
+        const seqs = [...previous, add.seq].sort((a, b) => a - b);
+        const remove = seqs.splice(0, Math.max(0, seqs.length - MAX_HISTORY));
+        next = { ...next, retainedSeqs: seqs };
+        const row = await sealCommitted(next.cacheKey, next.scope, add);
+        await this.store.history!.save(next, [row], remove);
+      } else {
+        if (add) next.timeline = [...next.timeline, add].sort((a,b) => a.seq-b.seq).slice(-MAX_HISTORY);
+        await this.store.save(next);
+      }
       this.state = next;
     } catch (error) {
       this.state = { ...this.state, phase: "quarantine" };
@@ -467,9 +609,7 @@ export class DurableDmJournal {
       {
         name: "AES-GCM",
         iv,
-        additionalData: encoder.encode(
-          JSON.stringify([this.state.scope, receipt, deviceId, ...(attachmentId === undefined ? [] : ["attachment",attachmentId])]),
-        ),
+        additionalData: cacheAad(this.state.scope, { receipt, deviceId, attachmentId }),
       },
       this.state.cacheKey,
       encoder.encode(text),
@@ -546,13 +686,8 @@ export class DurableDmJournal {
         kind: operation.action === "commit" ? "commit" : "application",
         ...(payload.attachmentIds ? {attachmentIds: [...payload.attachmentIds]} : {}),
       });
-      if (operation.cached) {
-        next.timeline.push({ ...operation.cached, seq: seq! });
-        next.timeline.sort((a, b) => a.seq - b.seq);
-        next.timeline = next.timeline.slice(-MAX_HISTORY);
-      }
     }
-    await this.commit(next);
+    await this.commit(next, operation.cached ? { ...operation.cached, seq: seq! } : undefined);
   }
   async advanceOwn(event: Sent) {
     fail(this.phase === "idle" && event.seq === this.cursor + 1);
@@ -591,39 +726,37 @@ export class DurableDmJournal {
     next.cursor = seq;
     next.phase = "idle";
     next.intent = undefined;
-    if (cached) {
-      next.timeline.push({ ...cleanCached(cached), seq });
-      next.timeline.sort((a, b) => a.seq - b.seq);
-      next.timeline = next.timeline.slice(-MAX_HISTORY);
-    }
-    await this.commit(next);
+    await this.commit(next, cached ? { ...cleanCached(cached), seq } : undefined);
   }
   get retainedMessageCount() {
-    return this.state.timeline.length;
+    return this.state.retainedSeqs?.length ?? this.state.timeline.length;
   }
   async messageRecords(window?: { limit: number; before?: number; seq?: number }) {
     fail(this.phase !== "quarantine", "NATIVE_GENERATION_QUARANTINED");
-    let entries = this.state.timeline;
+    const split = this.state.retainedSeqs !== undefined;
+    let sequences = this.state.retainedSeqs ?? this.state.timeline.map(row => row.seq);
     if (window) {
       fail(Number.isSafeInteger(window.limit) && window.limit > 0 && window.limit <= MAX_HISTORY);
       fail(window.before === undefined || (Number.isSafeInteger(window.before) && window.before > 0));
       fail(window.seq === undefined || (Number.isSafeInteger(window.seq) && window.seq > 0));
       fail(window.seq === undefined || window.before === undefined);
       if (window.seq !== undefined)
-        entries = entries.filter((entry) => entry.seq === window.seq);
+        sequences = sequences.filter(seq => seq === window.seq);
       else if (window.before !== undefined)
-        entries = entries.filter((entry) => entry.seq < window.before!);
-      entries = entries.slice(-window.limit);
+        sequences = sequences.filter(seq => seq < window.before!);
+      sequences = sequences.slice(-window.limit);
     }
+    const selected = new Set(sequences);
+    const entries = split
+      ? await this.store.history!.read(this.state.scope, sequences)
+      : this.state.timeline.filter(entry => selected.has(entry.seq));
     const output = [];
     for (const entry of entries) {
       const raw = await crypto.subtle.decrypt(
         {
           name: "AES-GCM",
           iv: entry.iv,
-          additionalData: encoder.encode(
-            JSON.stringify([this.state.scope, entry.receipt, entry.deviceId, ...(entry.attachmentId === undefined ? [] : ["attachment",entry.attachmentId])]),
-          ),
+          additionalData: cacheAad(this.state.scope, entry, split ? entry.seq : undefined),
         },
         this.state.cacheKey,
         entry.ciphertext,

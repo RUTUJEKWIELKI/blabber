@@ -43,6 +43,7 @@ export interface DeviceHandle {
     context: CoreCryptoContext,
     conversationId: ConversationId,
     peers: DeviceRecord[],
+    capacityTier?: "wide16",
   ): Promise<void>;
 }
 export function base64url(bytes: Uint8Array): string;

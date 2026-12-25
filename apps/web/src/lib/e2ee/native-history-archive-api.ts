@@ -13,13 +13,23 @@ const readSchema = z.strictObject({ ...statusShape, ciphertext: z.string().max(M
 export type NativeArchiveStatus = z.infer<typeof statusSchema>;
 const loopback = (hostname: string) => ["localhost", "127.0.0.1"].includes(hostname);
 function origin() {
-  const api = new URL(getServerOrigin() || location.origin);
-  if (!nativeHistoryArchiveEnabled() || !globalThis.isSecureContext || !navigator.serviceWorker || navigator.serviceWorker.controller ||
-    !loopback(api.hostname) || api.protocol !== "http:" || api.pathname !== "/" || api.username || api.password || api.search || api.hash) {
-    throw Error("NATIVE_ARCHIVE_RUNTIME_UNAVAILABLE");
+  const unavailable = () => Error("NATIVE_ARCHIVE_RUNTIME_UNAVAILABLE");
+  if (!nativeHistoryArchiveEnabled() || !globalThis.isSecureContext || !navigator.serviceWorker || navigator.serviceWorker.controller) {
+    throw unavailable();
+  }
+  const configured = getServerOrigin() || location.origin;
+  let api: URL;
+  try { api = new URL(configured); } catch { throw unavailable(); }
+  // HTTP remains available on the existing trustworthy loopback fixture.
+  // An HTTPS document must use an HTTPS loopback API, never downgrade to HTTP.
+  // Require one canonical exact origin rather than normalizing URL aliases.
+  if (!loopback(api.hostname) || api.protocol !== location.protocol || !["http:", "https:"].includes(api.protocol) ||
+    api.origin !== configured || api.pathname !== "/" || api.username || api.password || api.search || api.hash) {
+    throw unavailable();
   }
   return api.origin;
 }
+
 export function encodeArchiveBytes(bytes: Uint8Array): string {
   if (bytes.length > NATIVE_HISTORY_MAX_ENCRYPTED_BYTES) throw Error("NATIVE_ARCHIVE_SIZE");
   let raw = "";
@@ -34,12 +44,17 @@ function decode(value: string) {
 async function call(action: "status" | "read" | "save" | "delete", body: object) {
   // The key is never part of these exact request bodies.
   const serialized = JSON.stringify(body);
+  const apiOrigin = origin();
+  const sameOrigin = () => {
+    if (origin() !== apiOrigin) throw Error("NATIVE_ARCHIVE_RUNTIME_UNAVAILABLE");
+  };
   const perform = async () => {
-    const result = await fetch(origin()+prefix+action, {method:"POST",credentials:"include",redirect:"error",cache:"no-store",
+    sameOrigin();
+    const result = await fetch(apiOrigin+prefix+action, {method:"POST",credentials:"include",redirect:"error",cache:"no-store",
       headers:{"Content-Type":"application/json"},body:serialized,signal:AbortSignal.timeout(20000)});
-    origin();
+    sameOrigin();
     const data: unknown = await result.json();
-    origin(); return {result,data};
+    sameOrigin(); return {result,data};
   };
   let response = await perform();
   if (response.result.status === 403 && z.object({error:z.literal("step_up_required")}).safeParse(response.data).success) {

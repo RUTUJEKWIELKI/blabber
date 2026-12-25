@@ -300,9 +300,17 @@ export function RoomStage({
 
     void (async () => {
       try {
-        await room.connect(url, token, {
-          rtcConfig: iceServers.length ? { iceServers } : undefined,
-        });
+        // The SDK uses the SFU's advertised ICE servers only when the
+        // caller has not supplied rtcConfig.iceServers. In particular,
+        // passing our default STUN entry would discard LiveKit Cloud's
+        // authenticated TURN/TLS relays. Keep the existing explicit
+        // external coturn override for self-hosted SFUs, not Cloud rooms.
+        const managedCloud = new URL(url).hostname.endsWith(".livekit.cloud");
+        const externalTurn = !managedCloud && iceServers.some(server =>
+          Boolean(server.username?.trim() && server.credential?.trim() &&
+            server.urls.some(value => /^turns?:/i.test(value))),
+        );
+        await room.connect(url, token, externalTurn ? { rtcConfig: { iceServers } } : undefined);
         if (cancelled) { await room.disconnect(); return; }
         setConnection("connected");
         if (canPublish) {

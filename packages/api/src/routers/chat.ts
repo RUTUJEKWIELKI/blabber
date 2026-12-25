@@ -1003,8 +1003,14 @@ export const chatRouter = router({
     if (!readable) throw forbidden("You are not a member of this conversation");
     const summary = await summaryFor(ctx, conversation, participant);
     const inviteModerator = participant?.status === "active" && isModeratorRole(participant.role);
+    // Display hint for this accepted member only; signed V3 scope and locked
+    // invitation admission independently check the live policy on every write.
+    const nativeWide16Available = ctx.nativeWide16ReadHint && participant?.status === "active" &&
+      conversation.type === "group" && summary?.nativePolicyConverted === true &&
+      (await ctx.db.$queryRaw<[{ capacity: number }]>`SELECT incommon_native_v3_owner_limit(${conversation.id}) AS capacity`)[0].capacity === 8;
     return {
       ...summary,
+      ...(nativeWide16Available ? { nativeWide16Available: true as const } : {}),
       description: conversation.description,
       announcement: conversation.announcement,
       disappearingSeconds: conversation.disappearingSeconds,
@@ -1154,7 +1160,7 @@ export const chatRouter = router({
           select: { id: true },
         });
         if (input.memberIds.length) {
-          await queueGroupInvitations(tx, conversation.id, ownerId, input.memberIds);
+          await queueGroupInvitations(tx, conversation.id, ownerId, input.memberIds, ctx.nativeWide16);
         }
         return { conversationId: conversation.id, transport: birth.transport };
       });
@@ -1240,7 +1246,10 @@ export const chatRouter = router({
               where: { conversationId: conversation.id, recipientId: { not: me(ctx) }, status: "pending", expiresAt: { gt: new Date() } },
             });
             const active = await tx.conversationParticipant.count({ where: { conversationId: conversation.id, status: "active" } });
-            if (active + reserved >= 4) throw new TRPCError({ code: "PRECONDITION_FAILED" });
+            const ownerLimit = ctx.nativeWide16 && phase === "converted"
+              ? (await tx.$queryRaw<[{ capacity: number }]>`SELECT incommon_native_v3_owner_limit(${conversation.id}) AS capacity`)[0].capacity
+              : 4;
+            if (active + reserved >= ownerLimit) throw new TRPCError({ code: "PRECONDITION_FAILED" });
           }
         }
         await joinVoluntarily(current, conversation.id, conversation.type === "channel" ? "subscriber" : "member");
@@ -1273,7 +1282,7 @@ export const chatRouter = router({
         if (await tx.project.findFirst({ where: { conversationId: input.conversationId }, select: { id: true } })) {
           throw new TRPCError({ code: "FORBIDDEN" });
         }
-        await queueGroupInvitations(tx, input.conversationId, inviterId, input.userIds);
+        await queueGroupInvitations(tx, input.conversationId, inviterId, input.userIds, ctx.nativeWide16);
       });
       // Legacy clients may read "added"; nobody has joined yet. Never disclose
       // which targets existed, blocked the inviter, or disallowed requests.

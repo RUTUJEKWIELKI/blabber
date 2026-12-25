@@ -43,6 +43,27 @@ describe("post link cards", () => {
     expect(within(card).getAllByText("example.test")).toHaveLength(1);
   });
 
+  it("uses only local artwork and removes duplicate destination metadata", () => {
+    render(<PostLinkCard href="https://example.test?account=fixture#fragment" title="example.test" description="example.test" />);
+    const card = screen.getByRole("link", { name: "example.test" });
+    expect(within(card).getAllByText("example.test")).toHaveLength(1);
+    expect(card).toHaveAttribute("data-link-card", "destination");
+    expect(card.querySelector("[data-link-art]")).toHaveAttribute("aria-hidden", "true");
+    expect(card.querySelector("img,iframe,video,object,embed")).toBeNull();
+    expect(card).not.toHaveTextContent("account=fixture");
+    expect(card).toHaveAttribute("href", "https://example.test/?account=fixture#fragment");
+  });
+
+  it("keeps titles and descriptions directional without interpreting author text", () => {
+    render(<PostLinkCard href="https://xn--bcher-kva.example/one" title="مرحبا بالعالم" description="<img src='https://tracker.test/pixel'>" />);
+    const card = screen.getByRole("link", { name: "مرحبا بالعالم xn--bcher-kva.example" });
+    expect(screen.getByText("مرحبا بالعالم")).toHaveAttribute("dir", "auto");
+    expect(screen.getByText("xn--bcher-kva.example")).toHaveAttribute("dir", "ltr");
+    expect(card).toHaveAccessibleDescription("<img src='https://tracker.test/pixel'>");
+    expect(card.querySelector("img")).toBeNull();
+    expect(card).toHaveAttribute("data-link-card", "rich");
+  });
+
   it.each(["not a URL", "mailto:story@example.test", "https://reader@example.test/path"])("does not render a link for invalid or credentialed input (%s)", (href) => {
     render(<PostLinkCard href={href} title="An article" />);
     expect(screen.queryByRole("link")).not.toBeInTheDocument();

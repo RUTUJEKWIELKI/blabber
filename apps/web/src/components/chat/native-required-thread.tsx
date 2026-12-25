@@ -14,7 +14,7 @@ import { canShowNativeLegacyArchive } from "@/lib/e2ee/native-thread-transport";
 import { NativeLegacyArchiveDisclosure } from "./native-closed-thread";
 import { NativeHeldSchedulesDisclosure } from "./native-held-schedules";
 import { groupInviteInboxCopy } from "@/lib/i18n/group-invite-inbox";
-import { nativeDevicePath, nativeGroupEnabled } from "@/lib/e2ee/native-dm-config";
+import { nativeDevicePath, nativeGroupEnabled, nativeGroupWide16Enabled } from "@/lib/e2ee/native-dm-config";
 import { cachedViewer } from "@/lib/viewer-cache";
 import { trpc } from "@/utils/trpc";
 import { chat, conversationName, type ConversationDetail } from "./chat-api";
@@ -29,6 +29,18 @@ type Props = {
   onChanged: () => void;
 };
 
+// An authenticated detail GET can advertise wider capacity without exposing
+// keys or granting write authority. A closed converted group may still ask the
+// separately signed V3 endpoint for its actual capacity if the hint is absent.
+function setupLimit(conversation: ConversationDetail): 4 | 8 {
+  return nativeGroupWide16Enabled() && conversation.transport === "native-policy-required" &&
+    conversation.nativePolicyConverted === true && conversation.plaintextWritesClosed === true &&
+    conversation.type === "group" && conversation.isPublic !== true ? 8 : 4;
+}
+function memberLimit(conversation: ConversationDetail): 4 | 8 {
+  return conversation.nativeWide16Available === true ? setupLimit(conversation) : 4;
+}
+
 // This management disclosure only touches group membership metadata. It must
 // never mount legacy settings, composer, message searches, calls or media writes.
 function RequiredMembers({ ownerId, conversation, onChanged, frozen }: Pick<Props, "ownerId" | "conversation" | "onChanged"> & {frozen:boolean}) {
@@ -40,13 +52,14 @@ function RequiredMembers({ ownerId, conversation, onChanged, frozen }: Pick<Prop
   const active = conversation.participants.filter(person => person.status === "active");
   const admin = conversation.myRole === "owner" || conversation.myRole === "admin";
   const owner = conversation.myRole === "owner";
-  const canInvite = !frozen && (admin || conversation.myRole === "moderator");
+  const canInvite = !frozen && active.length < memberLimit(conversation) &&
+    (admin || conversation.myRole === "moderator");
   const current = () => cachedViewer(cache) === ownerId;
   // Metadata UI may lag; server independently enforces the current role,
   // membership limits and recipient privacy before creating an invitation.
   const people = useQuery({
     ...trpc.user.search.queryOptions({ query: query.trim(), sort: "newest" }),
-    enabled: canInvite && active.length < 4 && query.trim().length >= 2 && current(),
+    enabled: canInvite && query.trim().length >= 2 && current(),
   });
   const errors = (error: unknown) => { if (current()) toast.error(tError(error)); };
   const invited = useMutation(chat.addMembers.mutationOptions({
@@ -83,7 +96,7 @@ function RequiredMembers({ ownerId, conversation, onChanged, frozen }: Pick<Prop
         </div>}
       </li>)}
     </ul>
-    {canInvite && active.length < 4 && <div className="space-y-2 border-t border-border pt-3">
+    {canInvite && <div className="space-y-2 border-t border-border pt-3">
       <label htmlFor={id} className="text-sm font-semibold">{invite.invitePeople}</label>
       <p className="text-xs text-muted-foreground" id={id + "-consent"}>{invite.consent} {copy.invitation}</p>
       <input id={id} aria-describedby={id + "-consent"} type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("chat.searchPeople")} className="min-h-11 w-full rounded-xl border border-border bg-card px-3 text-base"/>
@@ -93,7 +106,7 @@ function RequiredMembers({ ownerId, conversation, onChanged, frozen }: Pick<Prop
         {query.trim().length >= 2 && (people.data ?? []).filter(person => person.id !== ownerId && !conversation.participants.some(member => member.id === person.id)).slice(0,6).map(person => <li className="flex flex-wrap items-center gap-2 py-2" key={person.id}>
           <UserAvatar name={person.name} image={person.image} size="sm"/>
           <span className="min-w-0 flex-1 break-words text-sm"><bdi>{person.name}</bdi></span>
-          <Button type="button" variant="outline" className="min-h-11" disabled={busy} aria-label={invite.invitePeople + ": " + person.name} onClick={() => current() && invited.mutate({ conversationId: conversation.id, userIds: [person.id] })}>{invite.invitePeople}</Button>
+          <Button type="button" variant="outline" className="min-h-11" disabled={busy} aria-label={invite.invitePeople + ": " + person.name} onClick={() => current() && canInvite && invited.mutate({ conversationId: conversation.id, userIds: [person.id] })}>{invite.invitePeople}</Button>
         </li>)}
       </ul>
     </div>}
@@ -103,7 +116,7 @@ function RequiredMembers({ ownerId, conversation, onChanged, frozen }: Pick<Prop
 
 export function NativeRequiredThread({ ownerId, conversationId, conversation, showBack, onChanged, policyMode = false }: Props) {
   const { t, tError, language } = useI18n();
-  const copy = nativeRequiredCopy(language), old = nativeRequiredLegacyCopy(language), cutover = nativeCutoverCopy(language);
+  const copy = nativeRequiredCopy(language), old = nativeRequiredLegacyCopy(language, setupLimit(conversation)), cutover = nativeCutoverCopy(language);
   const cache = useQueryClient(), navigate = useNavigate();
   const [membersOpen, setMembersOpen] = useState(false);
   const current = () => cachedViewer(cache) === ownerId;
@@ -139,7 +152,7 @@ export function NativeRequiredThread({ ownerId, conversationId, conversation, sh
       {!exact || (!active && !request) ? <p role="alert" className="rounded-xl border border-border p-3 text-sm text-muted-foreground">{policyMode?old.unavailable:copy.unavailable}</p>
         : request ? <section className="space-y-3 rounded-xl border border-border bg-card p-4"><h3 className="font-semibold">{t("chat.requestFrom")}</h3><p className="text-sm text-muted-foreground">{copy.invitation}</p>{frozen&&<p role="status" className="text-sm text-muted-foreground">{old.unavailable}</p>}<div className="flex flex-wrap gap-2"><Button type="button" className="min-h-11" disabled={respond.isPending||!usable} onClick={() => current() && usable && respond.mutate({conversationId,accept:true})}>{t("chat.accept")}</Button><Button type="button" variant="outline" className="min-h-11" disabled={respond.isPending} onClick={() => current() && respond.mutate({conversationId,accept:false})}>{t("chat.decline")}</Button></div></section>
          : frozen ? <section className="space-y-2 rounded-xl border border-border bg-card p-4"><p role="status" className="text-sm text-muted-foreground">{old.unavailable}</p><Button type="button" variant="outline" className="min-h-11" onClick={onChanged}>{t("common.tryAgain")}</Button></section>
-        : activeCount > 4 ? <p role="status" className="rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground">{old.tooLarge}</p>
+        : activeCount > setupLimit(conversation) ? <p role="status" className="rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground">{old.tooLarge}</p>
         : !enough ? <section className="space-y-2 rounded-xl border border-border bg-card p-4"><h3 className="font-semibold">{copy.pending}</h3><p role="status" className="text-sm text-muted-foreground">{copy.waiting}</p>{!policyMode&&<p className="text-sm text-muted-foreground">{copy.boundary}</p>}<Button type="button" variant="outline" className="min-h-11" onClick={onChanged}>{t("common.tryAgain")}</Button></section>
         : <NativeCutoverGate ownerId={ownerId} conversationId={conversationId} closedNative requiredPending={!policyMode} requiredLegacy={policyMode} onCutoverChanged={onChanged}/>}
       {usable && active && nativeGroupEnabled() && <a href={nativeDevicePath} className="inline-flex min-h-11 max-w-full items-center rounded-lg border border-border px-3 text-sm font-medium text-primary-text">{copy.deviceTitle}</a>}

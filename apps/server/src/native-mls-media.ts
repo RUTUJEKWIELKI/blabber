@@ -57,7 +57,7 @@ export function nativeMlsMediaV2Store(env:NodeJS.ProcessEnv,origin:string|undefi
   try {return createNativeMediaS3Store(readS3Config(env));}catch{/* Explicit private bucket is required; text remains available. */}
 }
 
-async function lockMedia(tx:Tx,actor:Actor,input:Issue,origin:string,protocol:Protocol){
+async function lockMedia(tx:Tx,actor:Actor,input:Issue,origin:string,protocol:Protocol,wide16Enabled:boolean){
   require(input.expectedOwnerId===actor.userId,403,"forbidden");
   const value=parsePayload(input),wanted=scope.strip().parse(value);
   // Exact protocol admission: never try a V2 binding when V3 fails.
@@ -66,12 +66,12 @@ async function lockMedia(tx:Tx,actor:Actor,input:Issue,origin:string,protocol:Pr
     await requireCurrentNativeMlsV2Media(tx,locked,wanted);
     return {locked,wanted,actual:asScope(protocol,input.conversationId,wanted),value};
   }
-  const locked=await lockNativeMlsV3Scope(tx,actor,input.deviceId,input.conversationId,origin);
+  const locked=await lockNativeMlsV3Scope(tx,actor,input.deviceId,input.conversationId,origin,wide16Enabled);
   await requireCurrentNativeMlsV3Media(tx,locked,wanted);
   return {locked,wanted,actual:asScope(protocol,input.conversationId,wanted),value};
 }
-async function consumeProof(tx:Tx,actor:Actor,input:Execute,origin:string,protocol:Protocol){
-  const admitted=await lockMedia(tx,actor,input,origin,protocol),{locked}=admitted;
+async function consumeProof(tx:Tx,actor:Actor,input:Execute,origin:string,protocol:Protocol,wide16Enabled:boolean){
+  const admitted=await lockMedia(tx,actor,input,origin,protocol,wide16Enabled),{locked}=admitted;
   const c=await tx.nativeMlsMediaChallenge.findFirst({where:{id:input.challengeId,protocol,ownerId:actor.userId,deviceId:input.deviceId,sessionId:actor.sessionId,
     conversationId:input.conversationId,action:input.action,origin,payloadDigest:input.payloadDigest,expiresAt:{gt:locked.now}}});
   require(c,409,"binding_invalid");
@@ -104,8 +104,8 @@ export async function sweepNativeMlsMedia(db:Options["db"],storage:NativeMediaSt
   return {picked:rows.length,failed:outcomes.filter(x=>x.status==="rejected").length};
 }
 
-type MediaOptions=Options&{storage:NativeMediaStore;reap?:boolean};
-function registerNativeMlsMedia(app:FastifyInstance,{db,origin,session,redis,storage,reap=false}:MediaOptions,protocol:Protocol){
+type MediaOptions=Options&{storage:NativeMediaStore;reap?:boolean;wide16Enabled?:boolean};
+function registerNativeMlsMedia(app:FastifyInstance,{db,origin,session,redis,storage,reap=false,wide16Enabled=false}:MediaOptions,protocol:Protocol){
   const PREFIX=`/api/secure-messages/mls/media-v${protocol}/`;
   const ingress=createSharedRateLimiter({name:"native-media-ip",limit:100,windowMs:60_000,redis});
   const owner=createSharedRateLimiter({name:"native-media-owner",limit:40,windowMs:60_000,redis});
@@ -149,7 +149,7 @@ function registerNativeMlsMedia(app:FastifyInstance,{db,origin,session,redis,sto
     try{
       const actor=authenticated(req),parsed=issueSchema.safeParse(req.body);require(parsed.success,400,"invalid_request");const input=parsed.data;
       const result=await nativeMlsAdmissionTransaction(db,async tx=>{
-        const {locked}=await lockMedia(tx,actor,input,origin,protocol);
+        const {locked}=await lockMedia(tx,actor,input,origin,protocol,wide16Enabled);
         await tx.nativeMlsMediaChallenge.deleteMany({where:{ownerId:actor.userId,expiresAt:{lte:locked.now}}});
         require(await tx.nativeMlsMediaChallenge.count({where:{ownerId:actor.userId}})<8,429,"rate_limited");
         const challengeId=randomBytes(32).toString("base64url"),expiresAt=new Date(locked.now.getTime()+120000);
@@ -164,7 +164,7 @@ function registerNativeMlsMedia(app:FastifyInstance,{db,origin,session,redis,sto
     try{
       const actor=authenticated(req),input=proof(req,"mediaReserve");
       const result=await nativeMlsAdmissionTransaction(db,async tx=>{
-        const {actual,value,locked}=await consumeProof(tx,actor,input,origin,protocol),q=bodies.mediaReserve.parse(value),whereOwner=rowOwner(actor,input.deviceId),whereScope=rowScope(actual);
+        const {actual,value,locked}=await consumeProof(tx,actor,input,origin,protocol,wide16Enabled),q=bodies.mediaReserve.parse(value),whereOwner=rowOwner(actor,input.deviceId),whereScope=rowScope(actual);
         const prior=await tx.nativeMlsMediaObject.findUnique({where:{ownerId_deviceId_reservationReceipt:{ownerId:actor.userId,deviceId:input.deviceId,reservationReceipt:q.receipt}}});
         if(prior){
           require(prior.protocol===protocol&&prior.sessionId===actor.sessionId&&prior.size===q.size&&prior.cipherDigest===q.cipherDigest&&prior.conversationId===actual.conversationId&&prior.generation===actual.generation&&prior.groupId===actual.groupId&&prior.rosterHash===actual.rosterHash&&prior.epoch===actual.epoch&&prior.expiresAt>locked.now&&["reserved","complete"].includes(prior.state));
@@ -199,7 +199,7 @@ function registerNativeMlsMedia(app:FastifyInstance,{db,origin,session,redis,sto
         require(Buffer.isBuffer(req.body)&&req.body.length===q.size&&Number(req.headers["content-length"])===q.size&&digest(req.body)===q.cipherDigest,400,"invalid_request");
         const bytes=req.body;
         const staged=await nativeMlsAdmissionTransaction(db,async tx=>{
-          const {actual,locked}=await consumeProof(tx,actor,input,origin,protocol);
+          const {actual,locked}=await consumeProof(tx,actor,input,origin,protocol,wide16Enabled);
           const row=await tx.nativeMlsMediaObject.findFirst({where:{id:q.id,...rowScope(actual),...rowOwner(actor,input.deviceId),cipherDigest:q.cipherDigest,size:q.size,expiresAt:{gt:locked.now}}});
           require(row,404,"not_found");
           if(row.state==="complete")return {row,already:true};
@@ -214,7 +214,7 @@ function registerNativeMlsMedia(app:FastifyInstance,{db,origin,session,redis,sto
         require(!cancel.signal.aborted,503,"unavailable");
         await nativeMlsAdmissionTransaction(db,async tx=>{
           // Reacquire CURRENT live session, pair, head, consent and scope.
-          await lockMedia(tx,actor,input,origin,protocol);
+          await lockMedia(tx,actor,input,origin,protocol,wide16Enabled);
           require(await tx.$executeRaw`UPDATE "native_mls_media_object" SET state='complete',"completedAt"=(clock_timestamp() AT TIME ZONE 'UTC')
             WHERE id=${q.id} AND state='uploading' AND "expiresAt">(clock_timestamp() AT TIME ZONE 'UTC')`===1);
         },cancel.signal);
@@ -229,7 +229,7 @@ function registerNativeMlsMedia(app:FastifyInstance,{db,origin,session,redis,sto
     try{
       const actor=authenticated(req),input=proof(req,"mediaRead"),q=bodies.mediaRead.parse(parsePayload(input));
       async function grant(tx:Tx,prove:boolean){
-        const {actual}=await (prove?consumeProof(tx,actor,input,origin,protocol):lockMedia(tx,actor,input,origin,protocol));
+        const {actual}=await (prove?consumeProof(tx,actor,input,origin,protocol,wide16Enabled):lockMedia(tx,actor,input,origin,protocol,wide16Enabled));
         const row=await tx.nativeMlsMediaObject.findFirst({where:{id:q.id,...rowScope(actual),state:"attached",eventSeq:q.seq,eventReceipt:q.receipt}});
         require(row,404,"not_found");
         const eventKey={conversationId_generation_seq:{conversationId:actual.conversationId,generation:actual.generation,seq:q.seq}};

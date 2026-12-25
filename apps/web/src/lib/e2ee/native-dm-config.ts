@@ -46,7 +46,7 @@ export function nativeHistoryArchiveEnabled() {
   return (
     nativeDmRestartEnabled() &&
     import.meta.env.VITE_E2EE_NATIVE_MLS_HISTORY_ARCHIVE_PILOT === "true" &&
-    location.protocol === "http:" &&
+    ["http:", "https:"].includes(location.protocol) &&
     ["localhost", "127.0.0.1"].includes(location.hostname)
   );
 }
@@ -81,4 +81,12 @@ export function nativeGroupRequiredEnabled() {
     nativeGroupEnabled() &&
     import.meta.env.VITE_E2EE_NATIVE_MLS_REQUIRED_PILOT === "true"
   );
+}
+
+/** A separate build capability. The signed V3 status independently gates
+ * each converted ordinary group; this is never enough to trust a wide row. */
+export function nativeGroupWide16Enabled() {
+  return nativeGroupRequiredEnabled() &&
+    import.meta.env.VITE_E2EE_NATIVE_MLS_EXISTING_POLICY_PILOT === "true" &&
+    import.meta.env.VITE_E2EE_NATIVE_MLS_V3_CAPACITY_16_PILOT === "true";
 }

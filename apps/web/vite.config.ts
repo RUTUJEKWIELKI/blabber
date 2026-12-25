@@ -3,6 +3,7 @@ import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import { varlockVitePlugin } from "@varlock/vite-integration";
 import react from "@vitejs/plugin-react";
 import { defineConfig, loadEnv } from "vite";
+import { DEFAULT_OG_IMAGE_PATH } from "./src/lib/social-image";
 
 function staticSocialImage(serverUrl: string | undefined) {
   const configured = serverUrl ? URL.parse(serverUrl) : null;
@@ -11,7 +12,7 @@ function staticSocialImage(serverUrl: string | undefined) {
       ["https:", "http:"].includes(configured.protocol)
     ? configured.origin === "https://incommon.rocks" ? canonical : configured.origin
     : canonical;
-  return new URL("/og/default.png", origin).href;
+  return new URL(DEFAULT_OG_IMAGE_PATH, origin).href;
 }
 
 let webMode = "production";

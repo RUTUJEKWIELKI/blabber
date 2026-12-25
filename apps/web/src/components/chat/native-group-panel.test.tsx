@@ -1,10 +1,14 @@
 import {
   act,
   fireEvent,
-  render,
+  render as reactRender,
   screen,
   waitFor,
 } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { ReactElement } from "react";
+import { setCachedViewer } from "@/lib/viewer-cache";
+import { secureRecoveryCopy } from "@/lib/i18n/secure-recovery";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { nativeGroupCopy } from "@/lib/i18n/native-group";
@@ -14,9 +18,13 @@ const mock = vi.hoisted(() => ({
   cutoverEnabled: vi.fn(() => false),
   mediaEnabled: vi.fn(() => false),
   stepUp: vi.fn(),
+  lease: vi.fn(),
   eventHandler: undefined as ((event: { type: string }) => void) | undefined,
 }));
 vi.mock("@/lib/e2ee/native-group", () => ({ nativeGroup: mock.nativeGroup }));
+vi.mock("@/lib/e2ee/native-attachments", async (original) => ({
+  ...(await original<typeof import("@/lib/e2ee/native-attachments")>()), nativeAttachmentObjectUrl: mock.lease,
+}));
 vi.mock("@/lib/e2ee/native-dm-config", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/e2ee/native-dm-config")>()),
   nativeGroupCutoverEnabled: mock.cutoverEnabled,
@@ -78,8 +86,11 @@ function snapshot(state: "unrequested" | "pending" = "unrequested") {
   };
 }
 const fp = "F".repeat(42) + "A";
+let cache: QueryClient;
+function render(component: ReactElement) { return reactRender(component,{wrapper: ({children}) => <QueryClientProvider client={cache}>{children}</QueryClientProvider>}); }
 beforeEach(() => {
   vi.clearAllMocks();
+  cache = new QueryClient();setCachedViewer(cache,owner);
   mock.cutoverEnabled.mockReturnValue(false);
   mock.mediaEnabled.mockReturnValue(false);
   mock.eventHandler = undefined;
@@ -653,4 +664,46 @@ describe("existing mandatory encryption UI", () => {
       await screen.findByRole("textbox", { name: "Write a message…" }),
     ).toHaveValue("");
   });
+});
+
+it("requires every fingerprint before issuing the explicit wide16 request for a converted eight-account group", async () => {
+  const people = Array.from({length:8},(_,index) => {
+    const ownerId=index===0?owner:"member_"+index;
+    const devices=Array.from({length:2},(_,leaf)=>({expectedOwnerId:ownerId, deviceId:(index*2+leaf+1).toString(16).padStart(16,"0")}));
+    return {ownerId,devices};
+  });
+  const actor=people[0]!.devices[0]!;
+  const all=people.flatMap(person=>person.devices);
+  const marker={policyId:"private-human-v1",archiveClosedAt:"2026-12-24T18:00:00.000Z"};
+  const initial=snapshot();
+  mock.nativeGroup.mockResolvedValue({...initial,self:actor,status:{...initial.status,eligibleMembers:people,wide16Available:true,nativeRequiredLegacy:true,nativeRequiredLegacyArchive:marker,plaintextWritesClosed:true}});
+  render(<NativeGroupPanel ownerId={owner} conversationId={conversation} closedNative requiredLegacy/>);
+  const request = await screen.findByRole("button",{name:"Create encrypted group"});
+  for(const record of all.slice(1)) {
+    fireEvent.click(screen.getByRole("checkbox",{name:new RegExp(record.deviceId)}));
+    expect(request).toBeDisabled();
+    fireEvent.change(screen.getByLabelText(nativeGroupCopy("en").verify+": "+record.deviceId),{target:{value:fp}});
+  }
+  expect(request).toBeEnabled();
+  fireEvent.click(request);
+  await waitFor(()=>expect(mock.nativeGroup).toHaveBeenLastCalledWith(owner,conversation,{
+    kind:"request", selectedDeviceIds:all.map(x=>x.deviceId), capacityTier:"wide16",
+    fingerprints:Object.fromEntries(all.slice(1).map(x=>[x.deviceId,fp])), expectedHead:null,
+    requireNativeRequiredLegacy:true,expectedNativeRequiredLegacyPolicy:marker,
+  }));
+});
+
+it("discards a decrypted attachment completing during a viewer switch before starting any browser download",async()=>{
+ mock.mediaEnabled.mockReturnValue(true);
+ const fixture=activeSnapshot({messages:[{seq:1,deviceId:peer.deviceId,text:"",attachment:{name:"private fixture.txt",size:7}}]});
+ let finish!:(value:unknown)=>void;
+ const pending=new Promise(resolve=>{finish=resolve;});
+ mock.nativeGroup.mockResolvedValueOnce(fixture).mockReturnValueOnce(pending);
+ render(<NativeGroupPanel ownerId={owner} conversationId={conversation}/>);
+ await userEvent.click(screen.getByRole("button",{name:"Check device and refresh"}));
+ await userEvent.click(await screen.findByRole("button",{name:secureRecoveryCopy("en").downloadFile}));
+ expect(mock.nativeGroup).toHaveBeenLastCalledWith(owner,conversation,expect.objectContaining({kind:"downloadAttachment",seq:1}));
+ await act(async()=>{setCachedViewer(cache,"different-owner");finish({...fixture,download:{name:"private fixture.txt",blob:new Blob(["private"])}});await pending;});
+ expect(mock.lease).not.toHaveBeenCalled();expect(screen.queryByText("private fixture.txt")).not.toBeInTheDocument();
+ expect(mock.nativeGroup).toHaveBeenCalledTimes(2);
 });

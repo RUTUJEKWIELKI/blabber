@@ -31,13 +31,16 @@ test("public projections, counts and bot reads honor audience changes in Postgre
   const authorId = randomUUID();
   const username = "fixture" + authorId.slice(0, 8);
   const token = "ibot_" + randomBytes(32).toString("base64url");
+  const actorIds = Array.from({ length: 5 }, () => randomUUID());
+  const fixtureIds = [authorId, ...actorIds];
   t.after(async () => {
     await app.close();
     try {
       await db.$transaction([
-        db.postMetaSocial.deleteMany({ where: { authorId } }),
-        db.accountState.deleteMany({ where: { userId: authorId } }),
-        db.user.deleteMany({ where: { id: authorId } }),
+        db.postMetaSocial.deleteMany({ where: { authorId: { in: fixtureIds } } }),
+        db.accountState.deleteMany({ where: { userId: { in: fixtureIds } } }),
+        db.accountDeletion.deleteMany({ where: { userId: { in: fixtureIds } } }),
+        db.user.deleteMany({ where: { id: { in: fixtureIds } } }),
       ]);
     } finally {
       await db.$disconnect();
@@ -56,9 +59,9 @@ test("public projections, counts and bot reads honor audience changes in Postgre
       expiresAt: new Date(Date.now() + 60_000),
     },
   });
-  const create = async (visibility: string | null, parentId: string | null = null) => {
-    const { id } = await db.post.create({ data: { authorId, parentId, content: "Synthetic fixture" } });
-    if (visibility) await db.postMetaSocial.create({ data: { authorId, postId: id, visibility } });
+  const create = async (visibility: string | null, parentId: string | null = null, owner: string = authorId) => {
+    const { id } = await db.post.create({ data: { authorId: owner, parentId, content: "Synthetic fixture" } });
+    if (visibility) await db.postMetaSocial.create({ data: { authorId: owner, postId: id, visibility } });
     return id;
   };
   const id = await create("public");
@@ -67,6 +70,23 @@ test("public projections, counts and bot reads honor audience changes in Postgre
   await create("public", id);
   await create("friends", id);
   await create(null, id);
+
+  // Exact anonymous interaction counts are tested against real relations and
+  // side-table account state, not merely mocked aggregate projections.
+  const [publicActor, privateActor, pausedActor, closingActor, suspendedActor] = actorIds as [string, string, string, string, string];
+  await db.user.createMany({ data: actorIds.map(actorId => ({
+    id: actorId, name: "Synthetic actor", username: "fixture" + actorId.slice(0, 8),
+    email: actorId + "@example.test", isPrivate: actorId === privateActor,
+    suspendedUntil: actorId === suspendedActor ? new Date("2099-01-01") : null,
+  })) });
+  await db.accountState.create({ data: { userId: pausedActor, deactivatedAt: new Date() } });
+  await db.accountDeletion.create({ data: { userId: closingActor, deleteAfter: new Date("2099-01-01") } });
+  await db.like.createMany({ data: actorIds.map(userId => ({ userId, postId: id })) });
+  await db.repost.createMany({ data: actorIds.map(userId => ({ userId, postId: id })) });
+  for (const owner of actorIds) await create("public", id, owner);
+  const restrictedReply = await create("public", id, publicActor);
+  await db.postMetaSocial.update({ where: { postId: restrictedReply }, data: { title: "[NSFW] restricted" } });
+
 
   // The thread root is public and the later part carries explicit public
   // metadata, but guest and bot projections deliberately show roots only.
@@ -92,7 +112,17 @@ test("public projections, counts and bot reads honor audience changes in Postgre
   assert.equal((await app.inject({ url: partEmbed })).statusCode, 404);
   const bot = () => app.inject({ url: "/api/bots/v1/posts", headers: { authorization: "Bearer " + token } });
   assert.equal((await app.inject({ url: "/embed/posts/" + overdue })).statusCode, 404);
-  assert.match((await app.inject({ url: embed })).body, />1 reply</);
+  const publicCard = await app.inject({ url: embed + "?lang=en" });
+  assert.equal(publicCard.statusCode, 200);
+  assert.match(publicCard.body, />2 replies</);
+  assert.match(publicCard.body, />1 like</);
+  assert.match(publicCard.body, />1 repost</);
+  await db.user.update({ where: { id: publicActor }, data: { isPrivate: true } });
+  const changedCard = await app.inject({ url: embed + "?lang=en" });
+  assert.match(changedCard.body, />1 reply</);
+  assert.match(changedCard.body, />0 likes</);
+  assert.match(changedCard.body, />0 reposts</);
+  await db.user.update({ where: { id: publicActor }, data: { isPrivate: false } });
   assert.match((await app.inject({ url: "/embed/users/" + username })).body, />1 post</);
   assert.deepEqual((await app.inject({ url: feed })).json().items.map((item: { id: string }) => item.id),
     [options.serverOrigin + "/s/posts/" + id]);

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useRef, useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -151,6 +151,13 @@ function EditorHarness({ initial = "hello world", composer = false }: { initial?
   );
 }
 
+async function menuAction(user: ReturnType<typeof userEvent.setup>, name: string) {
+  const more = within(screen.getByRole("toolbar")).getByRole("button", { name: "More…" });
+  await user.click(more);
+  await user.click(await screen.findByRole("menuitem", { name }));
+  await waitFor(() => expect(more).toHaveAttribute("aria-expanded", "false"));
+}
+
 describe("rich text toolbar + editor hook", () => {
   it("wraps the selection, toggles off, undo/redo restore", async () => {
     const user = userEvent.setup();
@@ -166,9 +173,9 @@ describe("rich text toolbar + editor hook", () => {
     await user.click(screen.getByRole("button", { name: "Bold" }));
     expect(textarea).toHaveValue("hello world");
 
-    await user.click(screen.getByRole("button", { name: "Undo" }));
+    await menuAction(user, "Undo");
     expect(textarea).toHaveValue("hello **world**");
-    await user.click(screen.getByRole("button", { name: "Redo" }));
+    await menuAction(user, "Redo");
     expect(textarea).toHaveValue("hello world");
   });
 
@@ -178,7 +185,7 @@ describe("rich text toolbar + editor hook", () => {
     const textarea = screen.getByLabelText("editor") as HTMLTextAreaElement;
     textarea.focus();
     textarea.setSelectionRange(0, 6);
-    await user.click(screen.getByRole("button", { name: "Spoiler" }));
+    await menuAction(user, "Spoiler");
     expect(textarea).toHaveValue("||secret||");
     expect(screen.getByRole("button", { name: "Show spoiler" })).toBeInTheDocument();
   });
@@ -197,11 +204,19 @@ describe("rich text toolbar + editor hook", () => {
     expect(textarea).toHaveValue("**hello** world");
   });
 
-  it("toolbar is a labelled toolbar with fullscreen control", () => {
+  it("keeps common actions visible and moves the rest to a labelled menu", async () => {
+    const user = userEvent.setup();
     render(<EditorHarness />);
-    expect(screen.getByRole("toolbar", { name: "Text formatting" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Fullscreen editor" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Quote" })).toHaveAttribute("title", "Quote");
+    const toolbar = within(screen.getByRole("toolbar", { name: "Text formatting" }));
+    expect(toolbar.getAllByRole("button")).toHaveLength(5);
+    for (const name of ["Bold", "Italic", "Link", "Fullscreen editor"]) expect(toolbar.getByRole("button", { name })).toBeVisible();
+    expect(screen.queryByRole("menuitem", { name: "Quote" })).not.toBeInTheDocument();
+    await user.click(toolbar.getByRole("button", {name: "More…"}));
+    const menu = within(await screen.findByRole("menu", { name: "Text formatting" }));
+    for (const name of ["Underline", "Strikethrough", "Spoiler", "Inline code", "Code block", "Quote", "Bulleted list", "Numbered list", "Undo", "Redo"]) {
+      expect(menu.getByRole("menuitem", { name })).toBeInTheDocument();
+    }
+    expect(menu.getByRole("menuitem", { name: "Undo" })).toHaveAttribute("aria-disabled", "true");
   });
 
   it("editing shows the original syntax again", () => {
@@ -211,24 +226,22 @@ describe("rich text toolbar + editor hook", () => {
 });
 
 describe("composer formatting", () => {
-  it("restores multi-line selections before a second tap, undo and redo", () => {
+  it("restores multi-line selections across the menu, toggle, undo and redo", async () => {
+    const user = userEvent.setup();
     render(<EditorHarness composer initial={"top\none\ntwo\nend"} />);
     const editor = screen.getByLabelText("editor") as HTMLTextAreaElement;
-    const toolbar = within(screen.getByRole("toolbar"));
     const selection = () => editor.value.slice(editor.selectionStart, editor.selectionEnd);
     editor.focus();
     editor.setSelectionRange(4, 11);
-    fireEvent.click(toolbar.getByRole("button", { name: "More…" }));
-    const list = toolbar.getByRole("button", { name: "Bulleted list" });
-    fireEvent.click(list);
+    await menuAction(user, "Bulleted list");
     expect(editor).toHaveFocus();
     expect(selection()).toBe("- one\n- two");
-    fireEvent.click(list);
+    await menuAction(user, "Bulleted list");
     expect(editor).toHaveValue("top\none\ntwo\nend");
     expect(selection()).toBe("one\ntwo");
-    fireEvent.click(toolbar.getByRole("button", { name: "Undo" }));
+    await menuAction(user, "Undo");
     expect(selection()).toBe("- one\n- two");
-    fireEvent.click(toolbar.getByRole("button", { name: "Redo" }));
+    await menuAction(user, "Redo");
     expect(selection()).toBe("one\ntwo");
   });
 
@@ -254,7 +267,7 @@ describe("composer formatting", () => {
     expect(editor).toHaveValue("*hey* **world**");
   });
 
-  it("navigates enabled actions from the keyboard, including More and fullscreen", async () => {
+  it("navigates toolbar and menu from the keyboard, including More and fullscreen", async () => {
     const user = userEvent.setup();
     render(<EditorHarness composer />);
     const toolbar = within(screen.getByRole("toolbar"));
@@ -266,13 +279,18 @@ describe("composer formatting", () => {
     expect(toolbar.getByRole("button", { name: "Fullscreen editor" })).toHaveFocus();
     await user.keyboard("{ArrowLeft}");
     expect(more).toHaveFocus();
-    await user.keyboard("{Enter}{End}");
-    expect(more).toHaveAttribute("aria-expanded", "true");
-    expect(toolbar.getByRole("button", { name: "Numbered list" })).toHaveFocus();
-    await user.keyboard("{Home}");
-    expect(bold).toHaveFocus();
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(more).toHaveAttribute("aria-expanded", "true"));
+    await waitFor(() => expect(screen.getByRole("menuitem", {name: "Underline"})).toHaveFocus());
+    await user.keyboard("{End}");
+    // ARIA menu convention allows a disabled item to receive focus but
+    // never to invoke its action.
+    expect(screen.getByRole("menuitem", { name: "Redo" })).toHaveFocus();
+    expect(screen.getByRole("menuitem", { name: "Redo" })).toHaveAttribute("aria-disabled", "true");
+    await user.keyboard("{Enter}{Home}");
+    expect(screen.getByRole("menuitem", { name: "Underline" })).toHaveFocus();
     await user.keyboard("{Escape}");
-    expect(more).toHaveFocus();
+    await waitFor(() => expect(more).toHaveFocus());
     expect(more).toHaveAttribute("aria-expanded", "false");
     await user.tab();
     expect(screen.getByLabelText("editor")).toHaveFocus();

@@ -42,7 +42,7 @@ export function nativeMlsHistoryArchivePilotEnabled(env: NodeJS.ProcessEnv, orig
   if (!origin || env.E2EE_NATIVE_MLS_HISTORY_ARCHIVE_PILOT !== "true" || env.E2EE_NATIVE_MLS_DEVICE_PILOT !== "true" ||
       env.E2EE_NATIVE_MLS_DM_PILOT !== "true" || env.E2EE_NATIVE_MLS_DM_RESTART_PILOT !== "true" ||
       !["test", "development"].includes(env.NODE_ENV ?? "") || ["production", "preview"].includes(env.VERCEL_ENV ?? "")) return false;
-  try { const url = new URL(origin); return url.origin === origin && url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname); }
+  try { const url = new URL(origin); return url.origin === origin && ["http:", "https:"].includes(url.protocol) && ["localhost", "127.0.0.1"].includes(url.hostname); }
   catch { return false; }
 }
 

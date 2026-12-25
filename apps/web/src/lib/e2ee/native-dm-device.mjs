@@ -555,7 +555,7 @@ async function withNativeDeviceInternal(
                 ),
               );
             },
-            async assertRoster(context, conversationId, peers) {
+            async assertRoster(context, conversationId, peers, capacityTier) {
               ensureOpen();
               return assertRoster(
                 vault,
@@ -564,6 +564,7 @@ async function withNativeDeviceInternal(
                 context,
                 conversationId,
                 peers,
+                capacityTier,
               );
             },
           }, initialStatus);
@@ -650,8 +651,9 @@ async function verifiedPackage(vault, ownerId, peer, signed, scope) {
   // Wire refuses ref() for externally deserialized packages. The signed binding proves approved source bytes, not internal MLS fields. Wire's normal add processing validates protocol key packages; independently inspect the actual resulting identities before any application content. This remains a release gate.
   return Wire.KeyPackage.create(decodeBytes(signed.bytes));
 }
-async function assertRoster(vault, ownerId, self, context, id, peers) {
-  requireThat(Array.isArray(peers) && peers.length <= 7, "Invalid roster");
+async function assertRoster(vault, ownerId, self, context, id, peers, capacityTier) {
+  requireThat(capacityTier === undefined || capacityTier === "wide16", "Invalid capacity");
+  requireThat(Array.isArray(peers) && peers.length <= (capacityTier === "wide16" ? 15 : 7), "Invalid roster");
   const expected = [
     plainIdentity(self),
     ...(await Promise.all(

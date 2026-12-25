@@ -64,6 +64,39 @@ describe("post composer", () => {
     expect(screen.getByRole("group", { name: "Post type" })).toBeVisible();
   });
 
+  it("keeps the empty writing surface mounted while its formatting menu has focus", async () => {
+    const { user, container } = renderComposer({ compactEntry: true });
+    const text = screen.getByRole("textbox", { name: "Write a post" });
+    await user.click(text);
+    const toolbar = within(screen.getByRole("toolbar", { name: "Text formatting" }));
+    expect(toolbar.getAllByRole("button")).toHaveLength(5);
+    const more = toolbar.getByRole("button", { name: "More…" });
+    await user.click(more);
+    expect(await screen.findByRole("menuitem", { name: "Underline" })).toBeVisible();
+    expect(screen.getByRole("textbox", { name: "Write a post" })).toBe(text);
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(more).toHaveFocus());
+    expect(screen.getByRole("textbox", { name: "Write a post" })).toBe(text);
+    expect(container.querySelector(".drafting-desk-sheet")).toContainElement(text);
+  });
+
+  it("dismisses extra formatting before leaving fullscreen", async () => {
+    const { user } = renderComposer({ initialContent: "Keep the draft" });
+    const text = screen.getByRole("textbox", { name: "Write a post" });
+    const toolbar = within(screen.getByRole("toolbar", { name: "Text formatting" }));
+    await user.click(toolbar.getByRole("button", { name: "Fullscreen editor" }));
+    expect(toolbar.getByRole("button", { name: "Exit fullscreen editor" })).toBeVisible();
+    const more = toolbar.getByRole("button", { name: "More…" });
+    await user.click(more);
+    expect(await screen.findByRole("menuitem", { name: "Quote" })).toBeVisible();
+    await user.keyboard("{Escape}");
+    expect(toolbar.getByRole("button", { name: "Exit fullscreen editor" })).toBeVisible();
+    await waitFor(() => expect(more).toHaveFocus());
+    await user.keyboard("{Escape}");
+    expect(toolbar.getByRole("button", { name: "Fullscreen editor" })).toBeVisible();
+    expect(text).toHaveValue("Keep the draft");
+  });
+
   it("opens a restored private Home draft directly in the full desk", () => {
     saveDraft(localStorage, draftStorageKey(author.id), { content: "", options: { visibility: "onlyMe" } });
     renderComposer({ compactEntry: true });

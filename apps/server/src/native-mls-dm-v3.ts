@@ -25,7 +25,8 @@ const opaque=z.string().min(2).max(87382).regex(/^[A-Za-z0-9_-]+$/)
 const receipt=z.string().uuid().refine(value=>value===value.toLowerCase());
 const groupScope=z.strictObject({generation:z.number().int().min(1).max(MAX_GENERATIONS),groupId:z.string().regex(/^icmls_[0-9a-f]{32}$/),rosterHash:token(32)});
 export type NativeMlsV3GroupScope=z.infer<typeof groupScope>;
-const selectedIds=z.array(deviceId).min(2).max(8).refine(values=>values.every((value,i)=>!i||values[i-1]!<value));
+// Absolute parser ceiling, not an admission grant. The locked scope and selected tier enforce the actual bound.
+const selectedIds=z.array(deviceId).min(2).max(16).refine(values=>values.every((value,i)=>!i||values[i-1]!<value));
 const existingPolicyBinding=z.strictObject({policyId:z.literal("private-human-v1"),archiveClosedAt:z.string().datetime().refine(value=>{
   const date=new Date(value);return Number.isFinite(date.getTime())&&date.toISOString()===value;
 })});
@@ -34,7 +35,7 @@ const actorBody={expectedOwnerId:id,deviceId,conversationId:id,action:z.enum(act
 const requestSchema=z.strictObject(actorBody);
 const executeSchema=z.strictObject({...actorBody,challengeId:token(32),signature:token(64),payload:z.string().min(2).max(177_000)});
 const bodies={
-  status:z.strictObject({}),request:z.strictObject({selectedDeviceIds:selectedIds,receipt,previous:groupScope.nullable(),nativeRequiredLegacyPolicy:existingPolicyBinding.optional()}),
+  status:z.strictObject({}),request:z.strictObject({selectedDeviceIds:selectedIds,receipt,previous:groupScope.nullable(),nativeRequiredLegacyPolicy:existingPolicyBinding.optional(),capacityTier:z.literal("wide16").optional()}),
   consent:groupScope,publishPackage:groupScope.extend({bytes:opaque,signature:token(64)}),claimPackages:groupScope,
   commit:groupScope.extend({receipt,bytes:opaque,welcome:opaque}),read:groupScope.extend({after:z.number().int().min(0).max(512)}),
   confirm:groupScope.extend({epoch:z.literal(1),groupStateTag:token(32)}),send:groupScope.extend({receipt,bytes:opaque,attachmentIds:z.array(token(32)).max(1).optional()}),
@@ -63,7 +64,7 @@ const packageTranscript=(d:Device,conversationId:string,g:NativeMlsV3GroupScope,
 
 /** Internal live eligibility and lock only; a trusted session and signed exact
  * device operation must also authorize the caller. Never mount as an endpoint. */
-export async function lockNativeMlsV3Scope(tx:Tx,actor:Actor,callerDevice:string,conversationId:string,origin:string){
+export async function lockNativeMlsV3Scope(tx:Tx,actor:Actor,callerDevice:string,conversationId:string,origin:string,wide16Enabled=false){
   // Avoid locking arbitrary private conversations for outsiders. The parent row
   // is the same lock used by normal membership and the previous native routes.
   const allowed=await tx.$queryRaw<{id:string}[]>`SELECT c.id FROM "conversation" c WHERE c.id=${conversationId}
@@ -83,8 +84,10 @@ export async function lockNativeMlsV3Scope(tx:Tx,actor:Actor,callerDevice:string
   require([cutover,requiredMarker,existingMarker].filter(Boolean).length<=1&&conversation.plaintextWritesClosed===Boolean(cutover||nativeRequired||nativeRequiredLegacy),404,"not_found");
   if(cutover||nativeRequired||nativeRequiredLegacy)require(!await tx.secureConversation.findUnique({where:{conversationId},select:{conversationId:true}}),404,"not_found");
   require(!await tx.project.findFirst({where:{conversationId},select:{id:true}}),404,"not_found");
+  const wide16Available=Boolean(wide16Enabled&&nativeRequiredLegacy&&conversation.type==="group"&&
+    (await tx.$queryRaw<[{capacity:number}]>`SELECT incommon_native_v3_owner_limit(${conversationId}) AS capacity`)[0].capacity===8);
   const members=conversation.participants.filter(p=>p.status==="active").sort((a,b)=>cmp(a.userId,b.userId));
-  require(members.length>=2&&members.length<=4&&(conversation.type!=="dm"||members.length===2)&&members.some(p=>p.userId===actor.userId)&&
+  require(members.length>=2&&members.length<=(wide16Available?8:4)&&(conversation.type!=="dm"||members.length===2)&&members.some(p=>p.userId===actor.userId)&&
     members.every(p=>["owner","admin","moderator","member"].includes(p.role))&&conversation.participants.every(p=>["active","left","removed"].includes(p.status)),404,"not_found");
   const owners=members.map(p=>p.userId);
   // Ordinary invitation/privacy updates acquire owner then parent. We already
@@ -159,6 +162,10 @@ export async function lockNativeMlsV3Scope(tx:Tx,actor:Actor,callerDevice:string
     }
     if(current.state!=="invalidated"){
       const g=current, roster=g.members.slice().sort(memberOrder);
+      // Refuse mismatched tier or payload on the immutable live generation. Never enlarge a base generation.
+      require(g.capacityTier===(owners.length>4?"wide16":"base8")&&(g.capacityTier!=="wide16"||wide16Available),409,"invalidated");
+      let boundTier:unknown;try{boundTier=bodies.request.parse(JSON.parse(g.requestPayload)).capacityTier;}catch{throw new Fault(409,"invalidated");}
+      require(boundTier===(g.capacityTier==="wide16"?"wide16":undefined),409,"invalidated");
       require(roster.length===g.leafCount&&owners.length===g.ownerCount&&owners.every(o=>roster.filter(m=>m.ownerId===o).length>=1&&roster.filter(m=>m.ownerId===o).length<=2)&&
         roster.every(m=>rows.some(d=>d.id===m.deviceId&&d.ownerId===m.ownerId&&d.identity.accountUuid===m.accountUuid&&d.bindingPublicKey===m.bindingPublicKey&&d.claimedMlsPublicKey===m.mlsPublicKey))&&
         roster.some(m=>m.ownerId===g.coordinatorOwnerId&&m.deviceId===g.coordinatorDeviceId)&&new Set(roster.map(m=>m.mlsPublicKey)).size===roster.length&&
@@ -182,7 +189,7 @@ export async function lockNativeMlsV3Scope(tx:Tx,actor:Actor,callerDevice:string
       require(existingMarker.policyId==="private-human-v1"&&JSON.stringify(binding)===JSON.stringify({policyId:existingMarker.policyId,archiveClosedAt:existingMarker.archiveClosedAt.toISOString()}),409,"invalidated");
     }
   }
-  return {caller,rows,owners,conversationId,origin,v1,v1Predecessor,v2,current,cutover,nativeRequired,nativeRequiredLegacy,existingMarker,plaintextWritesClosed:conversation.plaintextWritesClosed,now,sessionCreatedAt:live[0]!.createdAt};
+  return {caller,rows,owners,wide16Available,conversationId,origin,v1,v1Predecessor,v2,current,cutover,nativeRequired,nativeRequiredLegacy,existingMarker,plaintextWritesClosed:conversation.plaintextWritesClosed,now,sessionCreatedAt:live[0]!.createdAt};
 }
 
 type Scope=Awaited<ReturnType<typeof lockNativeMlsV3Scope>>;
@@ -261,6 +268,7 @@ async function status(tx:Tx,s:Scope,conversationId:string,origin:string,cutoverE
   const activation=visible&&tag&&!s.nativeRequired&&!s.nativeRequiredLegacy&&(!marker||firstClosed)?await validActivationApprovals(tx,visible,tag,origin,liveNow,firstClosed):[];
   if(firstClosed)require(marker&&activation.length===marker.activationDeviceIds.length&&activation.every((a,i)=>a.deviceId===marker.activationDeviceIds[i]&&a.receipt===marker.activationReceiptIds[i]),409,"invalidated");
   return {state:visible?.state??(current?.state==="invalidated"?"invalidated":"unrequested"),conversationId,
+    ...(s.wide16Available?{wide16Available:true}:{}),...(visible?.capacityTier==="wide16"?{capacityTier:"wide16"}:{}),
     generation:visible?.generation??null,rosterHash:visible?.rosterHash??null,coordinatorDeviceId:visible?.coordinatorDeviceId??null,
     groupId:visible?.groupId??null,epoch:visible?.epoch??null,roster,restartFrom:scopeOf(current??s.v2??s.v1Predecessor),
     previous:previousOf(current??s.v2),transitionReceipt:visible?.transitionReceipt??null,
@@ -369,6 +377,8 @@ async function apply(tx:Tx,s:Scope,input:z.infer<typeof executeSchema>,transcrip
   if(action==="request"){
     const q=bodies.request.parse(raw), roster=s.rows.filter(d=>q.selectedDeviceIds.includes(d.id)).sort(rosterOrder);
     require(s.existingMarker?q.nativeRequiredLegacyPolicy?.policyId===s.existingMarker.policyId&&q.nativeRequiredLegacyPolicy.archiveClosedAt===s.existingMarker.archiveClosedAt.toISOString():q.nativeRequiredLegacyPolicy===undefined,409,"invalid_state");
+    const wide=s.owners.length>4||q.selectedDeviceIds.length>8;
+    require(q.capacityTier===(wide?"wide16":undefined)&&(!wide||s.wide16Available),409,"invalid_state");
     require(roster.length===q.selectedDeviceIds.length,404,"not_found");
     require(q.selectedDeviceIds.includes(s.caller.id)&&s.owners.every(o=>roster.filter(d=>d.ownerId===o).length>=1&&roster.filter(d=>d.ownerId===o).length<=2)&&
       new Set(roster.map(d=>d.claimedMlsPublicKey)).size===roster.length);
@@ -388,7 +398,7 @@ async function apply(tx:Tx,s:Scope,input:z.infer<typeof executeSchema>,transcrip
     if(s.v1&&s.v1.state!=="invalidated")await tx.nativeMlsDmGeneration.update({where:{conversationId},data:{state:"invalidated"}});
     await tx.nativeMlsV3Generation.create({data:{conversationId,generation:next,groupId,
       previousGeneration:q.previous?.generation??null,previousGroupId:q.previous?.groupId??null,previousRosterHash:q.previous?.rosterHash??null,
-      coordinatorOwnerId:s.caller.ownerId,coordinatorDeviceId:s.caller.id,ownerCount:s.owners.length,leafCount:roster.length,rosterHash,
+      coordinatorOwnerId:s.caller.ownerId,coordinatorDeviceId:s.caller.id,capacityTier:wide?"wide16":"base8",ownerCount:s.owners.length,leafCount:roster.length,rosterHash,
       transitionReceipt:q.receipt,requestPayload:payload,requestPayloadDigest:input.payloadDigest,requestTranscript:transcript,requestSignature:signature,
       createdAt:s.now,expiresAt:new Date(s.now.getTime()+30*60_000)}});
     await tx.nativeMlsV3Member.createMany({data:roster.map(d=>({conversationId,generation:next,deviceId:d.id,ownerId:d.ownerId,
@@ -484,6 +494,19 @@ export function nativeMlsDmV3PilotEnabled(env:NodeJS.ProcessEnv,origin:string|un
 /** Birth policy is durable, independently enabled by an explicit local
  * database operation. A flag never mutates it. No historical cutover is
  * enabled by the required-only mode, and ambiguous Matrix creation fails closed. */
+export function nativeMlsWide16PilotEnabled(env:NodeJS.ProcessEnv,origin:string|undefined):boolean{
+  return env.E2EE_NATIVE_MLS_V3_CAPACITY_16_PILOT==="true"&&nativeMlsExistingPolicyPilotEnabled(env,origin);
+}
+/** Fetch Metadata can improve a read-only hint, never a write authorization.
+ * Browsers normally omit Origin on same-origin GET. The caller additionally
+ * checks real session, accepted membership and DB policy before showing it. */
+export function nativeMlsWide16RequestCapabilities(env: NodeJS.ProcessEnv, origin: string | undefined,
+  req: { authenticated: boolean; method: string; origin: unknown; fetchSite: unknown }) {
+  const enabled = req.authenticated && origin !== undefined && nativeMlsWide16PilotEnabled(env, origin);
+  const write = enabled && req.origin === origin;
+  const read = write || (enabled && req.method === "GET" && req.origin === undefined && req.fetchSite === "same-origin");
+  return { read, write };
+}
 export function nativeMlsExistingPolicyPilotEnabled(env:NodeJS.ProcessEnv,origin:string|undefined):boolean{
   return env.E2EE_NATIVE_MLS_EXISTING_POLICY_PILOT==="true"&&nativeMlsRequiredPilotEnabled(env,origin);
 }
@@ -495,7 +518,7 @@ export function nativeMlsCutoverPilotEnabled(env:NodeJS.ProcessEnv,origin:string
 }
 /** Local-only V3 transport. New ordinary-chat closure requires an additional
  * explicit gate and per-leaf irreversible activation decision. */
-export function registerNativeMlsDmV3Pilot(app:FastifyInstance,{db,origin,session,redis,mediaEnabled=false,cutoverEnabled=false}:Options&{mediaEnabled?:boolean;cutoverEnabled?:boolean}){
+export function registerNativeMlsDmV3Pilot(app:FastifyInstance,{db,origin,session,redis,mediaEnabled=false,cutoverEnabled=false,wide16Enabled=false}:Options&{mediaEnabled?:boolean;cutoverEnabled?:boolean;wide16Enabled?:boolean}){
   const limiter=(name:string,limit:number)=>createSharedRateLimiter({name:"native-mls-dm-v3-"+name,limit,windowMs:60_000,redis});
   const ip=limiter("ip",720),owner=limiter("owner",220);
   for(const route of ["challenge","execute"] as const)app.post(PREFIX+route,{bodyLimit:185_000},async(req,reply)=>{
@@ -507,7 +530,7 @@ export function registerNativeMlsDmV3Pilot(app:FastifyInstance,{db,origin,sessio
       const parsed=(route==="challenge"?requestSchema:executeSchema).safeParse(req.body);require(parsed.success,400,"invalid_request");
       const input=parsed.data;require(input.expectedOwnerId===actor.userId,403,"forbidden");
       const result=await nativeMlsAdmissionTransaction(db,async tx=>{
-        const s=await lockNativeMlsV3Scope(tx,actor,input.deviceId,input.conversationId,origin);
+        const s=await lockNativeMlsV3Scope(tx,actor,input.deviceId,input.conversationId,origin,wide16Enabled);
         await tx.nativeMlsV3Challenge.deleteMany({where:{deviceId:input.deviceId,expiresAt:{lte:s.now}}});
         if(route==="challenge"){
           require(await tx.nativeMlsV3Challenge.count({where:{deviceId:input.deviceId}})<8,429,"rate_limited");

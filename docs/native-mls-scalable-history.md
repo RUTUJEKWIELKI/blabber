@@ -10,14 +10,15 @@ generations and eight V3 histories per owner are local-only safeguards.
 
 ## Why not just increase the limits?
 
-`DurableDmJournal` stores a structured-cloned state including the cursor,
-ratchet operation phase, exact pending outbox, unobserved own delivery receipts,
-nonextractable cache key and encrypted timeline. Each operation commits the
-whole record, and the maintained MLS engine's OPFS writes cannot be committed
-atomically with that IndexedDB record. Simply raising the cap would increase
-write amplification, storage quota pressure, load time and time spent under the
-device Web Lock, and makes crash recovery harder to reason about. A cursor must
-never jump over an event just because the user does not want to display it.
+`DurableDmJournal` originally stored the cursor, phase, exact pending
+outbox, own delivery receipts, cache key and entire encrypted timeline in one
+structured-cloned record. The local V3 split journal now commits metadata
+and changed sequence-bound ciphertext rows together; older protocols retain
+their existing layout. The maintained MLS engine's OPFS writes still cannot
+be atomically committed with IndexedDB. Simply raising the caps without real
+relay retention would increase storage quota pressure and make crash recovery
+harder to reason about. A cursor must never skip an event just because the
+user does not want to display it.
 
 ## Immediate bounded improvements
 
@@ -49,16 +50,27 @@ identity or failed proof before opening the Wire engine. These are local
 resource and authorization checks, not a measured improvement to production
 latency. The actual browser fixture independently counts endpoint calls.
 
+### Split V3 encrypted journal checkpoint
+
+The new [Chromium storage regression](../e2e/native-mls-journal-storage.spec.ts)
+exercised the actual IndexedDB implementation, including per-scope v2-to-v3
+migration, restart, pending attachment/receipt handling, 510 committed synthetic
+journal entries, the 500-entry retention bound, exact 50-row reads for a 50-row
+page, one ciphertext-row insertion per received event, and transaction failure
+without cursor advance. Damaged legacy migration and orphaned ciphertext
+metadata fail closed. New rows bind sequence into AES-GCM authentication;
+previous rows cannot retroactively gain that old authentication guarantee. The
+15 focused journal unit tests and web/E2E TypeScript checks passed. This is a
+browser **storage** fixture; it is not 510 end-to-end MLS sends or a production
+latency claim.
+
 ## Next migration and crash acceptance
 
-1. Introduce a versioned IndexedDB journal metadata store and encrypted timeline
-   rows keyed by exact protocol/owner/device/conversation/generation/roster plus
-   seq. Store unobserved exact outbox receipts separately. Write each proved
-   receive transition, cursor and encrypted timeline row in one IDB transaction.
-   Never re-use a different ratchet state after a failed OPFS/IDB transition;
-   quarantine after ambiguous crash before changing any cursor. Migrate existing
-   records only after validation; an incomplete migration is unavailable, not
-   a reconstructed or cleared history.
+1. Retain the implemented V3 journal transaction and test additional storage-full,
+   multi-tab, offline and process-crash scenarios. Preserve exact pending outbox
+   receipts and versioned scoped encrypted cache. Never re-use a different
+   ratchet state after an ambiguous OPFS/IDB transition. Keep older migration
+   data unavailable on validation failure, not silently rebuilt or cleared.
 2. Add real window queries and explicit ciphertext quotas on the database and
    object storage, per active generation and account, separately from transport
    identity. Do not silently drop event ranges still needed for cryptographic

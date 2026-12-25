@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { cachedViewer, subscribeViewer } from "@/lib/viewer-cache";
 import { Button } from "@blabber/ui/components/button";
 import { useI18n } from "@/lib/i18n";
 import { nativeCutoverCopy } from "@/lib/i18n/native-cutover";
@@ -22,7 +24,7 @@ import { secureRecoveryCopy } from "@/lib/i18n/secure-recovery";
 import { nativeAttachmentObjectUrl } from "@/lib/e2ee/native-attachments";
 import { NATIVE_DM_MEDIA_MAX_BYTES } from "@/lib/e2ee/native-dm-media";
 import { sameGeneration } from "@/lib/e2ee/native-dm-generation";
-import { MAX_NATIVE_GROUP_DEVICES } from "@/lib/e2ee/native-group-generation";
+import { MAX_NATIVE_GROUP_DEVICES, MAX_WIDE_GROUP_DEVICES, capacityForSelection } from "@/lib/e2ee/native-group-generation";
 import {
   NATIVE_HISTORY_MAX,
   NATIVE_HISTORY_PAGE,
@@ -39,15 +41,7 @@ const fingerprintPattern = /^[A-Za-z0-9_-]{43}$/;
 // Two device PoP requests per poll; 15s minimum leaves room under the existing
 // 30/minute per-account budget, including two selected devices on one account.
 export const NATIVE_GROUP_POLL_MS = 15_000;
-export function NativeGroupPanel({
-  ownerId,
-  conversationId,
-  closedNative = false,
-  requiredPending = false,
-  requiredLegacy = false,
-  onNativeClosed,
-  onCutoverChanged,
-}: {
+type NativeGroupPanelProps = {
   ownerId: string;
   conversationId: string;
   closedNative?: boolean;
@@ -55,7 +49,25 @@ export function NativeGroupPanel({
   requiredLegacy?: boolean;
   onNativeClosed?: () => void;
   onCutoverChanged?: () => void;
-}) {
+};
+export function NativeGroupPanel(props: NativeGroupPanelProps) {
+  const cache = useQueryClient();
+  const viewer = useSyncExternalStore(subscribeViewer, () => cachedViewer(cache));
+  return viewer === props.ownerId
+    ? <ScopedNativeGroupPanel key={JSON.stringify([props.ownerId, props.conversationId])} {...props}/>
+    : null;
+}
+function ScopedNativeGroupPanel({
+  ownerId,
+  conversationId,
+  closedNative = false,
+  requiredPending = false,
+  requiredLegacy = false,
+  onNativeClosed,
+  onCutoverChanged,
+}: NativeGroupPanelProps) {
+  const cache = useQueryClient();
+  const currentOwner = () => cachedViewer(cache) === ownerId;
   const { language, t } = useI18n();
   const group = nativeGroupCopy(language),
     dm = nativeDmCopy(language),
@@ -96,7 +108,7 @@ export function NativeGroupPanel({
     };
   }, [ownerId, conversationId]);
   async function run(action: NativeGroupAction) {
-    if (working.current) return;
+    if (working.current || !currentOwner()) return;
     working.current = true;
     lastAttempt.current = Date.now();
     const controller = new AbortController();
@@ -143,7 +155,7 @@ export function NativeGroupPanel({
           : {}),
       };
       const result = await nativeGroup(ownerId, conversationId, scopedAction);
-      if (!alive.current || controller.signal.aborted) return;
+      if (!alive.current || controller.signal.aborted || !currentOwner()) return;
       const { download, ...next } = result;
       if (
         ((closedNative || requiredPending || requiredLegacy) &&
@@ -223,7 +235,7 @@ export function NativeGroupPanel({
       if (changed || action.kind === "request" || action.kind === "consent")
         setFingerprints({});
     } catch (error) {
-      if (alive.current && !controller.signal.aborted) {
+      if (alive.current && !controller.signal.aborted && currentOwner()) {
         setFailed(true);
         pollFailures.current = Math.min(2, pollFailures.current + 1);
         if (
@@ -280,7 +292,7 @@ export function NativeGroupPanel({
     } finally {
       working.current = false;
       if (operationAbort.current === controller) operationAbort.current = null;
-      if (alive.current && !controller.signal.aborted) {
+      if (alive.current && !controller.signal.aborted && currentOwner()) {
         setBusy(false);
         if (closureAttempt) onCutoverChanged?.();
       }
@@ -347,22 +359,22 @@ export function NativeGroupPanel({
     };
   }, [hasSnapshot, ownerId, conversationId]);
   async function stepUpForApproval() {
-    if (working.current) return;
+    if (working.current || !currentOwner()) return;
     working.current = true;
     setBusy(true);
     setFailed(false);
     try {
       if (await requestStepUp()) {
-        if (alive.current)
+        if (alive.current && currentOwner())
           setSnapshot((previous) =>
             previous ? { ...previous, cutoverNeedsStepUp: false } : previous,
           );
-      } else if (alive.current) setFailed(true);
+      } else if (alive.current && currentOwner()) setFailed(true);
     } catch {
-      if (alive.current) setFailed(true);
+      if (alive.current && currentOwner()) setFailed(true);
     } finally {
       working.current = false;
-      if (alive.current) setBusy(false);
+      if (alive.current && currentOwner()) setBusy(false);
     }
   }
   const status = snapshot?.status;
@@ -376,6 +388,8 @@ export function NativeGroupPanel({
   const pending = snapshot?.transitionPending === true;
   const blocked = snapshot?.transitionBlocked === true;
   const eligible = status?.eligibleMembers ?? [];
+  const wideSelection = status?.wide16Available === true && status.nativeRequiredLegacy === true;
+  const deviceLimit = wideSelection ? MAX_WIDE_GROUP_DEVICES : MAX_NATIVE_GROUP_DEVICES;
   const allCandidates = eligible.flatMap((member) => member.devices);
   const selectedIds = allCandidates
     .filter(
@@ -394,7 +408,7 @@ export function NativeGroupPanel({
       fingerprintPattern.test(fingerprints[id]?.trim() ?? ""),
     );
   const completeMembers =
-    eligible.length >= 2 &&
+    eligible.length >= 2 && eligible.length <= (wideSelection ? 8 : 4) &&
     eligible.every((member) => {
       const count = member.devices.filter((record) =>
         selectedIds.includes(record.deviceId),
@@ -406,7 +420,7 @@ export function NativeGroupPanel({
     selectedIds.includes(self) &&
     completeMembers &&
     selectedIds.length >= 2 &&
-    selectedIds.length <= MAX_NATIVE_GROUP_DEVICES &&
+    selectedIds.length <= deviceLimit &&
     validateFingerprints &&
     snapshot?.restartAllowed,
   );
@@ -472,6 +486,7 @@ export function NativeGroupPanel({
         ? {
             kind: "request",
             selectedDeviceIds: selectedIds,
+            ...(capacityForSelection(eligible.length, selectedIds.length) ? { capacityTier: "wide16" as const } : {}),
             fingerprints: proof,
             expectedHead: head,
           }
@@ -623,7 +638,7 @@ export function NativeGroupPanel({
                               busy ||
                               (!selectedIds.includes(record.deviceId) &&
                                 (selectedIds.length >=
-                                  MAX_NATIVE_GROUP_DEVICES ||
+                                  deviceLimit ||
                                   member.devices.filter((candidate) =>
                                     selectedIds.includes(candidate.deviceId),
                                   ).length >= 2))
@@ -902,6 +917,7 @@ export function NativeGroupPanel({
                     key={head.groupId}
                     ownerId={ownerId}
                     loadCurrentThreads={async () => {
+                      if (!currentOwner()) throw Error("NATIVE_ARCHIVE_SNAPSHOT_CHANGED");
                       const current = await nativeGroup(
                         ownerId,
                         conversationId,
@@ -924,6 +940,7 @@ export function NativeGroupPanel({
                         },
                       );
                       if (
+                        !currentOwner() ||
                         !current.canSend ||
                         !current.locallyVerified ||
                         current.status.state !== "active" ||

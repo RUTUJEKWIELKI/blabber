@@ -102,7 +102,7 @@ async function groupRejectsCipher(acc,scope,bytes){
   },{api,ownerId:acc.ownerId,groupId:scope.groupId,bytes,sdkPath});
 }
 
-try {
+async function runBaseGroup(){
   const a=await account("groupa"),b=await account("groupb"),c=await account("groupc"),b2=await account("groupbsecond",b);
   const accounts=[a,b,b2,c];assert.equal(b.ownerId,b2.ownerId);assert.notEqual(b.sessionId,b2.sessionId);
   const {conversationId:id}=await trpc(a,"chat.createGroup",{name:"Disposable private MLS group"});
@@ -184,4 +184,13 @@ try {
   for(const event of [...oldEvents,...successorEvents])for(const opaque of [event.bytes,event.welcome].filter(Boolean))assert.ok(!canaries.some(text=>Buffer.from(opaque,"base64url").includes(Buffer.from(text))),"no plaintext in server encrypted envelopes");
   assert.ok(!requests.some(request=>request.containsCanary),"no encrypted message text in outbound HTTP");assert.deepEqual(unexpected,[],"no external browser request");
   console.log("Native MLS group browser acceptance passed: real voluntary 3-account private group, four independently verified leaves including same-account second device, fresh unanimity, real bidirectional decrypted messages, ordinary membership removal invalidated old generation, fresh successor consent, removed device could not fetch/decrypt new ciphertext, survivors reload, no plaintext transport.");
+}
+
+try {
+  if (env.NATIVE_MLS_LOCAL_WIDE16_SMOKE === "1") {
+    const { runWideGroupAcceptance } = await import("./native-mls-wide-browser.mjs");
+    await runWideGroupAcceptance({ env, db, web, account, call, trpc, post, head, texts, fingerprintsFor, selectedIds, suffix, password, canaries, requests, unexpected });
+  } else {
+    await runBaseGroup();
+  }
 } finally { await browser.close(); await db.$disconnect(); }

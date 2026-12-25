@@ -1,14 +1,25 @@
 import {QueryClient,QueryClientProvider} from "@tanstack/react-query";
-import {render,screen,waitFor} from "@testing-library/react";
+import {act,render,screen,waitFor} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {beforeEach,expect,it,vi} from "vitest";
 import {MessageThread} from "./message-thread";
 import {setCachedViewer} from "@/lib/viewer-cache";
 import {threadTransportStorageKey} from "@/lib/e2ee/native-thread-transport";
-const mock=vi.hoisted(()=>({detail:vi.fn(),archive:vi.fn(),legacyHook:vi.fn(),respond:vi.fn(),held:vi.fn()}));
+const mock=vi.hoisted(()=>({wide:false,detail:vi.fn(),archive:vi.fn(),legacyHook:vi.fn(),respond:vi.fn(),held:vi.fn(),people:vi.fn(),invite:vi.fn()}));
+vi.mock("@/lib/e2ee/native-dm-config",async original=>({...await original<typeof import("@/lib/e2ee/native-dm-config")>(),nativeGroupWide16Enabled:()=>mock.wide}));
+vi.mock("@/utils/trpc",async importOriginal=>{
+ const actual=await importOriginal<typeof import("@/utils/trpc")>();
+ return {...actual,trpc:new Proxy(actual.trpc,{get(target,key,receiver){
+  if(key==="user")return new Proxy(actual.trpc.user,{get(user,field,receiver){
+   if(field==="search")return {queryOptions:(input:object)=>({queryKey:["fixture-people",input],queryFn:mock.people})};
+   return Reflect.get(user,field,receiver);
+  }});
+  return Reflect.get(target,key,receiver);
+ }})};
+});
 vi.mock("./chat-api",async importOriginal=>{
  const actual=await importOriginal<typeof import("./chat-api")>();
- return {...actual,chat:{getConversation:{queryOptions:({conversationId}:{conversationId:string})=>({queryKey:["fixture-detail",conversationId],queryFn:mock.detail})},respondRequest:{mutationOptions:(options:any)=>({...options,mutationFn:mock.respond})}},chatClient:{messages:{query:mock.archive},heldLegacySchedules:{query:mock.held}},useRealtimeConnected:()=>false,useChatEvents:()=>undefined};
+ return {...actual,chat:{getConversation:{queryOptions:({conversationId}:{conversationId:string})=>({queryKey:["fixture-detail",conversationId],queryFn:mock.detail})},respondRequest:{mutationOptions:(options:any)=>({...options,mutationFn:mock.respond})},addMembers:{mutationOptions:(options:any)=>({...options,mutationFn:mock.invite})},removeMember:{mutationOptions:(options:any)=>({...options,mutationFn:vi.fn()})},setRole:{mutationOptions:(options:any)=>({...options,mutationFn:vi.fn()})},leave:{mutationOptions:(options:any)=>({...options,mutationFn:vi.fn()})}},chatClient:{messages:{query:mock.archive},heldLegacySchedules:{query:mock.held}},useRealtimeConnected:()=>false,useChatEvents:()=>undefined};
 });
 // If the old thread ever mounts, its Matrix/ordinary hooks would run. These
 // tests require that no such hooks mount for native or uncertain closure.
@@ -19,8 +30,8 @@ const owner="fixture-owner",conversationId="fixture-thread";
 const base={id:conversationId,type:"dm",name:"Fixture conversation",imageUrl:null,unreadCount:2,lastMessage:{content:"Untrusted stale preview",mediaType:null,senderId:"other",createdAt:"2026-12-24T00:00:00.000Z"},lastMessageAt:null,myRole:"member",myStatus:"active",participants:[{id:owner,name:"Owner",username:"owner",image:null},{id:"other",name:"Other",username:"other",image:null}]};
 const closed={...base,transport:"native",plaintextWritesClosed:true,legacyArchiveVisible:true};
 const oldMessage={id:"legacy-1",sender:{id:"other",name:"Other",username:"other",image:null},content:"Authorized legacy fixture",mediaUrl:null,mediaType:null,mediaName:null,replyTo:null,reactions:[],poll:null,myVote:null,editedAt:null,pinnedAt:null,scheduledAt:null,expiresAt:null,createdAt:"2026-12-24T00:00:00.000Z",mine:false};
-function mount(){const client=new QueryClient({defaultOptions:{queries:{retry:false}}});setCachedViewer(client,owner);return render(<QueryClientProvider client={client}><MessageThread myId={owner} conversationId={conversationId}/></QueryClientProvider>);}
-beforeEach(()=>{vi.clearAllMocks();localStorage.clear();mock.archive.mockResolvedValue({items:[oldMessage],nextCursor:null});mock.respond.mockResolvedValue({accepted:true});mock.held.mockResolvedValue({items:[],nextCursor:null});});
+function mount(compact=false){const client=new QueryClient({defaultOptions:{queries:{retry:false}}});setCachedViewer(client,owner);return {...render(<QueryClientProvider client={client}><MessageThread myId={owner} conversationId={conversationId} compact={compact}/></QueryClientProvider>),client};}
+beforeEach(()=>{mock.wide=false;vi.clearAllMocks();localStorage.clear();mock.archive.mockResolvedValue({items:[oldMessage],nextCursor:null});mock.respond.mockResolvedValue({accepted:true});mock.held.mockResolvedValue({items:[],nextCursor:null});mock.people.mockResolvedValue([]);mock.invite.mockResolvedValue({});});
 it("mounts native closed thread rather than any ordinary writer and keeps authorized history in a separate read-only disclosure",async()=>{
  mock.detail.mockResolvedValue(closed);const user=userEvent.setup();mount();
  expect(await screen.findByRole("region",{name:"Native fixture composer"})).toBeInTheDocument();
@@ -145,7 +156,78 @@ it("allows rejecting a pending DM request during the global migration without of
 it("retains oversized existing group membership instead of silently removing members or mounting an impossible group writer",async()=>{
  const people=Array.from({length:5},(_,i)=>({id:i===0?owner:"member-"+i,name:"Member "+i,username:null,image:null,status:"active",role:i===0?"owner":"member"}));
  mock.detail.mockResolvedValue({...convertedPolicy,type:"group",name:"Existing big group",myRole:"owner",participants:people});mount();
- expect(await screen.findByText("Reduce the active group to four members or fewer before encrypted setup. No members are removed automatically.")).toBeInTheDocument();
+ expect(await screen.findByText("This conversation exceeds the current limit of 4 members. Nobody was removed. Ordinary sending stays locked.")).toBeInTheDocument();
  expect(screen.queryByRole("region",{name:"Converted fixture setup"})).not.toBeInTheDocument();
  expect(mock.legacyHook).not.toHaveBeenCalled();
+});
+
+it.each([closed, required, convertedPolicy])("keeps the compact thread read-only and links to canonical setup", async detail=>{
+ mock.detail.mockResolvedValue(detail);mount(true);
+ await screen.findByRole("link");
+ expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+ expect(screen.queryByRole("button",{name:"Send"})).not.toBeInTheDocument();
+ expect(mock.legacyHook).not.toHaveBeenCalled();expect(mock.archive).not.toHaveBeenCalled();
+});
+it("never displays cached content for a different thread identifier on either surface", async()=>{
+ mock.detail.mockResolvedValue({...closed,id:"other-thread"});
+ const view=mount(true);await screen.findByRole("alert");
+ expect(mock.legacyHook).not.toHaveBeenCalled();expect(mock.archive).not.toHaveBeenCalled();
+ view.unmount();mount();await screen.findByRole("alert");
+ expect(screen.queryByRole("region",{name:"Native fixture composer"})).not.toBeInTheDocument();
+});
+it("unmounts the encrypted surface immediately on session ownership change",async()=>{
+ mock.detail.mockResolvedValue(closed);const {client}=mount();
+ await screen.findByRole("region",{name:"Native fixture composer"});
+ act(()=>setCachedViewer(client,"different-account"));
+ expect(screen.queryByRole("region",{name:"Native fixture composer"})).not.toBeInTheDocument();
+ expect(mock.archive).not.toHaveBeenCalled();expect(mock.legacyHook).not.toHaveBeenCalled();
+});
+
+it("allows a signed setup check for an eight-member converted group even if a same-origin GET omitted its optional hint",async()=>{
+ const people=Array.from({length:8},(_,i)=>({id:i===0?owner:"member-"+i,name:"Member "+i,username:null,image:null,status:"active",role:i===0?"owner":"member"}));
+ const detail={...convertedPolicy,type:"group",isPublic:false,participants:people,nativeWide16Available:true};
+ mock.detail.mockResolvedValue(detail);
+ let view=mount();expect(await screen.findByText(/current limit of 4 members/)).toBeInTheDocument();view.unmount();
+ mock.wide=true;mock.detail.mockResolvedValue({...detail,nativeWide16Available:undefined});
+ view=mount();expect(await screen.findByRole("region",{name:"Converted fixture setup"})).toBeInTheDocument();view.unmount();
+ mock.detail.mockResolvedValue(detail);
+ view=mount();expect(await screen.findByRole("region",{name:"Converted fixture setup"})).toBeInTheDocument();view.unmount();
+ mock.detail.mockResolvedValue({...detail,participants:[...people,{...people[0],id:"extra"}]});
+ mount();expect(await screen.findByText(/current limit of 8 members/)).toBeInTheDocument();
+ expect(mock.legacyHook).not.toHaveBeenCalled();expect(mock.archive).not.toHaveBeenCalled();
+});
+
+it("does not upgrade a birth policy group from an unrelated presentation hint",async()=>{
+ mock.wide=true;
+ const people=Array.from({length:5},(_,i)=>({id:i===0?owner:"member-"+i,name:"Member "+i,username:null,image:null,status:"active",role:i===0?"owner":"member"}));
+ mock.detail.mockResolvedValue({...required,type:"group",participants:people,nativeWide16Available:true});mount();
+ expect(await screen.findByText(/current limit of 4 members/)).toBeInTheDocument();
+ expect(mock.legacyHook).not.toHaveBeenCalled();expect(mock.archive).not.toHaveBeenCalled();
+});
+
+const wideRoster=(count:number)=>Array.from({length:count},(_,i)=>({id:i===0?owner:"member-"+i,name:"Member "+i,username:null,image:null,status:"active",role:i===0?"owner":"member"}));
+function managementDetail(count=5){return {...convertedPolicy,type:"group",name:"Converted group",myRole:"owner",isPublic:false,participants:wideRoster(count),nativeWide16Available:true};}
+async function openMembers(){
+ const user=userEvent.setup(); const summary = await screen.findByText(/^\d+ members$/i,{selector:"summary"});
+ await user.click(summary); await screen.findByRole("region",{name:/^\d+ members$/i}); return user;
+}
+it("uses an affirmative authenticated detail hint to offer a consent-based invitation after member four",async()=>{
+ mock.wide=true;mock.detail.mockResolvedValue(managementDetail());mock.people.mockResolvedValue([{id:"new-member",name:"Next Member",image:null}]);mount();
+ const user=await openMembers(); expect(screen.getByText(/People only join after they accept/)).toBeVisible();
+ expect(screen.getByText(/Encryption still requires device verification/)).toBeVisible();
+ expect(mock.invite).not.toHaveBeenCalled();await user.type(screen.getByRole("searchbox",{name:"Invite people"}),"Next");
+ await user.click(await screen.findByRole("button",{name:"Invite people: Next Member"}));
+ await waitFor(()=>expect(mock.invite).toHaveBeenCalledWith({conversationId,userIds:["new-member"]},expect.anything()));
+ expect(mock.legacyHook).not.toHaveBeenCalled();expect(screen.queryByRole("button",{name:"Send"})).not.toBeInTheDocument();
+});
+it.each([
+ {label:"an absent authenticated hint",wide:true,detail:{...managementDetail(),nativeWide16Available:undefined}},
+ {label:"a disabled web capability",wide:false,detail:managementDetail()},
+ {label:"a full group",wide:true,detail:managementDetail(8)},
+ {label:"an ordinary member",wide:true,detail:{...managementDetail(),myRole:"member"}},
+ {label:"an incomplete conversion",wide:true,detail:{...managementDetail(),nativePolicyConverted:false,plaintextWritesClosed:false}},
+])("does not offer invitation after member four with $label",async({wide,detail})=>{
+ mock.wide=wide;mock.detail.mockResolvedValue(detail);mount();await openMembers();
+ expect(screen.queryByRole("searchbox",{name:"Invite people"})).not.toBeInTheDocument();
+ expect(mock.people).not.toHaveBeenCalled();expect(mock.invite).not.toHaveBeenCalled();
 });
