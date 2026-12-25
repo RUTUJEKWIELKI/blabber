@@ -1,6 +1,7 @@
 import * as Wire from "@wireapp/core-crypto";
 import { z } from "zod";
 import {
+  nativeApiOrigin,
   nativeGroupEnabled,
   nativeGroupMediaEnabled,
   nativeGroupCutoverEnabled,
@@ -297,30 +298,15 @@ export type NativeGroupSnapshot = {
   cutoverNeedsStepUp: boolean;
 };
 function localApi() {
-  insist(
-    nativeGroupEnabled() &&
-      globalThis.isSecureContext &&
-      navigator.serviceWorker &&
-      !navigator.serviceWorker.controller,
-    "NATIVE_MLS_RUNTIME_UNAVAILABLE",
-  );
-  const page = new URL(location.origin);
-  const api = new URL(getServerOrigin() || location.origin);
-  insist(
-    ["localhost", "127.0.0.1", "[::1]"].includes(page.hostname) &&
-      ["localhost", "127.0.0.1", "[::1]"].includes(api.hostname) &&
-      ["http:", "https:"].includes(api.protocol) &&
-      !api.username &&
-      !api.password &&
-      api.pathname === "/" &&
-      !api.search &&
-      !api.hash,
-    "NATIVE_MLS_PILOT_ONLY_ON_A_TRUSTED_LOCAL_ORIGIN",
-  );
-  return api.origin;
+  insist(nativeGroupEnabled(), "NATIVE_MLS_RUNTIME_UNAVAILABLE");
+  const origin = nativeApiOrigin(getServerOrigin() || (typeof location !== "undefined" ? location.origin : ""), "group");
+  insist(origin, "NATIVE_MLS_RUNTIME_UNAVAILABLE");
+  return origin;
 }
 async function callApi(path: string, body: object) {
-  const result = await fetch(localApi() + path, {
+  const apiOrigin = localApi();
+  const verifyOrigin = () => insist(localApi() === apiOrigin, "NATIVE_MLS_RUNTIME_UNAVAILABLE");
+  const result = await fetch(apiOrigin + path, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     credentials: "include",
@@ -329,10 +315,10 @@ async function callApi(path: string, body: object) {
     signal: AbortSignal.timeout(20000),
     body: JSON.stringify(body),
   });
-  localApi();
+  verifyOrigin();
   if (!result.ok) {
     const problem = await result.json().catch(() => null);
-    localApi();
+    verifyOrigin();
     if (result.status === 403 && problem?.error === "step_up_required")
       throw Error("NATIVE_CUTOVER_STEP_UP_REQUIRED");
     if (result.status === 409 && problem?.error === "cutover_approval_expired")
@@ -351,7 +337,7 @@ async function callApi(path: string, body: object) {
     throw Error("NATIVE_MLS_OPERATION_REJECTED");
   }
   const responseBody = await result.json();
-  localApi();
+  verifyOrigin();
   return responseBody;
 }
 async function digest(text: string) {

@@ -132,3 +132,12 @@ model NativeMlsV3CapacityPolicy {
 
   @@map("native_mls_v3_capacity_policy")
 }
+
+/// Operator-installed, empty-by-default fixture marker. Not an application entitlement.
+model NativeMlsPreviewIsolation {
+  id String @id
+  webOrigin String
+  createdAt DateTime @default(now())
+
+  @@map("native_mls_preview_isolation")
+}

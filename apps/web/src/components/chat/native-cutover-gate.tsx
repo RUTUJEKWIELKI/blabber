@@ -5,9 +5,13 @@ import { nativeRequiredLegacyCopy } from "@/lib/i18n/native-required-legacy";
 import { nativeRequiredCopy } from "@/lib/i18n/native-required";
 import { nativeGroupCopy } from "@/lib/i18n/native-group";
 import { secureInboxCopy } from "@/lib/i18n/secure-inbox";
-import { nativeGroupCutoverEnabled, nativeGroupEnabled } from "@/lib/e2ee/native-dm-config";
+import { nativeGroupCutoverEnabled, nativeGroupEnabled, nativePreviewBuild, nativePreviewDocumentAllowed } from "@/lib/e2ee/native-dm-config";
 import { pilotRuntimeAvailable } from "@/lib/e2ee/pilot-config";
 import { Button } from "@blabber/ui/components/button";
+import { nativeThreadPath } from "@/lib/e2ee/continuation-path";
+import { secureDocumentLoaded, secureDocumentPath } from "@/lib/e2ee/document-boundary";
+import { nativeSecureDocumentCopy } from "@/lib/i18n/native-secure-document";
+import { NativeWorkerRetirement } from "./native-worker-retirement";
 
 // Keep both Wire and all native cryptographic code out of an OFF release.
 const NativeGroupPanel = import.meta.env.VITE_E2EE_NATIVE_MLS_DM_PILOT === "true" &&
@@ -28,21 +32,26 @@ function RuntimeGate({ownerId,conversationId,closedNative,requiredPending,requir
   const {language,t}=useI18n();const copy=nativeCutoverCopy(language), group=nativeGroupCopy(language), inbox=secureInboxCopy(language);
   const required=nativeRequiredCopy(language), old=nativeRequiredLegacyCopy(language);
   const enabled=((requiredPending||requiredLegacy)?nativeGroupEnabled():nativeGroupCutoverEnabled())&&!!NativeGroupPanel;
+  const isolated = secureDocumentLoaded() && secureDocumentPath(location.pathname);
+  const localDocument = ["localhost","127.0.0.1","[::1]"].includes(location.hostname);
+  const mayProbe = enabled && (isolated || (!nativePreviewBuild && localDocument));
+  const documentCopy = nativeSecureDocumentCopy(language);
   const [available,setAvailable]=useState<boolean|null>(null);
   useEffect(()=>{
-    if(!enabled)return;
-    let live=true;const block=()=>{if(live)setAvailable(false);};
+    if(!mayProbe)return;
+    let live=true;let invalidated=false;const block=()=>{invalidated=true;if(live)setAvailable(false);};
     let worker:ServiceWorkerContainer;
     try{worker=navigator.serviceWorker;if(!worker){block();return;}}catch{block();return;}
     worker.addEventListener("controllerchange",block);
-    void pilotRuntimeAvailable().then(ok=>{if(live)setAvailable(ok&&!worker.controller);},block);
+    void pilotRuntimeAvailable().then(ok=>{if(live&&!invalidated)setAvailable(ok&&!worker.controller&&(!nativePreviewBuild||nativePreviewDocumentAllowed()));},block);
     return()=>{live=false;worker.removeEventListener("controllerchange",block);};
-  },[enabled]);
-  const unavailable=<div className="space-y-2 rounded-lg border border-border p-3"><p role="alert" className="text-sm text-muted-foreground">{requiredLegacy?old.unavailable:requiredPending?required.unavailable:closedNative?copy.unavailable:inbox.runtimeBlocked}</p>{enabled&&<Button type="button" variant="outline" className="min-h-11" onClick={()=>window.location.reload()}>{t("common.tryAgain")}</Button>}</div>;
+  },[mayProbe]);
+  const openSecure = enabled && !isolated;
+  const unavailable=<div className="space-y-2 rounded-lg border border-border p-3"><p role="alert" className="text-sm text-muted-foreground">{requiredLegacy?old.unavailable:requiredPending?required.unavailable:closedNative?copy.unavailable:inbox.runtimeBlocked}</p>{openSecure ? <><p className="text-sm text-muted-foreground">{documentCopy.boundary}</p><a href={nativeThreadPath(conversationId)} className="inline-flex min-h-11 items-center rounded-lg border border-border px-3 text-sm font-semibold text-primary-text focus-visible:outline-2 focus-visible:outline-ring">{documentCopy.open}</a></> : enabled && isolated ? <><NativeWorkerRetirement/><Button type="button" variant="outline" className="min-h-11" onClick={()=>window.location.reload()}>{t("common.tryAgain")}</Button></> : null}</div>;
   return <div className="min-w-0 space-y-3">
     {!closedNative&&<p className="text-xs leading-relaxed text-muted-foreground">{group.boundary}</p>}
-    {enabled&&available&&NativeGroupPanel?<NativePanelBoundary fallback={unavailable}><Suspense fallback={<p role="status" className="text-sm text-muted-foreground">{inbox.checking}</p>}><NativeGroupPanel ownerId={ownerId} conversationId={conversationId} closedNative={closedNative} requiredPending={requiredPending} requiredLegacy={requiredLegacy} onNativeClosed={onNativeClosed} onCutoverChanged={onCutoverChanged}/></Suspense></NativePanelBoundary>
-      : enabled&&available===null?<p role="status" className="text-sm text-muted-foreground">{inbox.checking}</p>:unavailable}
+    {mayProbe&&available&&(!nativePreviewBuild||nativePreviewDocumentAllowed())&&NativeGroupPanel?<NativePanelBoundary fallback={unavailable}><Suspense fallback={<p role="status" className="text-sm text-muted-foreground">{inbox.checking}</p>}><NativeGroupPanel ownerId={ownerId} conversationId={conversationId} closedNative={closedNative} requiredPending={requiredPending} requiredLegacy={requiredLegacy} onNativeClosed={onNativeClosed} onCutoverChanged={onCutoverChanged}/></Suspense></NativePanelBoundary>
+      : mayProbe&&available===null?<p role="status" className="text-sm text-muted-foreground">{inbox.checking}</p>:unavailable}
   </div>;
 }
 

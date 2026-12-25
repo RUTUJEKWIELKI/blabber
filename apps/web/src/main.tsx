@@ -9,7 +9,12 @@ import { routeTree } from "./routeTree.gen";
 import { queryClient, trpc } from "./utils/trpc";
 import { initWebVitals } from "./lib/web-vitals";
 import { nativeDmBuild } from "./lib/e2ee/native-dm-config";
+import { nativeWorkerDocumentUncontrolled } from "./lib/e2ee/native-worker-document";
 import { securePilotBuild } from "./lib/e2ee/pilot-config";
+
+// Observe control from native document boot, not only after navigating to a
+// crypto panel. An explicit retirement requires a fresh document.
+if (nativeDmBuild) nativeWorkerDocumentUncontrolled();
 
 const router = createRouter({
   routeTree,
@@ -53,7 +58,8 @@ if (import.meta.env.PROD && !securePilotBuild && !nativeDmBuild) {
 // server and HMR are never served stale assets.
 // Experimental encrypted inbox runs on an isolated fresh staging origin.
 // Do not install a worker or telemetry in that build. An older active worker
-// is detected by the secure route; we never silently unregister another app.
+// is detected by the secure route. The explicit first-party retirement
+// action is separate from application boot and never registers a worker.
 if (import.meta.env.PROD && !securePilotBuild && !nativeDmBuild && "serviceWorker" in navigator) {
   window.addEventListener("load", () => {
     navigator.serviceWorker.register("/sw.js").catch(() => {

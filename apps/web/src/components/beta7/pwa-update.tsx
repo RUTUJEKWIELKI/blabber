@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 
 import { useI18n } from "@/lib/i18n";
+import { nativeDmBuild } from "@/lib/e2ee/native-dm-config";
+import { securePilotBuild } from "@/lib/e2ee/pilot-config";
 
 /**
  * PWA update prompt (Etap Beta 7). The service worker no longer calls
@@ -14,7 +16,7 @@ export function PwaUpdatePrompt({ deferred = false }: { deferred?: boolean } = {
   const reloading = useRef(false);
 
   useEffect(() => {
-    if (!("serviceWorker" in navigator)) return;
+    if (nativeDmBuild || securePilotBuild || !("serviceWorker" in navigator)) return;
     let registration: ServiceWorkerRegistration | undefined;
     let interval: number | undefined;
 
@@ -52,7 +54,7 @@ export function PwaUpdatePrompt({ deferred = false }: { deferred?: boolean } = {
   }, []);
 
   // Keep tracking the waiting worker, but never interrupt a protected form.
-  if (!waiting || dismissed || deferred) return null;
+  if (nativeDmBuild || securePilotBuild || !waiting || dismissed || deferred) return null;
 
   return (
     <aside

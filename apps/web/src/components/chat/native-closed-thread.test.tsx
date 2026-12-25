@@ -5,8 +5,9 @@ import {beforeEach,expect,it,vi} from "vitest";
 import {MessageThread} from "./message-thread";
 import {setCachedViewer} from "@/lib/viewer-cache";
 import {threadTransportStorageKey} from "@/lib/e2ee/native-thread-transport";
-const mock=vi.hoisted(()=>({wide:false,detail:vi.fn(),archive:vi.fn(),legacyHook:vi.fn(),respond:vi.fn(),held:vi.fn(),people:vi.fn(),invite:vi.fn()}));
-vi.mock("@/lib/e2ee/native-dm-config",async original=>({...await original<typeof import("@/lib/e2ee/native-dm-config")>(),nativeGroupWide16Enabled:()=>mock.wide}));
+const mock=vi.hoisted(()=>({wide:false,isolated:false,cutover:false,groupEnabled:false,detail:vi.fn(),archive:vi.fn(),legacyHook:vi.fn(),respond:vi.fn(),held:vi.fn(),people:vi.fn(),invite:vi.fn()}));
+vi.mock("@/lib/e2ee/native-dm-config",async original=>({...await original<typeof import("@/lib/e2ee/native-dm-config")>(),nativeGroupWide16Enabled:()=>mock.wide,nativeGroupEnabled:()=>mock.groupEnabled,nativeGroupCutoverEnabled:()=>mock.cutover}));
+vi.mock("@/lib/e2ee/document-boundary",async original=>({...await original<typeof import("@/lib/e2ee/document-boundary")>(),secureDocumentLoaded:()=>mock.isolated}));
 vi.mock("@/utils/trpc",async importOriginal=>{
  const actual=await importOriginal<typeof import("@/utils/trpc")>();
  return {...actual,trpc:new Proxy(actual.trpc,{get(target,key,receiver){
@@ -30,8 +31,8 @@ const owner="fixture-owner",conversationId="fixture-thread";
 const base={id:conversationId,type:"dm",name:"Fixture conversation",imageUrl:null,unreadCount:2,lastMessage:{content:"Untrusted stale preview",mediaType:null,senderId:"other",createdAt:"2026-12-24T00:00:00.000Z"},lastMessageAt:null,myRole:"member",myStatus:"active",participants:[{id:owner,name:"Owner",username:"owner",image:null},{id:"other",name:"Other",username:"other",image:null}]};
 const closed={...base,transport:"native",plaintextWritesClosed:true,legacyArchiveVisible:true};
 const oldMessage={id:"legacy-1",sender:{id:"other",name:"Other",username:"other",image:null},content:"Authorized legacy fixture",mediaUrl:null,mediaType:null,mediaName:null,replyTo:null,reactions:[],poll:null,myVote:null,editedAt:null,pinnedAt:null,scheduledAt:null,expiresAt:null,createdAt:"2026-12-24T00:00:00.000Z",mine:false};
-function mount(compact=false){const client=new QueryClient({defaultOptions:{queries:{retry:false}}});setCachedViewer(client,owner);return {...render(<QueryClientProvider client={client}><MessageThread myId={owner} conversationId={conversationId} compact={compact}/></QueryClientProvider>),client};}
-beforeEach(()=>{mock.wide=false;vi.clearAllMocks();localStorage.clear();mock.archive.mockResolvedValue({items:[oldMessage],nextCursor:null});mock.respond.mockResolvedValue({accepted:true});mock.held.mockResolvedValue({items:[],nextCursor:null});mock.people.mockResolvedValue([]);mock.invite.mockResolvedValue({});});
+function mount(compact=false,isolatedNative=false){const client=new QueryClient({defaultOptions:{queries:{retry:false}}});setCachedViewer(client,owner);return {...render(<QueryClientProvider client={client}><MessageThread myId={owner} conversationId={conversationId} compact={compact} isolatedNative={isolatedNative}/></QueryClientProvider>),client};}
+beforeEach(()=>{mock.wide=false;mock.isolated=false;mock.cutover=false;mock.groupEnabled=false;vi.clearAllMocks();localStorage.clear();mock.archive.mockResolvedValue({items:[oldMessage],nextCursor:null});mock.respond.mockResolvedValue({accepted:true});mock.held.mockResolvedValue({items:[],nextCursor:null});mock.people.mockResolvedValue([]);mock.invite.mockResolvedValue({});});
 it("mounts native closed thread rather than any ordinary writer and keeps authorized history in a separate read-only disclosure",async()=>{
  mock.detail.mockResolvedValue(closed);const user=userEvent.setup();mount();
  expect(await screen.findByRole("region",{name:"Native fixture composer"})).toBeInTheDocument();
@@ -230,4 +231,30 @@ it.each([
  mock.wide=wide;mock.detail.mockResolvedValue(detail);mount();await openMembers();
  expect(screen.queryByRole("searchbox",{name:"Invite people"})).not.toBeInTheDocument();
  expect(mock.people).not.toHaveBeenCalled();expect(mock.invite).not.toHaveBeenCalled();
+});
+
+it.each([closed,required,convertedPolicy])("reuses the verified canonical thread on the scoped native document",async detail=>{
+ mock.isolated=true;mock.groupEnabled=true;mock.detail.mockResolvedValue(detail);mount(false,true);
+ expect(await screen.findByRole("region",{name:/fixture (composer|setup)$/i})).toBeInTheDocument();
+ expect(mock.legacyHook).not.toHaveBeenCalled();expect(mock.archive).not.toHaveBeenCalled();
+});
+it.each([
+ {...base,transport:"matrix",plaintextWritesClosed:true},
+ {...base,transport:"legacy",type:"channel",isPublic:false,plaintextWritesClosed:false},
+ {...base,transport:"legacy",type:"group",isPublic:true,plaintextWritesClosed:false},
+ {...base,transport:"legacy",plaintextWritesClosed:false},
+])("never mounts an ordinary or alternate writer in the secure native document",async detail=>{
+ mock.isolated=true;mock.groupEnabled=true;mock.detail.mockResolvedValue(detail);mount(false,true);
+ expect(await screen.findByRole("alert")).toBeInTheDocument();
+ expect(mock.legacyHook).not.toHaveBeenCalled();expect(mock.archive).not.toHaveBeenCalled();
+});
+it("permits explicit cutover setup only, not plaintext, on the secure document",async()=>{
+ mock.isolated=true;mock.groupEnabled=true;mock.cutover=true;mock.detail.mockResolvedValue({...base,transport:"legacy",plaintextWritesClosed:false});mount(false,true);
+ expect(await screen.findByRole("region",{name:"Native fixture composer"})).toBeInTheDocument();
+ expect(mock.legacyHook).not.toHaveBeenCalled();expect(mock.archive).not.toHaveBeenCalled();
+});
+it("rejects SPA-only secure intent without a fresh scoped document",async()=>{
+ mock.groupEnabled=true;mock.detail.mockResolvedValue(closed);mount(false,true);
+ expect(await screen.findByRole("alert")).toBeInTheDocument();expect(screen.queryByRole("region",{name:"Native fixture composer"})).not.toBeInTheDocument();
+ expect(mock.legacyHook).not.toHaveBeenCalled();
 });

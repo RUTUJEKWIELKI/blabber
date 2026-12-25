@@ -68,29 +68,86 @@ columns in the script. It does not need access to message content, personal
 profile fields, tokens, private keys or sensitive media payloads. Scope privileges
 as narrowly as the database/provider supports.
 
-## Why the current local candidate cannot simply be switched on at Vercel
+## Scoped document and explicit isolated hosted preview
 
-The current release boundary is enforced at multiple points:
+The candidate no longer requires loosening every workspace document's CSP.
+The ordinary Messages thread offers a hard-navigation entry to the existing
+`/secure-messages?native=true&thread=true&conversation=<id>` document when
+needed. It reuses the canonical thread's account/membership checks and never
+mounts an ordinary or Matrix composer in the isolated native thread. The
+original document is immutable for route-boundary decisions; preload does not
+activate a navigation. A transition into or out of the protected document
+requires a real browser navigation, not a local route change. Normal SPA
+navigation within the ordinary workspace remains unchanged.
 
-- `apps/web/vite.config.ts` rejects a native-pilot-on hosted build and rejects
-  executable native crypto in an OFF build.
-- `apps/server/src/native-mls-device.ts` and the dependent pilot registration
-  checks reject hosted production/preview environments. Exact origin and
-  session/device proof checks are not convenience toggles.
-- `apps/web/src/lib/e2ee/native-dm-config.ts` and the device/group runtime
-  functions enforce the trusted loopback candidate origin. They reject a
-  document already controlled by a service worker.
-- `vercel.json` permits `wasm-unsafe-eval` for the scoped
-  `/secure-messages` document, not the general `/home` or
-  `/messages/:id` entry documents. A SPA history change does not acquire a
-  different document CSP.
-- `apps/web/src/main.tsx` stops registering the ordinary worker in the native
-  pilot build. It does not remove a previously controlling `/sw.js`.
+The Vercel CSP permits WASM execution through `wasm-unsafe-eval` only on the
+scoped `/secure-messages` document. JavaScript `unsafe-eval` is not allowed.
+That document is non-cacheable, not indexed, and disallows framing/referrers.
+The `/sw.js` script has explicit non-cacheable same-origin response headers.
+A native preview build emits an inert root-worker script and does not register
+a new application worker. A previously controlled document cannot start
+cryptography even after unregistering. Users can actively retire only the
+known exact first-party root `/sw.js` registration; other scopes, caches and
+local keys remain intact. An explicit reload must create a separate genuinely
+uncontrolled document. Offline app-shell caching and browser push are not
+available in the isolated native preview; this is deliberately disclosed.
 
-Changing only one of these restrictions will not make the application ready.
+A separate hosted **Preview-only, synthetic-data, V3 text** gate is now
+implemented. The deployment's canonical generated HTTPS URL is derived from
+Vercel's system-provided `VERCEL_URL`. The browser must use that exact origin
+for both the document and native API. The server independently verifies actual
+PostgreSQL database and login role and an immutable isolation marker before
+mounting any preview auth, route or service. The marker is never created by
+startup or the ordinary migration. Production and custom targets remain denied;
+legacy native versions, Matrix, existing-thread freeze, wide16, recovery archive
+and media are not enabled in hosted preview. Local HTTPS retains its separate
+bounded text and media fixtures. This is not a production availability claim.
+
 Do not globally add `unsafe-eval`, disable CSP, accept arbitrary origins,
-trust a worker merely because its code currently excludes API paths, or
-weaken the one-way plaintext fence to restore apparent availability.
+trust a previously controlled document, or weaken the one-way plaintext fence.
+
+### Preview provisioning checklist (after local tests)
+
+- Use a separate **empty** PostgreSQL database and login role both named
+  `incommon_e2ee_preview_<32 lowercase hex characters>`. Never use the
+  production database, its role, a data-bearing clone, or production credentials.
+  Apply the reviewed complete migration chain only to that empty database.
+- Automatic deployment for the native research branch is explicitly disabled
+  in `vercel.json` until isolated credentials are reviewed. Manually request
+  the exact protected preview commit only after provisioning.
+- Use Vercel project/branch-specific **Preview** environment variables, not
+  project-wide or Production variables. Use a protected generated `.vercel.app`
+  deployment URL, never a production alias. Explicit preview opt-in allows only
+  text and native-required-at-birth policies. Set server preview/device/DM/restart/
+  group/required pilot flags to `true`, and browser preview/DM/restart/group/
+  required flags to `true`. Other native and Matrix flags remain off.
+- The isolated DB URL is the dedicated role's authenticated TLS connection.
+  `E2EE_NATIVE_MLS_PREVIEW_DB_ID` is the corresponding database suffix;
+  `E2EE_NATIVE_MLS_PREVIEW_AUTH_SECRET` is a new independent 64-hex-character
+  secret. Configure both through the protected deployment secret store, not
+  source control or chat. `BETTER_AUTH_SECRET` is the explicit non-production
+  placeholder `preview-only-use-separate-auth-secret`; the server uses the
+  independent secret instead. Set `BETTER_AUTH_URL`, `CORS_ORIGIN`,
+  `POLAR_SUCCESS_URL` to `https://preview.invalid` (overridden only by the verified
+  generated origin), `POLAR_ACCESS_TOKEN=preview-no-polar`, `WORKER_DISABLED=true`.
+  Leave VITE_SERVER_URL unset so the browser uses the same deployment origin.
+  Reject all inherited live DB alternatives, storage, Redis, realtime, email,
+  OAuth, push, LiveKit, Neon auth, telemetry and other provider credentials. Use
+  only synthetic `@example.test` accounts. Confirm the preview target and
+  scoped variables without displaying secret values.
+- After the exact deployment URL is known, the authorized operator seeds the
+  immutable `native_mls_preview_isolation` marker with the exact database ID
+  and generated HTTPS origin **while the database is empty**. The marker does
+  not set any chat policy. Independently enable the local preview birth policy
+  only on that isolated database if the intended test is mandatory native V3.
+  Existing-policy and wide16 enablement are prohibited there. Do not touch the
+  real production database or its policies. A mismatch fails startup; fix the
+  staging setup rather than bypassing the guard.
+- Open two independent synthetic accounts on the protected exact deployment.
+  Inspect the final response CSP and no-store headers (direct link and SPA entry),
+  confirm no controlling worker, verify device fingerprints and send/receive
+  real text in each direction. Scope this hosted preview test to text; local
+  HTTPS media tests do not establish hosted media-provider readiness.
 
 ## Executable local HTTPS boundary probe
 
@@ -123,6 +180,14 @@ The result is a **boundary demonstration**, not an all-chat E2EE test.
 The existing actual MLS browser fixtures cover the cryptographic and ordinary
 message paths on loopback; the HTTPS probe demonstrates why their successful
 result cannot be mechanically interpreted as a compatible hosted upgrade.
+
+A separate actual built-app HTTPS loopback fixture now exercises the old
+root worker, the explicit retirement action with preserved unrelated Cache
+Storage and IndexedDB, real hard document transitions, independent device
+verification, bidirectional native text and byte-exact encrypted attachment
+round trips with reload, and the flags-OFF restart that keeps the plaintext
+fence closed. It passed locally. This is genuine TLS/browser/PG/storage
+fixture evidence, not an actual Vercel preview service or production test.
 
 ## Required hosted staging verification (not completed by this probe)
 

@@ -7,6 +7,7 @@ import { isUniqueViolation } from "@blabber/api/lib/prisma-errors";
 import { dmNeedsRequest } from "@blabber/api/lib/chat";
 import { stepUpState } from "@blabber/api/lib/step-up";
 import { nativeMlsDmV2PilotEnabled } from "./native-mls-dm-v2";
+import { verifiedPreviewOrigin, type NativeMlsPreviewAdmission } from "./native-mls-preview";
 import { bindNativeMlsV3Media } from "./native-mls-media-binding";
 import { verifyNativeMlsBinding, nativeMlsDeviceRecord, requireNativeMls as require,
   NativeMlsFault as Fault, nativeMlsAdmissionTransaction, type NativeMlsTx as Tx, type NativeMlsActor as Actor,
@@ -488,8 +489,13 @@ async function apply(tx:Tx,s:Scope,input:z.infer<typeof executeSchema>,transcrip
   return {seq};
 }
 
-export function nativeMlsDmV3PilotEnabled(env:NodeJS.ProcessEnv,origin:string|undefined):boolean{
-  return env.E2EE_NATIVE_MLS_GROUP_PILOT==="true"&&nativeMlsDmV2PilotEnabled(env,origin);
+export function nativeMlsDmV3PilotEnabled(env:NodeJS.ProcessEnv,origin:string|undefined,preview?:NativeMlsPreviewAdmission):boolean{
+  if(env.E2EE_NATIVE_MLS_GROUP_PILOT!=="true")return false;
+  // Preview gets V3 text only. Keep the actual V1/V2 and media gates
+  // loopback-only rather than widening an older protocol's admission.
+  if(env.VERCEL_ENV==="preview")return Boolean(origin&&verifiedPreviewOrigin(env,preview)===origin&&
+    env.E2EE_NATIVE_MLS_DM_RESTART_PILOT==="true"&&env.E2EE_NATIVE_MLS_DM_PILOT==="true"&&env.E2EE_NATIVE_MLS_DEVICE_PILOT==="true");
+  return nativeMlsDmV2PilotEnabled(env,origin);
 }
 /** Birth policy is durable, independently enabled by an explicit local
  * database operation. A flag never mutates it. No historical cutover is
@@ -510,13 +516,13 @@ export function nativeMlsWide16RequestCapabilities(env: NodeJS.ProcessEnv, origi
 export function nativeMlsExistingPolicyPilotEnabled(env:NodeJS.ProcessEnv,origin:string|undefined):boolean{
   return env.E2EE_NATIVE_MLS_EXISTING_POLICY_PILOT==="true"&&nativeMlsRequiredPilotEnabled(env,origin);
 }
-export function nativeMlsRequiredPilotEnabled(env:NodeJS.ProcessEnv,origin:string|undefined):boolean{
-  return env.E2EE_NATIVE_MLS_REQUIRED_PILOT==="true"&&env.E2EE_MATRIX_CONVERSATION_CUTOVER_ENABLED!=="true"&&nativeMlsDmV3PilotEnabled(env,origin);
+export function nativeMlsRequiredPilotEnabled(env:NodeJS.ProcessEnv,origin:string|undefined,preview?:NativeMlsPreviewAdmission):boolean{
+  return env.E2EE_NATIVE_MLS_REQUIRED_PILOT==="true"&&env.E2EE_MATRIX_CONVERSATION_CUTOVER_ENABLED!=="true"&&nativeMlsDmV3PilotEnabled(env,origin,preview);
 }
 export function nativeMlsCutoverPilotEnabled(env:NodeJS.ProcessEnv,origin:string|undefined):boolean{
   return env.E2EE_NATIVE_MLS_CUTOVER_PILOT==="true"&&nativeMlsDmV3PilotEnabled(env,origin);
 }
-/** Local-only V3 transport. New ordinary-chat closure requires an additional
+/** Local candidate or separately verified hosted text preview. New ordinary-chat closure requires an additional
  * explicit gate and per-leaf irreversible activation decision. */
 export function registerNativeMlsDmV3Pilot(app:FastifyInstance,{db,origin,session,redis,mediaEnabled=false,cutoverEnabled=false,wide16Enabled=false}:Options&{mediaEnabled?:boolean;cutoverEnabled?:boolean;wide16Enabled?:boolean}){
   const limiter=(name:string,limit:number)=>createSharedRateLimiter({name:"native-mls-dm-v3-"+name,limit,windowMs:60_000,redis});

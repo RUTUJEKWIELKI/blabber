@@ -5,6 +5,7 @@ import { isUniqueViolation } from "@blabber/api/lib/prisma-errors";
 import type { Database } from "@blabber/db";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
+import { verifiedPreviewOrigin, type NativeMlsPreviewAdmission } from "./native-mls-preview";
 
 type Actor = { userId: string; sessionId: string };
 type Tx = Omit<Database, "$connect" | "$disconnect" | "$on" | "$transaction" | "$use" | "$extends">;
@@ -33,8 +34,12 @@ class Fault extends Error {
 }
 function reject(status: number, code: string): never { throw new Fault(status, code); }
 
-/** Never mount the candidate endpoint in hosted production or preview, including misleading NODE_ENV. */
-export function nativeMlsDevicePilotOrigin(env: NodeJS.ProcessEnv, allowed: readonly string[]): string | undefined {
+/** This candidate never mounts in production. Hosted preview additionally requires the separately verified disposable runtime. */
+export function nativeMlsDevicePilotOrigin(env: NodeJS.ProcessEnv, allowed: readonly string[], preview?: NativeMlsPreviewAdmission): string | undefined {
+  if (env.VERCEL_ENV === "preview") {
+    const origin = verifiedPreviewOrigin(env, preview);
+    return env.E2EE_NATIVE_MLS_DEVICE_PILOT === "true" && origin && allowed.length === 1 && allowed[0] === origin ? origin : undefined;
+  }
   if (env.E2EE_NATIVE_MLS_DEVICE_PILOT !== "true" || !["test", "development"].includes(env.NODE_ENV ?? "") || ["production", "preview"].includes(env.VERCEL_ENV ?? "")) return;
   const origin = env.E2EE_NATIVE_MLS_WEB_ORIGIN;
   if (!origin || !allowed.includes(origin)) return;

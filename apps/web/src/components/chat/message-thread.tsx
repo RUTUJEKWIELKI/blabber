@@ -50,7 +50,8 @@ import { nativeRequiredCopy } from "@/lib/i18n/native-required";
 import { nativeRequiredLegacyCopy } from "@/lib/i18n/native-required-legacy";
 import { NativeRequiredThread } from "./native-required-thread";
 import { NativeClosedThread } from "./native-closed-thread";
-import { NativeCutoverSetup } from "./native-cutover-gate";
+import { NativeCutoverGate, NativeCutoverSetup } from "./native-cutover-gate";
+import { secureDocumentLoaded } from "@/lib/e2ee/document-boundary";
 import { SecureContinuation, useSecureContinuation } from "./secure-continuation";
 import "./thread-studio.css";
 
@@ -170,6 +171,8 @@ type ThreadProps = {
   myId?: string;
   compact?: boolean;
   showBack?: boolean;
+  /** Mounted only by the isolated secure route; never opens an ordinary writer. */
+  isolatedNative?: boolean;
 };
 type ThreadRow = ChatMessage & { senderId: string; onConfirmed?: () => void };
 
@@ -212,6 +215,21 @@ function TransportThread(props: ThreadProps & {myId:string}) {
     <Skeleton className="h-11 w-48 max-w-full"/><Skeleton className="h-16 w-3/4"/><Skeleton className="ml-auto h-16 w-2/3"/>
   </div>;
   if(conversationQuery.isError||!conversation)return <div className="px-4 py-10 text-center"><p role="alert" className="text-sm text-destructive">{t("chat.loadError")}</p><div className="mt-4 flex flex-wrap justify-center gap-2"><Button type="button" variant="outline" className="min-h-11" onClick={()=>void conversationQuery.refetch()}>{t("common.tryAgain")}</Button>{showBack&&<Button type="button" variant="ghost" className="min-h-11 lg:hidden" render={<Link to="/messages"/>}>{t("chat.backToList")}</Button>}</div></div>;
+  if (props.isolatedNative) {
+    // The secure document has its own CSP. It may read canonical metadata,
+    // but no ordinary composer, Matrix continuation or alternate route mounts
+    // here, even for an attacker-selected channel/legacy conversation ID.
+    const privateHuman=(conversation.type==="dm"||conversation.type==="group")&&conversation.isPublic!==true;
+    if (!secureDocumentLoaded() || !nativeGroupEnabled() || !privateHuman || props.compact)
+      return <p role="alert" className="p-4 text-sm text-muted-foreground">{nativeRequiredCopy(language).unavailable}</p>;
+    if (mode==="legacy") {
+      if (conversation.transport!=="legacy" || conversation.plaintextWritesClosed!==false || conversation.myStatus!=="active" || !nativeGroupCutoverEnabled() || conversationCutoverBuild)
+        return <p role="alert" className="p-4 text-sm text-muted-foreground">{nativeCutoverCopy(language).unavailable}</p>;
+      return <section className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4"><h2 className="font-semibold">{conversationName(conversation,myId)||t("contentUi.unnamedConversation")}</h2><NativeCutoverGate ownerId={myId} conversationId={conversationId} closedNative={false} onNativeClosed={onNativeClosed} onCutoverChanged={onChanged}/></section>;
+    }
+    if (mode!=="native-required" && mode!=="native-policy-required" && mode!=="native")
+      return <p role="alert" className="p-4 text-sm text-muted-foreground">{nativeCutoverCopy(language).unavailable}</p>;
+  }
   if(props.compact&&(mode==="native-required"||mode==="native-policy-required"))return <section className="space-y-3 p-4"><p className="text-sm text-muted-foreground">{mode==="native-policy-required"&&conversation.nativePolicyConverted!==true?nativeRequiredLegacyCopy(language).frozen:nativeRequiredCopy(language).required}</p><Link to="/messages/$conversationId" params={{conversationId}} className="inline-flex min-h-11 items-center rounded-lg border border-border px-3 text-sm text-primary-text">{nativeRequiredCopy(language).setup}</Link></section>;
   if(mode==="native-required"||mode==="native-policy-required")return <NativeRequiredThread policyMode={mode==="native-policy-required"} ownerId={myId} conversationId={conversationId} conversation={conversation} showBack={showBack} onChanged={onChanged}/>;
   // Keep the crypto engine single-surface. A compact preview links into

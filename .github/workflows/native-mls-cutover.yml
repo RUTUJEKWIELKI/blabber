@@ -10,11 +10,13 @@ on:
       - "packages/db/**"
       - "packages/ui/**"
       - "scripts/native-mls-local-browser.sh"
+      - "scripts/native-mls-https-loopback.mjs"
       - "scripts/native-mls-media-storage-fixture.mjs"
       - "scripts/check-native-mls-dependencies.mjs"
       - "scripts/native-mls-release-preflight.mjs"
       - "scripts/native-mls-release-preflight.pg.test.mjs"
       - "scripts/native-mls-hosted-boundary.browser.test.mjs"
+      - "scripts/native-mls-preview-build.test.mjs"
       - "vercel.json"
       - "docs/third-party/native-mls/**"
       - "pnpm-lock.yaml"
@@ -32,7 +34,7 @@ jobs:
       matrix:
         # Each mode needs its own fresh runner/network namespace. A just-closed
         # fixture can otherwise leave port 3001 in use until TCP teardown.
-        mode: [cutover, required, existing, wide16]
+        mode: [cutover, required, existing, wide16, https]
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
@@ -82,6 +84,11 @@ jobs:
             echo "NATIVE_MLS_POSTGRES_MODULE=$PWD/node_modules/.pnpm/postgres@3.4.7/node_modules/postgres/src/index.js"
           } >> "$GITHUB_ENV"
           pnpm exec playwright install --with-deps chromium
+      - name: Verify isolated Preview build and disabled-flag artifacts
+        if: matrix.mode == 'cutover'
+        env:
+          RUN_NATIVE_MLS_PREVIEW_BUILD_TEST: "1"
+        run: node --test scripts/native-mls-preview-build.test.mjs
       - name: Verify the read-only migration preflight on disposable PostgreSQL
         if: matrix.mode == 'cutover'
         env:
@@ -112,6 +119,19 @@ jobs:
           test -x "$chromium_path"
           NATIVE_MLS_LOCAL_SMOKE=1 \
           NATIVE_MLS_LOCAL_REQUIRED_SMOKE=1 \
+          NATIVE_MLS_PG_BIN_DIR="$NATIVE_MLS_PG_BIN_DIR" \
+          NATIVE_MLS_PG_LIB_DIR="$NATIVE_MLS_PG_LIB_DIR" \
+          NATIVE_MLS_POSTGRES_MODULE="$NATIVE_MLS_POSTGRES_MODULE" \
+          NATIVE_MLS_CHROMIUM_PATH="$chromium_path" \
+          bash scripts/native-mls-local-browser.sh
+      - name: Verify built HTTPS native document, previous worker retirement and flags-OFF restart
+        if: matrix.mode == 'https'
+        run: |
+          chromium_path="$(node --input-type=module -e 'import { chromium } from "@playwright/test"; console.log(chromium.executablePath())')"
+          test -x "$chromium_path"
+          NATIVE_MLS_LOCAL_SMOKE=1 \
+          NATIVE_MLS_LOCAL_REQUIRED_SMOKE=1 \
+          NATIVE_MLS_LOCAL_HTTPS_SMOKE=1 \
           NATIVE_MLS_PG_BIN_DIR="$NATIVE_MLS_PG_BIN_DIR" \
           NATIVE_MLS_PG_LIB_DIR="$NATIVE_MLS_PG_LIB_DIR" \
           NATIVE_MLS_POSTGRES_MODULE="$NATIVE_MLS_POSTGRES_MODULE" \

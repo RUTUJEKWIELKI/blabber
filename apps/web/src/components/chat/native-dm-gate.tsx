@@ -1,12 +1,14 @@
+import { NativeWorkerRetirement } from "./native-worker-retirement";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useI18n } from "@/lib/i18n";
 import { nativeDmCopy } from "@/lib/i18n/native-dm";
 import { secureInboxCopy } from "@/lib/i18n/secure-inbox";
 import { secureContinuationCopy } from "@/lib/i18n/secure-continuation";
-import { nativeDmEnabled } from "@/lib/e2ee/native-dm-config";
+import { nativeDmEnabled, nativePreviewBuild } from "@/lib/e2ee/native-dm-config";
 import { pilotRuntimeAvailable } from "@/lib/e2ee/pilot-config";
 const NativeDmPanel =
-  import.meta.env.VITE_E2EE_NATIVE_MLS_DM_PILOT === "true"
+  import.meta.env.VITE_E2EE_NATIVE_MLS_DM_PILOT === "true" &&
+  import.meta.env.VITE_E2EE_NATIVE_MLS_PREVIEW_PILOT !== "true"
     ? lazy(() =>
         import("./native-dm-panel").then((m) => ({ default: m.NativeDmPanel })),
       )
@@ -25,13 +27,14 @@ function RuntimeGate({ ownerId, conversationId }: Props) {
   const copy = nativeDmCopy(language);
   const inbox = secureInboxCopy(language);
   const ordinary = secureContinuationCopy(language);
-  const enabled = nativeDmEnabled() && !!ownerId && !!conversationId;
+  const enabled = !nativePreviewBuild && nativeDmEnabled() && !!ownerId && !!conversationId;
   const [available, setAvailable] = useState<boolean | null>(null);
   useEffect(() => {
     if (!enabled) return;
     setAvailable(null);
-    let active = true;
+    let active = true, invalidated = false;
     const changed = () => {
+      invalidated = true;
       if (active) setAvailable(false);
     };
     let worker: ServiceWorkerContainer;
@@ -47,7 +50,7 @@ function RuntimeGate({ ownerId, conversationId }: Props) {
     }
     worker.addEventListener("controllerchange", changed);
     void pilotRuntimeAvailable().then((ok) => {
-      if (active) setAvailable(ok && !worker.controller);
+      if (active) setAvailable(ok && !invalidated && !worker.controller);
     }, changed);
     return () => {
       active = false;
@@ -87,6 +90,7 @@ function RuntimeGate({ ownerId, conversationId }: Props) {
             : inbox.runtimeBlocked}
         </p>
       )}
+      {enabled && available === false && <NativeWorkerRetirement />}
     </main>
   );
 }

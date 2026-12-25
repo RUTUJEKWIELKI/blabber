@@ -1,7 +1,7 @@
 import { parseOrigins } from "@blabber/auth";
 import { nativeMlsDevicePilotOrigin } from "./native-mls-device";
 import { nativeMlsRequiredPilotEnabled, nativeMlsWide16RequestCapabilities } from "./native-mls-dm-v3";
-import { webOrigins } from "./env.server";
+import { webOrigins, nativeMlsPreviewAdmission } from "./env.server";
 import type { Context as ApiContext } from "@blabber/api/context";
 import { resolveClientIp } from "@blabber/api/lib/client-ip";
 import type { CreateFastifyContextOptions } from "@trpc/server/adapters/fastify";
@@ -19,7 +19,7 @@ const authCapabilities = Object.freeze({
 export async function createContext({ req }: CreateFastifyContextOptions): Promise<ApiContext> {
   const headers = fromNodeHeaders(req.headers);
   const session = await auth.api.getSession({ headers });
-  const nativeOrigin = nativeMlsDevicePilotOrigin(process.env, parseOrigins(webOrigins));
+  const nativeOrigin = nativeMlsDevicePilotOrigin(process.env, parseOrigins(webOrigins), nativeMlsPreviewAdmission);
   const wide = nativeMlsWide16RequestCapabilities(process.env, nativeOrigin, {
     authenticated: Boolean(session?.user?.id), method: req.method, origin: req.headers.origin, fetchSite: req.headers["sec-fetch-site"],
   });
@@ -29,7 +29,7 @@ export async function createContext({ req }: CreateFastifyContextOptions): Promi
     authCapabilities,
     nativeWide16: wide.write,
     nativeWide16ReadHint: wide.read,
-    nativePrivateChatRequired: Boolean(nativeOrigin && req.headers.origin === nativeOrigin && nativeMlsRequiredPilotEnabled(process.env, nativeOrigin)),
+    nativePrivateChatRequired: Boolean(nativeOrigin && req.headers.origin === nativeOrigin && nativeMlsRequiredPilotEnabled(process.env, nativeOrigin, nativeMlsPreviewAdmission)),
     // Same resolver as Fastify trustProxy and the auth route header
     // rewrite, so tRPC rate limits, Better Auth and req.ip consumers
     // all key on one client identity (lib/client-ip).

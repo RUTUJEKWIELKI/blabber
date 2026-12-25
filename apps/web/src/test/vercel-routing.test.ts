@@ -90,3 +90,39 @@ it("permits direct identity routes only with no-store and no-referrer headers", 
   const metadataRewrite = vercel.rewrites.find((entry) => compileSource(entry.source).test("/.well-known/oauth-authorization-server/api/auth"));
   expect(metadataRewrite?.destination).toEqual({ service: "server" });
 });
+
+it("contains WASM execution in the secure Messages document and never permits JavaScript eval", () => {
+  const csp = (path: string) => vercel.headers
+    .filter(rule => compileSource(rule.source).test(path))
+    .flatMap(rule => rule.headers.filter(header => header.key === "Content-Security-Policy").map(header => header.value));
+  for (const path of ["/secure-messages", "/secure-messages/"]) {
+    const policies = csp(path);
+    expect(policies).toHaveLength(1);
+    expect(policies[0]).toContain("script-src 'self' 'wasm-unsafe-eval'");
+    expect(policies[0]).not.toContain("'unsafe-eval'");
+    expect(policies[0]).toContain("frame-ancestors 'none'");
+    const rule = vercel.headers.find(entry => entry.source === "/(secure-messages/?)");
+    expect(rule?.headers).toEqual(expect.arrayContaining([
+      { key: "Cache-Control", value: "no-store" },
+      { key: "Referrer-Policy", value: "no-referrer" },
+      { key: "X-Robots-Tag", value: "noindex, nofollow" },
+      { key: "X-Frame-Options", value: "DENY" },
+    ]));
+  }
+  for (const path of ["/", "/index.html", "/home", "/messages", "/messages/fixture", "/settings", "/profile/fixture", "/login", "/identity/login", "/secure-messages/fixture", "/secure-messages-example"]) {
+    expect(csp(path).some(policy => policy.includes("wasm-unsafe-eval") || policy.includes("'unsafe-eval'")), path).toBe(false);
+  }
+});
+
+it("serves the root worker as a non-cacheable same-origin executable, not an SPA document", () => {
+  const rules = vercel.headers.filter(entry => compileSource(entry.source).test("/sw.js"));
+  expect(rules.flatMap(entry => entry.headers)).toEqual(expect.arrayContaining([
+    { key: "Cache-Control", value: "no-store, must-revalidate" },
+    { key: "Cross-Origin-Resource-Policy", value: "same-origin" },
+  ]));
+  expect(servesShell("/sw.js")).toBe(false);
+  for (const other of ["/swXjs", "/assets/sw.js", "/sw.js/extra"]) {
+    expect(vercel.headers.filter(entry => compileSource(entry.source).test(other)).flatMap(entry => entry.headers).some(header => header.key === "Cross-Origin-Resource-Policy"), other).toBe(false);
+  }
+  expect(rules.some(rule => rule.headers.some(header => header.key === "Content-Security-Policy" && header.value.includes("wasm-unsafe-eval")))).toBe(false);
+});

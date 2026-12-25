@@ -70,6 +70,9 @@ jobs:
           - suite: existing-server
             directory: apps/server
             file: src/native-mls-existing.pg.test.ts
+          - suite: preview-isolation
+            directory: apps/server
+            file: src/native-mls-preview.pg.test.ts
           - suite: wide-group-capacity
             directory: apps/server
             file: src/native-mls-capacity.pg.test.ts
@@ -118,6 +121,7 @@ jobs:
           RUN_NATIVE_MLS_REQUIRED_API_PG: "1"
           RUN_NATIVE_MLS_EXISTING_PG: "1"
           RUN_NATIVE_MLS_CAPACITY_PG: "1"
+          RUN_NATIVE_MLS_PREVIEW_PG: "1"
           RUN_NATIVE_MLS_EXISTING_API_PG: "1"
           TEST_FILE: ${{ matrix.file }}
         run: node --import tsx --import ../../packages/db/test/local-postgres.mjs --test --test-concurrency=1 "$TEST_FILE"

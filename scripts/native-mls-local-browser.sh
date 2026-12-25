@@ -7,14 +7,14 @@ set -euo pipefail
 script="$(realpath "$0")"
 # Strip inherited cloud credentials, then also guard the internal re-entry argument.
 if [[ "${1:-}" != --fixture-clean-environment ]]; then
-  exec env -i PATH="$PATH" NATIVE_MLS_LOCAL_SMOKE=1 NATIVE_MLS_LOCAL_WIDE16_SMOKE="${NATIVE_MLS_LOCAL_WIDE16_SMOKE:-}" NATIVE_MLS_LOCAL_RESTART_SMOKE="${NATIVE_MLS_LOCAL_RESTART_SMOKE:-}" NATIVE_MLS_LOCAL_REPLACEMENT_SMOKE="${NATIVE_MLS_LOCAL_REPLACEMENT_SMOKE:-}" NATIVE_MLS_LOCAL_GROUP_SMOKE="${NATIVE_MLS_LOCAL_GROUP_SMOKE:-}" NATIVE_MLS_LOCAL_CUTOVER_SMOKE="${NATIVE_MLS_LOCAL_CUTOVER_SMOKE:-}" NATIVE_MLS_LOCAL_REQUIRED_SMOKE="${NATIVE_MLS_LOCAL_REQUIRED_SMOKE:-}" NATIVE_MLS_LOCAL_EXISTING_SMOKE="${NATIVE_MLS_LOCAL_EXISTING_SMOKE:-}" NATIVE_MLS_LOCAL_ARCHIVE_SMOKE="${NATIVE_MLS_LOCAL_ARCHIVE_SMOKE:-}" \
+  exec env -i PATH="$PATH" NATIVE_MLS_LOCAL_SMOKE=1 NATIVE_MLS_LOCAL_HTTPS_SMOKE="${NATIVE_MLS_LOCAL_HTTPS_SMOKE:-}" NATIVE_MLS_LOCAL_WIDE16_SMOKE="${NATIVE_MLS_LOCAL_WIDE16_SMOKE:-}" NATIVE_MLS_LOCAL_RESTART_SMOKE="${NATIVE_MLS_LOCAL_RESTART_SMOKE:-}" NATIVE_MLS_LOCAL_REPLACEMENT_SMOKE="${NATIVE_MLS_LOCAL_REPLACEMENT_SMOKE:-}" NATIVE_MLS_LOCAL_GROUP_SMOKE="${NATIVE_MLS_LOCAL_GROUP_SMOKE:-}" NATIVE_MLS_LOCAL_CUTOVER_SMOKE="${NATIVE_MLS_LOCAL_CUTOVER_SMOKE:-}" NATIVE_MLS_LOCAL_REQUIRED_SMOKE="${NATIVE_MLS_LOCAL_REQUIRED_SMOKE:-}" NATIVE_MLS_LOCAL_EXISTING_SMOKE="${NATIVE_MLS_LOCAL_EXISTING_SMOKE:-}" NATIVE_MLS_LOCAL_ARCHIVE_SMOKE="${NATIVE_MLS_LOCAL_ARCHIVE_SMOKE:-}" \
     NATIVE_MLS_PG_BIN_DIR="${NATIVE_MLS_PG_BIN_DIR:-}" NATIVE_MLS_PG_LIB_DIR="${NATIVE_MLS_PG_LIB_DIR:-}" \
     NATIVE_MLS_POSTGRES_MODULE="${NATIVE_MLS_POSTGRES_MODULE:-}" NATIVE_MLS_CHROMIUM_PATH="${NATIVE_MLS_CHROMIUM_PATH:-}" \
     NATIVE_MLS_SCREENSHOT_DIR="${NATIVE_MLS_SCREENSHOT_DIR:-}" bash "$script" --fixture-clean-environment
 fi
 shift
 while IFS= read -r name; do
-  case "$name" in PATH|NATIVE_MLS_LOCAL_SMOKE|NATIVE_MLS_LOCAL_WIDE16_SMOKE|NATIVE_MLS_LOCAL_RESTART_SMOKE|NATIVE_MLS_LOCAL_REPLACEMENT_SMOKE|NATIVE_MLS_LOCAL_GROUP_SMOKE|NATIVE_MLS_LOCAL_CUTOVER_SMOKE|NATIVE_MLS_LOCAL_REQUIRED_SMOKE|NATIVE_MLS_LOCAL_EXISTING_SMOKE|NATIVE_MLS_LOCAL_ARCHIVE_SMOKE|NATIVE_MLS_PG_BIN_DIR|NATIVE_MLS_PG_LIB_DIR|NATIVE_MLS_POSTGRES_MODULE|NATIVE_MLS_CHROMIUM_PATH|NATIVE_MLS_SCREENSHOT_DIR|PWD|OLDPWD|SHLVL|_) ;;
+  case "$name" in PATH|NATIVE_MLS_LOCAL_SMOKE|NATIVE_MLS_LOCAL_HTTPS_SMOKE|NATIVE_MLS_LOCAL_WIDE16_SMOKE|NATIVE_MLS_LOCAL_RESTART_SMOKE|NATIVE_MLS_LOCAL_REPLACEMENT_SMOKE|NATIVE_MLS_LOCAL_GROUP_SMOKE|NATIVE_MLS_LOCAL_CUTOVER_SMOKE|NATIVE_MLS_LOCAL_REQUIRED_SMOKE|NATIVE_MLS_LOCAL_EXISTING_SMOKE|NATIVE_MLS_LOCAL_ARCHIVE_SMOKE|NATIVE_MLS_PG_BIN_DIR|NATIVE_MLS_PG_LIB_DIR|NATIVE_MLS_POSTGRES_MODULE|NATIVE_MLS_CHROMIUM_PATH|NATIVE_MLS_SCREENSHOT_DIR|PWD|OLDPWD|SHLVL|_) ;;
     *) unset "$name" ;;
   esac
 done < <(compgen -e)
@@ -29,6 +29,11 @@ case "${NATIVE_MLS_LOCAL_WIDE16_SMOKE:-}" in
   1) [[ "$NATIVE_MLS_LOCAL_EXISTING_SMOKE" == 1 ]] || { echo 'Wide capacity is only tested together with the existing conversion policy.' >&2; exit 1; };;
   0|'') ;;
   *) echo 'Invalid wide capacity fixture option.' >&2; exit 1;;
+esac
+case "${NATIVE_MLS_LOCAL_HTTPS_SMOKE:-}" in
+  1) [[ "$NATIVE_MLS_LOCAL_REQUIRED_SMOKE" == 1 ]] || { echo 'HTTPS fixture must use required creation policy mode.' >&2; exit 1; };;
+  0|'') ;;
+  *) echo 'Invalid HTTPS fixture option.' >&2; exit 1;;
 esac
 : "${NATIVE_MLS_PG_BIN_DIR:?Set the PostgreSQL native bin directory.}"
 : "${NATIVE_MLS_CHROMIUM_PATH:?Set the Chromium executable path.}"
@@ -117,6 +122,12 @@ export E2EE_MATRIX_BOUND_ENABLED=false E2EE_MATRIX_CONVERSATION_CUTOVER_ENABLED=
 if [[ "$NATIVE_MLS_LOCAL_WIDE16_SMOKE" == 1 ]]; then
   export E2EE_NATIVE_MLS_V3_CAPACITY_16_PILOT=true VITE_E2EE_NATIVE_MLS_V3_CAPACITY_16_PILOT=true
 fi
+if [[ "${NATIVE_MLS_LOCAL_HTTPS_SMOKE:-}" == 1 ]]; then
+  export NATIVE_MLS_LOCAL_HTTPS_SMOKE=1 NATIVE_MLS_HTTPS_FIXTURE_DIR="$tmp"
+  export BETTER_AUTH_URL=https://localhost:3001 CORS_ORIGIN=https://localhost:3001 POLAR_SUCCESS_URL=https://localhost:3001 VITE_SERVER_URL=https://localhost:3001 E2EE_NATIVE_MLS_WEB_ORIGIN=https://localhost:3001
+  openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=localhost' -addext 'subjectAltName=DNS:localhost,IP:127.0.0.1' -keyout "$tmp/key.pem" -out "$tmp/cert.pem" >/dev/null 2>&1
+  printf 'prior\n' > "$tmp/worker-version"
+fi
 pw="$(openssl rand -hex 16)"
 printf '%s\n' "$pw" > "$tmp/pw"
 export DATABASE_URL="postgresql://blabber:$pw@127.0.0.1:38319/blabber_test?schema=public"
@@ -165,6 +176,18 @@ start_fixture_app() {
   local suffix="${1:-}" force=()
   [[ "$suffix" != "-off" ]] || force=(--force)
   (cd apps/server; exec node --import tsx --import ../../packages/db/test/local-postgres.mjs src/index.ts) >"$tmp/api${suffix}.log" 2>&1 & pid_api=$!
+  if [[ "${NATIVE_MLS_LOCAL_HTTPS_SMOKE:-}" == 1 ]]; then
+    # Build true production-format browser assets while the API and database
+    # remain local/test-only. No Vercel identity is mocked for this fixture.
+    (cd apps/web; NODE_ENV=production node node_modules/vite/bin/vite.js build --outDir "$tmp/dist" --emptyOutDir) > "$tmp/build${suffix}.log" 2>&1 || { tail -15 "$tmp/build${suffix}.log"; return 1; }
+    node scripts/native-mls-https-loopback.mjs >"$tmp/web${suffix}.log" 2>&1 & pid_web=$!
+    for i in $(seq 1 60); do
+      if curl -sf http://localhost:3000/health >/dev/null && curl --cacert "$tmp/cert.pem" -sf https://localhost:3001/home >/dev/null; then return; fi
+      kill -0 "$pid_api" "$pid_web" 2>/dev/null || { echo 'Disposable HTTPS MLS app exited.' >&2; return 1; }
+      sleep 1
+    done
+    echo 'Disposable HTTPS app did not become ready.' >&2; return 1
+  fi
   (cd apps/web; exec node node_modules/vite/bin/vite.js --config native-mls-browser-test.config.ts --mode test "${force[@]}") >"$tmp/web${suffix}.log" 2>&1 & pid_web=$!
   for i in $(seq 1 60); do
     if curl -sf http://localhost:3000/health >/dev/null && curl -sf http://localhost:3001/native-mls-browser-acceptance.local.html >/dev/null; then break; fi
@@ -174,7 +197,16 @@ start_fixture_app() {
   curl -sf http://localhost:3000/health >/dev/null && curl -sf http://localhost:3001/native-mls-browser-acceptance.local.html >/dev/null || { echo 'Disposable loopback app did not become ready.' >&2; exit 1; }
 }
 start_fixture_app
-if [[ "$NATIVE_MLS_LOCAL_WIDE16_SMOKE" == 1 ]]; then
+if [[ "${NATIVE_MLS_LOCAL_HTTPS_SMOKE:-}" == 1 ]]; then
+  (cd apps/server; NATIVE_MLS_LOCAL_API_LOG_FILE="$tmp/api.log" node --import tsx --import ../../packages/db/test/local-postgres.mjs test/native-mls-https-browser.mjs)
+  kill "$pid_api" "$pid_web" 2>/dev/null || true
+  wait "$pid_api" 2>/dev/null || true
+  wait "$pid_web" 2>/dev/null || true
+  pid_api= pid_web=
+  for gate in E2EE_NATIVE_MLS_DEVICE_PILOT E2EE_NATIVE_MLS_DM_PILOT E2EE_NATIVE_MLS_DM_RESTART_PILOT E2EE_NATIVE_MLS_GROUP_PILOT E2EE_NATIVE_MLS_CUTOVER_PILOT E2EE_NATIVE_MLS_REQUIRED_PILOT E2EE_NATIVE_MLS_EXISTING_POLICY_PILOT E2EE_NATIVE_MLS_MEDIA_PILOT E2EE_NATIVE_MLS_GROUP_MEDIA_PILOT E2EE_NATIVE_MLS_HISTORY_ARCHIVE_PILOT VITE_E2EE_NATIVE_MLS_DM_PILOT VITE_E2EE_NATIVE_MLS_DM_RESTART_PILOT VITE_E2EE_NATIVE_MLS_GROUP_PILOT VITE_E2EE_NATIVE_MLS_CUTOVER_PILOT VITE_E2EE_NATIVE_MLS_REQUIRED_PILOT VITE_E2EE_NATIVE_MLS_EXISTING_POLICY_PILOT VITE_E2EE_NATIVE_MLS_MEDIA_PILOT VITE_E2EE_NATIVE_MLS_GROUP_MEDIA_PILOT VITE_E2EE_NATIVE_MLS_HISTORY_ARCHIVE_PILOT; do export "$gate=false"; done
+  start_fixture_app -off
+  (cd apps/server; NATIVE_MLS_HTTPS_FLAGS_OFF=1 NATIVE_MLS_LOCAL_API_LOG_FILE="$tmp/api-off.log" node --import tsx --import ../../packages/db/test/local-postgres.mjs test/native-mls-https-browser.mjs)
+elif [[ "$NATIVE_MLS_LOCAL_WIDE16_SMOKE" == 1 ]]; then
   (cd apps/server; node --import tsx --import ../../packages/db/test/local-postgres.mjs test/native-mls-group-browser.mjs)
 elif [[ "$NATIVE_MLS_LOCAL_EXISTING_SMOKE" == 1 ]]; then
   (cd apps/server; NATIVE_MLS_LOCAL_API_LOG_FILE="$tmp/api.log" NATIVE_MLS_EXISTING_MANIFEST="$tmp/existing.json" node --import tsx --import ../../packages/db/test/local-postgres.mjs test/native-mls-existing-browser.mjs)

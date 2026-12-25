@@ -12,6 +12,7 @@ import { MESSAGE_SHARE_RESUME, readMessageShare, rememberMessageShare } from "@/
 import { getLanguage } from "@/lib/preferences";
 import { playReturnPath } from "@/lib/play-hub";
 import { secureReturnPath } from "@/lib/e2ee/continuation-path";
+import { secureDocumentLoaded } from "@/lib/e2ee/document-boundary";
 import { isPathTransition, titleKeyForPath } from "@/lib/route-transition";
 
 export const Route = createFileRoute("/_auth")({
@@ -130,7 +131,7 @@ function AuthLayout() {
   if (changedViewer) return <AuthPendingComponent />;
   return (
     <RequiredUsername key={ownerId} user={session.data!.user}>
-      {showSkeleton && pending && isPathTransition(pending.from, pending.to) ? (
+      {!secureDocumentLoaded() && showSkeleton && pending && isPathTransition(pending.from, pending.to) ? (
         <SocialAppShell><Loader embedded /></SocialAppShell>
       ) : <Outlet />}
     </RequiredUsername>

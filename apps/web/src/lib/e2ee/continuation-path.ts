@@ -1,5 +1,20 @@
 export const conversationIdPattern = /^[A-Za-z0-9_-]{1,255}$/;
+export function nativeThreadPath(conversationId: string): string {
+  if (!conversationIdPattern.test(conversationId)) return "/secure-messages?native=invalid";
+  return "/secure-messages?"+new URLSearchParams({conversation:conversationId,native:"true",thread:"true"});
+}
+/** undefined: selector absent; null: explicitly requested but invalid; ID:
+ * one exact canonical selector. No secure route fallback for malformed intent. */
+export function readNativeThreadSelector(search: string): string | null | undefined {
+  const params = new URLSearchParams(search);
+  const threads = params.getAll("thread"), ids = params.getAll("conversation"), native=params.getAll("native");
+  if (!threads.length) return undefined;
+  return threads.length===1 && threads[0]==="true" && native.length===1 && native[0]==="true" &&
+    ids.length===1 && conversationIdPattern.test(ids[0]!) && !params.has("devices") && !params.has("group") ? ids[0]! : null;
+}
 export function secureReturnPath(search: string): string {
+  const thread=readNativeThreadSelector(search);
+  if (thread !== undefined) return thread === null ? "/secure-messages?native=invalid" : nativeThreadPath(thread);
   const params = new URLSearchParams(search);
   const values = params.getAll("conversation");
   const native = params.getAll("native");

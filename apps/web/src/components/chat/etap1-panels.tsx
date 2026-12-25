@@ -8,6 +8,9 @@ import { useFullscreen } from "@/components/fullscreen-overlay";
 import { RichText } from "@/components/rich-text";
 import { RichTextToolbar, useRichTextEditor } from "@/components/rich-text-toolbar";
 import { useI18n } from "@/lib/i18n";
+import { nativeDmBuild } from "@/lib/e2ee/native-dm-config";
+import { securePilotBuild } from "@/lib/e2ee/pilot-config";
+import { nativeWorkerRetirementCopy } from "@/lib/i18n/native-worker-retirement";
 import { qrSvg } from "@/lib/qr";
 import { uploadToStorage } from "@/lib/upload";
 
@@ -441,12 +444,13 @@ function urlBase64ToUint8Array(base64: string): Uint8Array {
 }
 
 export function PushSettings() {
-  const { t, tError } = useI18n();
-  const keyQuery = useQuery(etap1.pushPublicKey.queryOptions());
+  const { t, tError, language } = useI18n();
+  const encryptedBuild = nativeDmBuild || securePilotBuild;
+  const supported = !encryptedBuild &&
+    typeof window !== "undefined" && "serviceWorker" in navigator && "PushManager" in window;
+  const keyQuery = useQuery({...etap1.pushPublicKey.queryOptions(), enabled: supported});
   const [subscribed, setSubscribed] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
-  const supported =
-    typeof window !== "undefined" && "serviceWorker" in navigator && "PushManager" in window;
 
   useEffect(() => {
     if (!supported) return;
@@ -465,6 +469,7 @@ export function PushSettings() {
   }, [supported]);
 
   async function enable() {
+    if (!supported) return;
     const publicKey = keyQuery.data?.publicKey as string | undefined;
     if (!publicKey) return;
     setBusy(true);
@@ -495,6 +500,7 @@ export function PushSettings() {
   }
 
   async function disable() {
+    if (!supported) return;
     setBusy(true);
     try {
       const registration = await navigator.serviceWorker.ready;
@@ -526,7 +532,7 @@ export function PushSettings() {
       <h3 className="text-base font-semibold">{t("etap1.pushTitle")}</h3>
       <p className="mt-1 text-sm leading-6 text-muted-foreground">{t("etap1.pushHint")}</p>
       {!supported ? (
-        <p className="mt-2 text-sm text-muted-foreground">{t("etap1.pushUnsupported")}</p>
+        <p className="mt-2 text-sm text-muted-foreground">{encryptedBuild ? nativeWorkerRetirementCopy(language).push : t("etap1.pushUnsupported")}</p>
       ) : keyQuery.isPending ? (
         <p className="mt-2 text-sm text-muted-foreground" role="status">
           {t("common.loading")}

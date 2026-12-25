@@ -32,7 +32,7 @@ import { registerBotOAuthRoutes } from "./bot-oauth";
 import { registerBotTokenExposureRoute } from "./bot-token-exposure";
 import { createContext } from "./context";
 import { registerEmbedRoutes } from "./embed";
-import { authOrigin, ENV, webOrigins } from "./env.server";
+import { authOrigin, ENV, webOrigins, nativeMlsPreviewAdmission } from "./env.server";
 import { negotiateLanguage, translateServer } from "./i18n";
 import { registerIdentityManagement } from "./identity-management";
 import { authRequestHeaders, copyAuthResponseHeaders, registerIdentityTransport } from "./identity-transport";
@@ -118,7 +118,7 @@ if (secureInboxRelay) registerSecureInbox(fastify, {
 });
 
 // Device registration is a separate, non-production-only candidate namespace.
-const nativeDeviceOrigin = nativeMlsDevicePilotOrigin(process.env, configuredOrigins);
+const nativeDeviceOrigin = nativeMlsDevicePilotOrigin(process.env, configuredOrigins, nativeMlsPreviewAdmission);
 if (nativeDeviceOrigin) registerNativeMlsDevicePilot(fastify, {
   db, origin: nativeDeviceOrigin,
   session: async req => {
@@ -127,7 +127,7 @@ if (nativeDeviceOrigin) registerNativeMlsDevicePilot(fastify, {
   },
 });
 
-if (nativeDeviceOrigin && process.env.E2EE_NATIVE_MLS_DM_PILOT === "true") registerNativeMlsDmPilot(fastify, {
+if (nativeDeviceOrigin && !nativeMlsPreviewAdmission && process.env.E2EE_NATIVE_MLS_DM_PILOT === "true") registerNativeMlsDmPilot(fastify, {
   db, origin: nativeDeviceOrigin,
   session: async req => {
     const current = await auth.api.getSession({ headers: fromNodeHeaders(req.headers), query: { disableCookieCache: true } });
@@ -137,7 +137,7 @@ if (nativeDeviceOrigin && process.env.E2EE_NATIVE_MLS_DM_PILOT === "true") regis
 
 const mediaStorageV2=nativeMlsMediaV2Store(process.env,nativeDeviceOrigin);
 const mediaStorageV3=nativeMlsMediaV3Store(process.env,nativeDeviceOrigin);
-if (nativeDeviceOrigin && nativeMlsDmV2PilotEnabled(process.env, nativeDeviceOrigin)) {
+if (nativeDeviceOrigin && !nativeMlsPreviewAdmission && nativeMlsDmV2PilotEnabled(process.env, nativeDeviceOrigin)) {
   const nativeOptions={db,origin:nativeDeviceOrigin,
     session: async (req: import("fastify").FastifyRequest) => {
       const current = await auth.api.getSession({ headers: fromNodeHeaders(req.headers), query: { disableCookieCache: true } });
@@ -155,7 +155,7 @@ if (nativeDeviceOrigin && nativeMlsHistoryArchivePilotEnabled(process.env, nativ
   },
 });
 
-if (nativeDeviceOrigin && nativeMlsDmV3PilotEnabled(process.env, nativeDeviceOrigin)) {
+if (nativeDeviceOrigin && nativeMlsDmV3PilotEnabled(process.env, nativeDeviceOrigin, nativeMlsPreviewAdmission)) {
   const nativeOptions={db,origin:nativeDeviceOrigin,wide16Enabled:nativeMlsWide16PilotEnabled(process.env,nativeDeviceOrigin),
     session: async (req:import("fastify").FastifyRequest) => {
       const current = await auth.api.getSession({ headers: fromNodeHeaders(req.headers), query: { disableCookieCache: true } });

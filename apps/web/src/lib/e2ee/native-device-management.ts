@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { getServerOrigin } from "@/lib/server-url";
 import { requestStepUp } from "@/lib/step-up";
-import { nativeDmEnabled } from "./native-dm-config";
+import { nativeApiOrigin } from "./native-dm-config";
 import { pilotRuntimeAvailable } from "./pilot-config";
 import {
   forgetRetiredNativeLocalDevice,
@@ -23,27 +23,29 @@ const deviceListSchema = z.strictObject({
 export type RegisteredNativeDevice = z.infer<typeof deviceListSchema>["devices"][number];
 export type NativeDeviceInventory = { devices: RegisteredNativeDevice[]; local: NativeLocalDevice | null };
 
-const loopback = (hostname: string) => ["localhost", "127.0.0.1", "[::1]"].includes(hostname);
 function nativeDeviceApiOrigin() {
-  const api = new URL(getServerOrigin() || location.origin);
-  if (!nativeDmEnabled() || !globalThis.isSecureContext || !navigator.serviceWorker || navigator.serviceWorker.controller ||
-    !loopback(location.hostname) || !loopback(api.hostname) || !["http:", "https:"].includes(api.protocol) || api.pathname !== "/" ||
-    api.username || api.password || api.search || api.hash) throw Error("NATIVE_DEVICE_RUNTIME_UNAVAILABLE");
-  return api.origin;
+  const origin = nativeApiOrigin(getServerOrigin() || (typeof location !== "undefined" ? location.origin : ""), "device");
+  if (!origin) throw Error("NATIVE_DEVICE_RUNTIME_UNAVAILABLE");
+  return origin;
 }
 async function call(action: "list" | "revoke" | "challenge" | "complete", body: object) {
   // Only an explicit user interaction calls this module, and a step-up refusal
   // occurs before any admission. Retry that same exact authorized payload once.
   const serialized = JSON.stringify(body);
+  const apiOrigin = nativeDeviceApiOrigin();
+  const verifyOrigin = () => {
+    if (nativeDeviceApiOrigin() !== apiOrigin) throw Error("NATIVE_DEVICE_RUNTIME_UNAVAILABLE");
+  };
   const perform = async () => {
-    const result = await fetch(nativeDeviceApiOrigin() + prefix + action, {
+    verifyOrigin();
+    const result = await fetch(apiOrigin + prefix + action, {
       method: "POST", credentials: "include", redirect: "error", cache: "no-store",
       headers: { "Content-Type": "application/json" }, body: serialized,
       signal: AbortSignal.timeout(20_000),
     });
-    nativeDeviceApiOrigin();
+    verifyOrigin();
     const data: unknown = await result.json();
-    nativeDeviceApiOrigin();
+    verifyOrigin();
     return { result, data };
   };
   let response = await perform();

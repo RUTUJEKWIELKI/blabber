@@ -1,0 +1,66 @@
+/** Build-only regression. Synthetic Vercel system values are passed to an
+ * ordinary local Vite subprocess; no hosted deployment, browser credentials,
+ * backend connection or production metadata. */
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { spawnSync } from "node:child_process";
+import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const enabled=process.env.RUN_NATIVE_MLS_PREVIEW_BUILD_TEST==="1";
+const root=fileURLToPath(new URL("../",import.meta.url));
+test("actual preview build embeds generated origin and writes inert worker; ordinary OFF build stays clean", {skip:!enabled,timeout:120_000},async()=>{
+  assert.equal(process.env.CI,"true");
+  const temp=await mkdtemp("/tmp/incommon-native-preview-build.");
+  const hostname="synthetic-native-preview-build-fixture.vercel.app";
+  const origin="https://"+hostname;
+  const web=join(root,"apps/web");
+  const previewEnv={
+    PATH:process.env.PATH,HOME:temp,CI:"true",NODE_ENV:"production",VARLOCK_TELEMETRY_DISABLED:"1",
+    CHECKPOINT_DISABLE:"1",DO_NOT_TRACK:"1",PH_OPT_OUT:"true",VERCEL:"1",VERCEL_ENV:"preview",VERCEL_URL:hostname,
+    VITE_SERVER_URL:"",VITE_NEON_AUTH_URL:"",VITE_WEB_VITALS_ENDPOINT:"",VITE_E2EE_MATRIX_HOMESERVER:"",
+    VITE_E2EE_EXPERIMENTAL:"false",VITE_E2EE_ACCOUNT_ENABLED:"false",VITE_E2EE_CONVERSATION_CUTOVER_ENABLED:"false",
+    VITE_E2EE_NATIVE_MLS_PREVIEW_PILOT:"true",VITE_E2EE_NATIVE_MLS_PREVIEW_ORIGIN:"",
+    VITE_E2EE_NATIVE_MLS_DM_PILOT:"true",VITE_E2EE_NATIVE_MLS_DM_RESTART_PILOT:"true",VITE_E2EE_NATIVE_MLS_GROUP_PILOT:"true",
+    VITE_E2EE_NATIVE_MLS_REQUIRED_PILOT:"true",VITE_E2EE_NATIVE_MLS_HISTORY_ARCHIVE_PILOT:"false",
+    VITE_E2EE_NATIVE_MLS_MEDIA_PILOT:"false",VITE_E2EE_NATIVE_MLS_GROUP_MEDIA_PILOT:"false",VITE_E2EE_NATIVE_MLS_CUTOVER_PILOT:"false",
+    VITE_E2EE_NATIVE_MLS_EXISTING_POLICY_PILOT:"false",VITE_E2EE_NATIVE_MLS_V3_CAPACITY_16_PILOT:"false",
+  };
+  function build(name,overrides={}) {
+    const outDir=join(temp,name);
+    const result=spawnSync(process.execPath,[join(web,"node_modules/vite/bin/vite.js"),"build","--outDir",outDir],{
+      cwd:web,env:{...previewEnv,...overrides},encoding:"utf8",timeout:45_000,maxBuffer:4*1024*1024,
+    });
+    if(result.error)throw result.error;
+    return {outDir,status:result.status,log:result.stdout+result.stderr};
+  }
+  async function assetNames(out){
+    return (await readdir(join(out,"assets"))).sort();
+  }
+  try{
+    const preview=build("preview");
+    assert.equal(preview.status,0,preview.log.slice(-1500));
+    const sw=await readFile(join(preview.outDir,"sw.js"),"utf8");
+    assert.equal(sw,"/* Native MLS isolated preview: intentionally inert service worker. */\n");
+    const names=await assetNames(preview.outDir);
+    assert.ok(names.some(name=>/^core_crypto_ffi.*\.wasm$/.test(name)));
+    assert.ok(!names.some(name=>/^native-dm-panel[-.]/.test(name)),"Unsupported V1/V2 legacy UI must not ship to V3-only preview");
+    const jsAssets=names.filter(name=>name.endsWith(".js"));
+    assert.ok((await Promise.all(jsAssets.map(name=>readFile(join(preview.outDir,"assets",name),"utf8")))).some(text=>text.includes(origin)),
+      "Generated deployment system origin must be compiled into the browser bundle");
+    const production=build("forbidden-production",{VERCEL_ENV:"production"});
+    assert.notEqual(production.status,0);
+    assert.match(production.log,/Native MLS hosted candidate requires an explicit Vercel preview production build/);
+    const inheritedApi=build("forbidden-api",{VITE_SERVER_URL:"https://production-api.example"});
+    assert.notEqual(inheritedApi.status,0);
+    assert.match(inheritedApi.log,/Native MLS preview requires an exact same-origin deployment URL/);
+    const off=build("off",{VERCEL_ENV:"production",VITE_E2EE_NATIVE_MLS_DM_PILOT:"false",VITE_E2EE_NATIVE_MLS_PREVIEW_PILOT:"false",
+      VITE_E2EE_NATIVE_MLS_DM_RESTART_PILOT:"false",VITE_E2EE_NATIVE_MLS_GROUP_PILOT:"false",VITE_E2EE_NATIVE_MLS_REQUIRED_PILOT:"false"});
+    assert.equal(off.status,0,off.log.slice(-1500));
+    assert.deepEqual(await readFile(join(off.outDir,"sw.js")),await readFile(join(web,"public/sw.js")));
+    assert.ok(!(await assetNames(off.outDir)).some(name=>/core_crypto_ffi/i.test(name)));
+  }finally{
+    await rm(temp,{recursive:true,force:true});
+  }
+});

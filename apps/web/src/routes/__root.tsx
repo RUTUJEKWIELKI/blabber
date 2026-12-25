@@ -25,6 +25,7 @@ import { I18nProvider, translate, useI18n } from "@/lib/i18n";
 import { applyStoredPreferences, getLanguage } from "@/lib/preferences";
 import { staticTitleKeyForPath } from "@/lib/route-transition";
 import type { trpc } from "@/utils/trpc";
+import { enforceSecureDocumentBoundary } from "@/lib/e2ee/document-boundary";
 
 
 export interface RouterAppContext {
@@ -34,6 +35,7 @@ export interface RouterAppContext {
 
 export const Route = createRootRouteWithContext<RouterAppContext>()({
   component: RootComponent,
+  beforeLoad: ({location,cause}) => enforceSecureDocumentBoundary({location,cause}),
   notFoundComponent: NotFoundComponent,
   errorComponent: RootErrorComponent,
   head: ({ matches }) => {

@@ -40,3 +40,14 @@ describe("native secure management and group return paths", () => {
     }
   });
 });
+
+describe("canonical native thread return path", () => {
+  it("preserves exactly the native conversation selector and strips unrelated parameters", () => {
+    expect(secureReturnPath("?thread=true&native=true&conversation=private_123&next=https%3A%2F%2Fexample.invalid&token=ignore")).toBe("/secure-messages?conversation=private_123&native=true&thread=true");
+  });
+  it.each([
+    "?thread=true&conversation=private", "?native=true&thread=false&conversation=private", "?native=true&native=true&thread=true&conversation=private",
+    "?native=true&thread=true&thread=true&conversation=private", "?native=true&thread=true&conversation=a&conversation=b", "?native=true&thread=true&conversation=%2Fa",
+    "?native=true&thread=true&conversation=private&group=true", "?native=true&thread=true&conversation=private&devices=false", "?native=true&thread=true",
+  ])("fails closed rather than entering another secure transport: %s", search => expect(secureReturnPath(search)).toBe("/secure-messages?native=invalid"));
+});
