@@ -94,7 +94,8 @@ SELECT to_regclass('public.native_mls_device') IS NOT NULL AS device,
        (to_regclass('public.native_mls_creation_policy') IS NOT NULL AND to_regclass('public.native_mls_required') IS NOT NULL) AS birth,
        (to_regclass('public.native_mls_existing_policy') IS NOT NULL AND to_regclass('public.native_mls_existing_required') IS NOT NULL AND
         to_regclass('public.native_mls_canceled_schedule') IS NOT NULL) AS existing,
-       to_regclass('public.native_mls_v3_capacity_policy') IS NOT NULL AS wide_capacity`;
+       to_regclass('public.native_mls_v3_capacity_policy') IS NOT NULL AS wide_capacity,
+       to_regclass('public.native_mls_production_text_cohort') IS NOT NULL AS production_text_cohort`;
 
 const candidateQueries = Object.freeze({
   device: scopeCte + `
@@ -129,6 +130,7 @@ SELECT
     (SELECT count(*)::int FROM public."native_mls_canceled_schedule") AS held_schedule_rows,
     (SELECT count(*)::int FROM public."native_mls_existing_required" WHERE "legacyUploadDrainUntil">(transaction_timestamp() AT TIME ZONE 'UTC')) AS outstanding_upload_drains`,
   wide_capacity: `SELECT count(*) FILTER (WHERE enabled)::int AS enabled_policy_rows FROM public."native_mls_v3_capacity_policy"`,
+  production_text_cohort: `SELECT count(*)::int AS cohort_rows, count(*) FILTER (WHERE active)::int AS active_cohort_rows FROM public."native_mls_production_text_cohort"`,
 });
 
 async function oneRow(query, sql, kind) {

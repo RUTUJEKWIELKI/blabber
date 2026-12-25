@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 
 const enabled=process.env.RUN_NATIVE_MLS_PREVIEW_BUILD_TEST==="1";
 const root=fileURLToPath(new URL("../",import.meta.url));
-test("actual preview build embeds generated origin and writes inert worker; ordinary OFF build stays clean", {skip:!enabled,timeout:120_000},async()=>{
+test("actual preview build embeds generated origin and writes inert worker; ordinary OFF build stays clean", {skip:!enabled,timeout:240_000},async()=>{
   assert.equal(process.env.CI,"true");
   const temp=await mkdtemp("/tmp/incommon-native-preview-build.");
   const hostname="synthetic-native-preview-build-fixture.vercel.app";
@@ -29,8 +29,8 @@ test("actual preview build embeds generated origin and writes inert worker; ordi
   };
   function build(name,overrides={}) {
     const outDir=join(temp,name);
-    const result=spawnSync(process.execPath,[join(web,"node_modules/vite/bin/vite.js"),"build","--outDir",outDir],{
-      cwd:web,env:{...previewEnv,...overrides},encoding:"utf8",timeout:45_000,maxBuffer:4*1024*1024,
+    const result=spawnSync(process.execPath,[join(web,"node_modules/vite/bin/vite.js"),"build","--outDir",outDir,"--manifest"],{
+      cwd:web,env:{...previewEnv,...overrides},encoding:"utf8",timeout:90_000,maxBuffer:4*1024*1024,
     });
     if(result.error)throw result.error;
     return {outDir,status:result.status,log:result.stdout+result.stderr};
@@ -60,6 +60,79 @@ test("actual preview build embeds generated origin and writes inert worker; ordi
     assert.equal(off.status,0,off.log.slice(-1500));
     assert.deepEqual(await readFile(join(off.outDir,"sw.js")),await readFile(join(web,"public/sw.js")));
     assert.ok(!(await assetNames(off.outDir)).some(name=>/core_crypto_ffi/i.test(name)));
+  }finally{
+    await rm(temp,{recursive:true,force:true});
+  }
+});
+
+/** A separate candidate for the one canonical production origin. These are
+ * synthetic local build parameters, not a deployment or an activation recipe.
+ * In particular, successful compilation is not proof of working hosted E2EE. */
+test("actual limited production build emits only the hosted V3 text candidate", {skip:!enabled,timeout:240_000},async()=>{
+  assert.equal(process.env.CI,"true");
+  const temp=await mkdtemp("/tmp/incommon-native-production-build.");
+  const web=join(root,"apps/web");
+  const hostname="synthetic-native-production-build-fixture.vercel.app";
+  const origin="https://www.incommon.rocks";
+  const productionEnv={
+    PATH:process.env.PATH,HOME:temp,CI:"true",NODE_ENV:"production",VARLOCK_TELEMETRY_DISABLED:"1",
+    CHECKPOINT_DISABLE:"1",DO_NOT_TRACK:"1",PH_OPT_OUT:"true",VERCEL:"1",VERCEL_ENV:"production",
+    VERCEL_TARGET_ENV:"production",VERCEL_URL:hostname,
+    VITE_SERVER_URL:"",VITE_NEON_AUTH_URL:"",VITE_WEB_VITALS_ENDPOINT:"",VITE_E2EE_MATRIX_HOMESERVER:"",
+    VITE_E2EE_EXPERIMENTAL:"false",VITE_E2EE_ACCOUNT_ENABLED:"false",VITE_E2EE_CONVERSATION_CUTOVER_ENABLED:"false",
+    VITE_E2EE_NATIVE_MLS_PREVIEW_PILOT:"false",VITE_E2EE_NATIVE_MLS_PREVIEW_ORIGIN:"",
+    VITE_E2EE_NATIVE_MLS_PRODUCTION_PILOT:"true",VITE_E2EE_NATIVE_MLS_PRODUCTION_ORIGIN:origin,
+    VITE_E2EE_NATIVE_MLS_DM_PILOT:"true",VITE_E2EE_NATIVE_MLS_DM_RESTART_PILOT:"true",VITE_E2EE_NATIVE_MLS_GROUP_PILOT:"true",
+    VITE_E2EE_NATIVE_MLS_REQUIRED_PILOT:"false",VITE_E2EE_NATIVE_MLS_HISTORY_ARCHIVE_PILOT:"false",
+    VITE_E2EE_NATIVE_MLS_MEDIA_PILOT:"false",VITE_E2EE_NATIVE_MLS_GROUP_MEDIA_PILOT:"false",
+    VITE_E2EE_NATIVE_MLS_CUTOVER_PILOT:"false",VITE_E2EE_NATIVE_MLS_EXISTING_POLICY_PILOT:"false",
+    VITE_E2EE_NATIVE_MLS_V3_CAPACITY_16_PILOT:"false",
+  };
+  function build(name,overrides={}){
+    const outDir=join(temp,name);
+    const result=spawnSync(process.execPath,[join(web,"node_modules/vite/bin/vite.js"),"build","--outDir",outDir,"--manifest"],{
+      cwd:web,env:{...productionEnv,...overrides},encoding:"utf8",timeout:90_000,maxBuffer:4*1024*1024,
+    });
+    if(result.error)throw result.error;
+    return {outDir,status:result.status,log:result.stdout+result.stderr};
+  }
+  async function reject(name,overrides,error){
+    const result=build(name,overrides);
+    assert.notEqual(result.status,0,name+": invalid build unexpectedly succeeded");
+    assert.match(result.log,error);
+  }
+  try{
+    const candidate=build("limited-production");
+    assert.equal(candidate.status,0,candidate.log.slice(-2400));
+    assert.equal(await readFile(join(candidate.outDir,"sw.js"),"utf8"),
+      "/* Native MLS limited production pilot: intentionally inert service worker. */\n");
+    const names=(await readdir(join(candidate.outDir,"assets"))).sort();
+    assert.ok(names.some(name=>/^core_crypto_ffi.*\.wasm$/.test(name)),"Native WASM must be present in V3 pilot");
+    const manifest=JSON.parse(await readFile(join(candidate.outDir,".vite/manifest.json"),"utf8"));
+    const chunks=Object.keys(manifest);
+    assert.ok(chunks.some(name=>name.endsWith("/native-device-panel.tsx")),"Device enrollment must be compiled");
+    assert.ok(chunks.some(name=>name.endsWith("/native-group-panel.tsx")),"V3 group panel must be compiled");
+    assert.ok(!chunks.some(name=>/(?:native-dm-panel|native-history-archive-panel)\.tsx$/.test(name)),
+      "Unsupported V1/V2 and history-backup entrypoints must not be compiled");
+    assert.ok(!names.some(name=>/^(?:native-dm-panel|native-history-archive-panel|age-encryption)[.-]/.test(name)),
+      "Unsupported native chunks must not ship to the text-only pilot");
+    const jsAssets=names.filter(name=>name.endsWith(".js"));
+    const source=await Promise.all(jsAssets.map(name=>readFile(join(candidate.outDir,"assets",name),"utf8")));
+    assert.ok(source.some(code=>code.includes(origin)),"Canonical production origin must be compiled into the browser bundle");
+    assert.ok(source.every(code=>!code.includes(hostname)),"Synthetic generated alias must never be embedded as a production runtime origin");
+
+    const targetError=/Native MLS production candidate requires explicit Vercel production build metadata/;
+    const originError=/Native MLS production requires the explicitly pinned canonical origin/;
+    const scopeError=/Native MLS production supports only the limited V3 text candidate/;
+    await reject("preview-target",{VERCEL_ENV:"preview",VERCEL_TARGET_ENV:"preview"},targetError);
+    await reject("wrong-target",{VERCEL_TARGET_ENV:"preview"},targetError);
+    await reject("non-vercel",{VERCEL:""},targetError);
+    await reject("wrong-origin",{VITE_E2EE_NATIVE_MLS_PRODUCTION_ORIGIN:"https://incommon.rocks"},originError);
+    await reject("provider-origin",{VITE_E2EE_NATIVE_MLS_PRODUCTION_ORIGIN:"https://"+hostname},originError);
+    await reject("wrong-api",{VITE_SERVER_URL:"https://foreign-api.example"},originError);
+    await reject("required-policy",{VITE_E2EE_NATIVE_MLS_REQUIRED_PILOT:"true"},scopeError);
+    await reject("media",{VITE_E2EE_NATIVE_MLS_GROUP_MEDIA_PILOT:"true"},scopeError);
+    await reject("inherited-preview",{VITE_E2EE_NATIVE_MLS_PREVIEW_PILOT:"true"},/Native MLS hosted audiences are mutually exclusive/);
   }finally{
     await rm(temp,{recursive:true,force:true});
   }

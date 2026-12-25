@@ -15,6 +15,7 @@ on:
       - "scripts/check-native-mls-dependencies.mjs"
       - "scripts/native-mls-release-preflight.mjs"
       - "scripts/native-mls-release-preflight.pg.test.mjs"
+      - "scripts/native-mls-production-cohort.pg.test.mjs"
       - "scripts/native-mls-hosted-boundary.browser.test.mjs"
       - "scripts/native-mls-preview-build.test.mjs"
       - "vercel.json"
@@ -95,6 +96,11 @@ jobs:
           RUN_NATIVE_MLS_PREFLIGHT_PG: "1"
           RUN_NATIVE_MLS_PREFLIGHT_CLI: "1"
         run: node --test scripts/native-mls-release-preflight.pg.test.mjs
+      - name: Verify the exact production text pilot cohort on disposable PostgreSQL
+        if: matrix.mode == 'cutover'
+        env:
+          RUN_NATIVE_MLS_PRODUCTION_COHORT_PG: "1"
+        run: node --test scripts/native-mls-production-cohort.pg.test.mjs
       - name: Verify ordinary HTTPS policy and service-worker boundaries in Chromium
         if: matrix.mode == 'cutover'
         env:

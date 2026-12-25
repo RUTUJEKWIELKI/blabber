@@ -15,7 +15,7 @@ import { toast } from "sonner";
 import { cachedViewer, subscribeViewer } from "@/lib/viewer-cache";
 import { useFullscreen } from "@/components/fullscreen-overlay";
 import { RichText } from "@/components/rich-text";
-import { nativeGroupCutoverEnabled, nativeGroupEnabled, nativeGroupPath, nativeDmEnabled, nativeDmPath } from "@/lib/e2ee/native-dm-config";
+import { nativeGroupCutoverEnabled, nativeGroupEnabled, nativeGroupPath, nativeDmEnabled, nativeProductionBuild, nativeDmPath } from "@/lib/e2ee/native-dm-config";
 import { nativeGroupCopy } from "@/lib/i18n/native-group";
 import { nativeDmCopy } from "@/lib/i18n/native-dm";
 import { RichTextToolbar, useRichTextEditor } from "@/components/rich-text-toolbar";
@@ -191,7 +191,7 @@ function TransportThread(props: ThreadProps & {myId:string}) {
   const {t,language}=useI18n();const queryClient=useQueryClient();const realtimeConnected=useRealtimeConnected();
   const conversationQuery=useQuery({
     ...chat.getConversation.queryOptions({conversationId}),
-    refetchInterval:nativeGroupEnabled()?5_000:pollIntervalMs(realtimeConnected,5000,60_000),
+    refetchInterval:!nativeProductionBuild&&nativeGroupEnabled()?5_000:pollIntervalMs(realtimeConnected,5000,60_000),
   });
   const detail=conversationQuery.data as ConversationDetail|undefined;
   const conversation=detail?.id===conversationId?detail:undefined;
@@ -649,13 +649,13 @@ function ScopedThread({
 
       {continuationPanel}
       {nativeGroupCutoverEnabled() && !conversationCutoverBuild && !compact && (conversation.type==="dm"||conversation.type==="group") && conversation.isPublic!==true && conversation.myStatus==="active" && <NativeCutoverSetup ownerId={myId} conversationId={conversationId} onNativeClosed={onNativeClosed} onCutoverChanged={onCutoverChanged}/>}
-      {!nativeGroupCutoverEnabled() && !nativeGroupEnabled() && nativeDmEnabled() && conversation.type === "dm" && conversation.myStatus === "active" && !conversation.plaintextWritesClosed && peer && (
+      {!nativeProductionBuild && !nativeGroupCutoverEnabled() && !nativeGroupEnabled() && nativeDmEnabled() && conversation.type === "dm" && conversation.myStatus === "active" && !conversation.plaintextWritesClosed && peer && (
         <aside className="space-y-1 border-b border-border px-3 py-2 text-sm">
           <a href={nativeDmPath(conversationId)} className="inline-flex min-h-11 items-center font-semibold text-primary-text underline underline-offset-2">{nativeCopy.title}</a>
           <p className="text-xs leading-relaxed text-muted-foreground">{nativeCopy.boundary}</p>
         </aside>
       )}
-      {!nativeGroupCutoverEnabled() && nativeGroupEnabled() && (conversation.type === "dm" || conversation.type === "group") && conversation.isPublic !== true && conversation.myStatus === "active" && !conversation.plaintextWritesClosed && (
+      {!nativeProductionBuild && !nativeGroupCutoverEnabled() && nativeGroupEnabled() && (conversation.type === "dm" || conversation.type === "group") && conversation.isPublic !== true && conversation.myStatus === "active" && !conversation.plaintextWritesClosed && (
         <aside className="space-y-1 border-b border-border px-3 py-2 text-sm">
           <a href={nativeGroupPath(conversationId)} className="inline-flex min-h-11 items-center font-semibold text-primary-text underline underline-offset-2">{nativeGroupCopy(language).title}</a>
           <p className="text-xs leading-relaxed text-muted-foreground">{nativeGroupCopy(language).boundary}</p>

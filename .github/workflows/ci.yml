@@ -286,7 +286,7 @@ jobs:
           RUN_NATIVE_MLS_DM_PG: "1"
           RUN_NATIVE_MLS_DM_V3_PG: "1"
           RUN_NATIVE_MLS_HISTORY_ARCHIVE_PG: "1"
-        run: node --import tsx --import ../../packages/db/test/local-postgres.mjs --test --test-concurrency=1 src/native-mls-dm-v3.test.ts src/native-mls-dm-v3.pg.test.ts src/native-mls-media.pg.test.ts src/native-mls-media-v3.pg.test.ts src/native-mls-history-archive.test.ts
+        run: node --import tsx --import ../../packages/db/test/local-postgres.mjs --test --test-concurrency=1 src/native-mls-dm-v3.test.ts src/native-mls-dm-v3.pg.test.ts src/native-mls-media.pg.test.ts src/native-mls-media-v3.pg.test.ts src/native-mls-history-archive.test.ts src/native-mls-production.pg.test.ts
 
       - name: Native MLS ordinary-chat cutover, immutable archive and realtime hints against local PostgreSQL
         working-directory: apps/server

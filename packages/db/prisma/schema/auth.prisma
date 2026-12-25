@@ -53,6 +53,8 @@ model User {
   invitationAccepted CommunityInvite? @relation("CommunityInviteRecipient")
   secureInboxIdentities SecureInboxIdentity[]
   nativeMlsIdentity NativeMlsIdentity?
+  nativeMlsProductionCohortsFirst NativeMlsProductionTextCohort[] @relation("NativeMlsProductionCohortFirstOwner")
+  nativeMlsProductionCohortsSecond NativeMlsProductionTextCohort[] @relation("NativeMlsProductionCohortSecondOwner")
   nativeMlsHistoryArchive NativeMlsHistoryArchive?
   sessions      Session[]
   accounts      Account[]

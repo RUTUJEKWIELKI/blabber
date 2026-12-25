@@ -5,7 +5,7 @@ import { pilotHomeserver } from "@/lib/e2ee/pilot-config";
 import { secureInboxCopy } from "@/lib/i18n/secure-inbox";
 import { useI18n } from "@/lib/i18n";
 import { nativeRequiredCopy } from "@/lib/i18n/native-required";
-import { nativeGroupEnabled } from "@/lib/e2ee/native-dm-config";
+import { nativeGroupEnabled, nativeProductionBuild } from "@/lib/e2ee/native-dm-config";
 import { readNativeThreadSelector, nativeThreadPath } from "@/lib/e2ee/continuation-path";
 import { nativeSecureDocumentCopy } from "@/lib/i18n/native-secure-document";
 import { secureDocumentLoaded } from "@/lib/e2ee/document-boundary";
@@ -53,7 +53,12 @@ function SecureMessagesPage() {
   const { conversation, native, devices, group, thread } = Route.useSearch();
   const rawSearch = useLocation({select:location=>location.searchStr});
   const canonicalThread = readNativeThreadSelector(rawSearch);
-  if (canonicalThread !== undefined || thread !== undefined) return <NativeThreadDocument ownerId={session.data?.user.id} conversationId={canonicalThread ?? null}/>;
+  if (canonicalThread !== undefined || thread !== undefined) {
+    // The production candidate is a separate approved encrypted test group,
+    // never a route into the ordinary thread or its server-readable archive.
+    if (nativeProductionBuild) return <NativeDmGate ownerId={session.data?.user.id} conversationId={null}/>;
+    return <NativeThreadDocument ownerId={session.data?.user.id} conversationId={canonicalThread ?? null}/>;
+  }
   if (devices !== undefined || group !== undefined) {
     if (native === true && devices === true && group === undefined && conversation === undefined)
       return <NativeDeviceGate ownerId={session.data?.user.id}/>;

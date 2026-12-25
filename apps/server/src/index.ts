@@ -10,6 +10,7 @@ import { registerNativeMlsDmPilot } from "./native-mls-dm";
 import { nativeMlsDmV2PilotEnabled, registerNativeMlsDmV2Pilot } from "./native-mls-dm-v2";
 import { nativeMlsMediaV2Store, nativeMlsMediaV3Store, registerNativeMlsMediaV2, registerNativeMlsMediaV3 } from "./native-mls-media";
 import { nativeMlsWide16PilotEnabled, nativeMlsDmV3PilotEnabled, nativeMlsCutoverPilotEnabled, registerNativeMlsDmV3Pilot } from "./native-mls-dm-v3";
+import { nativeMlsProductionPilotOrigin } from "./native-mls-production";
 import { parseOrigins } from "@blabber/auth";
 import { fastifyTrustProxy, resolveClientIp } from "@blabber/api/lib/client-ip";
 import { isPublicInvitePreviewCurrent, readInvitePreviewMetadata, readPublicInvitePreview } from "@blabber/api/lib/public-invite-preview";
@@ -163,6 +164,22 @@ if (nativeDeviceOrigin && nativeMlsDmV3PilotEnabled(process.env, nativeDeviceOri
     }};
   registerNativeMlsDmV3Pilot(fastify,{...nativeOptions,mediaEnabled:!!mediaStorageV3,cutoverEnabled:nativeMlsCutoverPilotEnabled(process.env,nativeDeviceOrigin)});
   if(mediaStorageV3)registerNativeMlsMediaV3(fastify,{...nativeOptions,storage:mediaStorageV3,reap:!mediaStorageV2&&process.env.WORKER_DISABLED!=="true"});
+}
+
+// Separate opt-in hosted text candidate. Do not broaden the local/preview
+// origin or share their alternate route admission. Production intentionally
+// exposes only device proof + V3 text with live one-room DB authorization,
+// never V1/V2, media/history, plaintext closure or global policy activation.
+const productionTextOrigin = nativeMlsProductionPilotOrigin(process.env, configuredOrigins, authOrigin);
+if (productionTextOrigin) {
+  const nativeOptions = { db, origin: productionTextOrigin, productionTextOnly: true,
+    session: async (req: import("fastify").FastifyRequest) => {
+      const current = await auth.api.getSession({ headers: fromNodeHeaders(req.headers), query: { disableCookieCache: true } });
+      return current ? { userId: current.user.id, sessionId: current.session.id } : null;
+    },
+  };
+  registerNativeMlsDevicePilot(fastify, nativeOptions);
+  registerNativeMlsDmV3Pilot(fastify, nativeOptions);
 }
 
 registerBotInbox(fastify, db);

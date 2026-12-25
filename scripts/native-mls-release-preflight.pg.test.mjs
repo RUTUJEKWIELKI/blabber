@@ -170,6 +170,7 @@ test("aggregate preflight on first forty actual migrations and additive candidat
     assert.equal(after.candidate.existing.disabled_policy_rows, 1);
     assert.equal(after.candidate.existing.held_schedule_rows, 0);
     if (after.candidate.wide_capacity) assert.equal(after.candidate.wide_capacity.enabled_policy_rows, 0);
+    assert.deepEqual(after.candidate.production_text_cohort, { cohort_rows: 0, active_cohort_rows: 0 });
     assert.deepEqual(await snapshot(), after);
     actualCli(after);
     assert.doesNotMatch(JSON.stringify(after), /private-fixture|PRIVATE_FIXTURE_SECRET|@example\.test/);

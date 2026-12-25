@@ -41,7 +41,7 @@ test("hosted config is exact, disposable, independently opted-in; ordinary produ
     { DATABASE_URL_POOLED: "inherited" }, { DATABASE_URL_UNPOOLED: "inherited" }, { POSTGRES_URL: "inherited" }, { NEON_AUTH_BASE_URL: "inherited" },
     { E2EE_NATIVE_MLS_PREVIEW_DB_ID: "" }, { REDIS_URL: "inherited" }, { SMTP_HOST: "inherited" }, { S3_BUCKET: "inherited" },
     { GOOGLE_CLIENT_ID: "inherited" }, { PASSKEY_RP_ID: "inherited" }, { VAPID_PRIVATE_KEY: "inherited" }, { WORKER_DISABLED: "false" },
-    { E2EE_NATIVE_MLS_V3_CAPACITY_16_PILOT: "true" }, { E2EE_NATIVE_MLS_EXISTING_POLICY_PILOT: "true" },
+    { E2EE_NATIVE_MLS_PRODUCTION_PILOT: "true" }, { E2EE_NATIVE_MLS_V3_CAPACITY_16_PILOT: "true" }, { E2EE_NATIVE_MLS_EXISTING_POLICY_PILOT: "true" },
     { E2EE_NATIVE_MLS_CUTOVER_PILOT: "true" }, { E2EE_NATIVE_MLS_GROUP_MEDIA_PILOT: "true" },
     { E2EE_NATIVE_MLS_MEDIA_PILOT: "true" }, { E2EE_NATIVE_MLS_HISTORY_ARCHIVE_PILOT: "true" }, { E2EE_MATRIX_BOUND_ENABLED: "true" }
   ]) assert.throws(() => nativeMlsPreviewConfiguration({ ...config, ...extra }), /NATIVE_MLS_PREVIEW_ISOLATION_REQUIRED/);
