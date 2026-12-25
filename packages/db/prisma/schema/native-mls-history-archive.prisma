@@ -1,0 +1,12 @@
+/// Optional account-owned encrypted snapshot. Never stores an MLS identity,
+/// secret, ratchet, plaintext history or usable conversation authorization.
+model NativeMlsHistoryArchive {
+  ownerId String @id
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  revision Int
+  ciphertext Bytes?
+  lastReceipt String
+  lastAction String
+  updatedAt DateTime @default(now())
+  @@map("native_mls_history_archive")
+}

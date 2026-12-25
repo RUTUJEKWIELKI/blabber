@@ -1,0 +1,1049 @@
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { cachedViewer, subscribeViewer } from "@/lib/viewer-cache";
+import { Button } from "@blabber/ui/components/button";
+import { useI18n } from "@/lib/i18n";
+import { nativeCutoverCopy } from "@/lib/i18n/native-cutover";
+import { nativeRequiredCopy } from "@/lib/i18n/native-required";
+import { nativeRequiredLegacyCopy } from "@/lib/i18n/native-required-legacy";
+import {
+  nativeRequiredLegacyPolicy,
+  sameNativeRequiredLegacyPolicy,
+} from "@/lib/e2ee/native-legacy-policy";
+import { requestStepUp } from "@/lib/step-up";
+import { nativeGroupCopy } from "@/lib/i18n/native-group";
+import { nativeDmCopy, nativeDmRestartCopy } from "@/lib/i18n/native-dm";
+import { nativeDeviceCopy } from "@/lib/i18n/native-device";
+import { secureInboxCopy } from "@/lib/i18n/secure-inbox";
+import {
+  nativeDevicePath,
+  nativeGroupMediaEnabled,
+  nativeGroupCutoverEnabled,
+} from "@/lib/e2ee/native-dm-config";
+import { secureRecoveryCopy } from "@/lib/i18n/secure-recovery";
+import { nativeAttachmentObjectUrl } from "@/lib/e2ee/native-attachments";
+import { NATIVE_DM_MEDIA_MAX_BYTES } from "@/lib/e2ee/native-dm-media";
+import { sameGeneration } from "@/lib/e2ee/native-dm-generation";
+import { MAX_NATIVE_GROUP_DEVICES, MAX_WIDE_GROUP_DEVICES, capacityForSelection } from "@/lib/e2ee/native-group-generation";
+import {
+  NATIVE_HISTORY_MAX,
+  NATIVE_HISTORY_PAGE,
+} from "@/lib/e2ee/native-dm-journal";
+import { useChatEvents } from "./chat-api";
+import { NativeHistoryArchiveEntry } from "./native-history-archive-entry";
+import {
+  nativeGroup,
+  type NativeGroupAction,
+  type NativeGroupSnapshot,
+} from "@/lib/e2ee/native-group";
+
+const fingerprintPattern = /^[A-Za-z0-9_-]{43}$/;
+// Two device PoP requests per poll; 15s minimum leaves room under the existing
+// 30/minute per-account budget, including two selected devices on one account.
+export const NATIVE_GROUP_POLL_MS = 15_000;
+type NativeGroupPanelProps = {
+  ownerId: string;
+  conversationId: string;
+  closedNative?: boolean;
+  requiredPending?: boolean;
+  requiredLegacy?: boolean;
+  onNativeClosed?: () => void;
+  onCutoverChanged?: () => void;
+};
+export function NativeGroupPanel(props: NativeGroupPanelProps) {
+  const cache = useQueryClient();
+  const viewer = useSyncExternalStore(subscribeViewer, () => cachedViewer(cache));
+  return viewer === props.ownerId
+    ? <ScopedNativeGroupPanel key={JSON.stringify([props.ownerId, props.conversationId])} {...props}/>
+    : null;
+}
+function ScopedNativeGroupPanel({
+  ownerId,
+  conversationId,
+  closedNative = false,
+  requiredPending = false,
+  requiredLegacy = false,
+  onNativeClosed,
+  onCutoverChanged,
+}: NativeGroupPanelProps) {
+  const cache = useQueryClient();
+  const currentOwner = () => cachedViewer(cache) === ownerId;
+  const { language, t } = useI18n();
+  const group = nativeGroupCopy(language),
+    dm = nativeDmCopy(language),
+    restart = nativeDmRestartCopy(language),
+    device = nativeDeviceCopy(language),
+    inbox = secureInboxCopy(language);
+  const mediaEnabled = nativeGroupMediaEnabled(),
+    mediaCopy = secureRecoveryCopy(language);
+  const requiredCopy = nativeRequiredCopy(language);
+  const requiredLegacyCopy = nativeRequiredLegacyCopy(language);
+  const cutoverCopy = nativeCutoverCopy(language),
+    cutoverEnabled = nativeGroupCutoverEnabled();
+  const fileInput = useRef<HTMLInputElement>(null),
+    operationAbort = useRef<AbortController | null>(null);
+  const leases = useRef(new Set<{ revoke: () => void }>());
+  const [snapshot, setSnapshot] = useState<NativeGroupSnapshot | null>(null);
+  const [busy, setBusy] = useState(false),
+    [failed, setFailed] = useState(false);
+  const [policyWaiting, setPolicyWaiting] = useState(false);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [fingerprints, setFingerprints] = useState<Record<string, string>>({});
+  const [restartOpen, setRestartOpen] = useState(false),
+    [text, setText] = useState("");
+  const [cutoverAcknowledged, setCutoverAcknowledged] = useState(false);
+  const [historyLimit, setHistoryLimit] = useState(NATIVE_HISTORY_PAGE);
+  const alive = useRef(true),
+    working = useRef(false);
+  const lastAttempt = useRef(0),
+    pollFailures = useRef(0),
+    notifiedClosed = useRef(false);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+      operationAbort.current?.abort();
+      for (const lease of leases.current) lease.revoke();
+      leases.current.clear();
+    };
+  }, [ownerId, conversationId]);
+  async function run(action: NativeGroupAction) {
+    if (working.current || !currentOwner()) return;
+    working.current = true;
+    lastAttempt.current = Date.now();
+    const controller = new AbortController();
+    operationAbort.current = controller;
+    setBusy(true);
+    setFailed(false);
+    const closureAttempt =
+      action.kind === "approveCutover" ||
+      (action.kind === "refresh" && snapshot?.cutoverPending === true);
+    if (action.kind === "approveCutover") setCutoverAcknowledged(false);
+    if (action.kind === "request") setText("");
+    if (action.kind !== "poll" && action.kind !== "history")
+      setSnapshot((previous) =>
+        previous ? { ...previous, canSend: false, messages: [] } : previous,
+      );
+    try {
+      const policy = nativeRequiredLegacyPolicy(
+        snapshot?.status.nativeRequiredLegacyArchive ?? null,
+      );
+      const scopedAction: NativeGroupAction = {
+        ...action,
+        ...(requiredPending ? { requireNativeRequired: true as const } : {}),
+        ...(requiredLegacy || policy || policyWaiting
+          ? { requireNativeRequiredLegacy: true as const }
+          : {}),
+        ...(policy &&
+        [
+          "request",
+          "consent",
+          "send",
+          "sendAttachment",
+          "downloadAttachment",
+          "history",
+        ].includes(action.kind)
+          ? { expectedNativeRequiredLegacyPolicy: policy }
+          : {}),
+        ...(action.historyLimit === undefined &&
+        historyLimit > NATIVE_HISTORY_PAGE
+          ? { historyLimit }
+          : {}),
+        ...(action.kind === "sendAttachment" ||
+        action.kind === "downloadAttachment"
+          ? { signal: controller.signal }
+          : {}),
+      };
+      const result = await nativeGroup(ownerId, conversationId, scopedAction);
+      if (!alive.current || controller.signal.aborted || !currentOwner()) return;
+      const { download, ...next } = result;
+      if (
+        ((closedNative || requiredPending || requiredLegacy) &&
+          !next.status.plaintextWritesClosed) ||
+        (requiredPending && !next.status.nativeRequired) ||
+        (requiredLegacy && !next.status.nativeRequiredLegacy)
+      ) {
+        setFailed(true);
+        setSnapshot({
+          ...next,
+          canSend: false,
+          messages: [],
+          transitionBlocked: true,
+          restartAllowed: false,
+        });
+        return;
+      }
+      if (download) {
+        const lease = nativeAttachmentObjectUrl(download.blob);
+        leases.current.add(lease);
+        const anchor = document.createElement("a");
+        anchor.href = lease.url;
+        anchor.download = download.name;
+        anchor.relList.add("noopener", "noreferrer");
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+        setTimeout(() => {
+          lease.revoke();
+          leases.current.delete(lease);
+        }, 1000);
+      }
+      if (
+        action.kind === "poll" &&
+        next.cutoverPending &&
+        snapshot?.cutoverNeedsStepUp
+      )
+        next.cutoverNeedsStepUp = true;
+      setPolicyWaiting(false);
+      setSnapshot(next);
+      if (next.locallyBlocked)
+        pollFailures.current = Math.min(2, pollFailures.current + 1);
+      else pollFailures.current = 0;
+      if (next.status.plaintextWritesClosed) {
+        setCutoverAcknowledged(false);
+        if (
+          !closedNative &&
+          !requiredPending &&
+          !requiredLegacy &&
+          !notifiedClosed.current
+        ) {
+          notifiedClosed.current = true;
+          onNativeClosed?.();
+        }
+      }
+      const changed =
+        !sameGeneration(
+          snapshot?.status.restartFrom ?? null,
+          next.status.restartFrom ?? null,
+        ) ||
+        !sameNativeRequiredLegacyPolicy(
+          nativeRequiredLegacyPolicy(
+            snapshot?.status.nativeRequiredLegacyArchive ?? null,
+          ),
+          nativeRequiredLegacyPolicy(
+            next.status.nativeRequiredLegacyArchive ?? null,
+          ),
+        );
+      if (next.recoveredPending || action.kind === "send" || changed)
+        setText("");
+      if (changed || action.kind === "request") {
+        setSelected([]);
+        setRestartOpen(false);
+        setHistoryLimit(NATIVE_HISTORY_PAGE);
+        setCutoverAcknowledged(false);
+      }
+      if (changed || action.kind === "request" || action.kind === "consent")
+        setFingerprints({});
+    } catch (error) {
+      if (alive.current && !controller.signal.aborted && currentOwner()) {
+        setFailed(true);
+        pollFailures.current = Math.min(2, pollFailures.current + 1);
+        if (
+          error instanceof Error &&
+          error.message === "NATIVE_REQUIRED_POLICY_PENDING"
+        ) {
+          setPolicyWaiting(true);
+          setFailed(false);
+          setSnapshot((previous) =>
+            previous
+              ? {
+                  ...previous,
+                  canSend: false,
+                  locallyVerified: false,
+                  messages: [],
+                  restartAllowed: false,
+                }
+              : previous,
+          );
+          setRestartOpen(false);
+          setSelected([]);
+          setFingerprints({});
+          setText("");
+          setCutoverAcknowledged(false);
+        }
+        if (action.kind === "poll" || action.kind === "history")
+          setSnapshot((previous) =>
+            previous ? { ...previous, canSend: false, messages: [] } : previous,
+          );
+        if (
+          error instanceof Error &&
+          /CUTOVER_(?:QUARANTINED|LEDGER_INVALID)|GENERATION_(?:TRANSITION_QUARANTINED|LEDGER_MISSING|LEDGER_INVALID)/.test(
+            error.message,
+          )
+        ) {
+          setSnapshot((previous) =>
+            previous
+              ? {
+                  ...previous,
+                  canSend: false,
+                  messages: [],
+                  transitionPending: false,
+                  transitionBlocked: true,
+                  restartAllowed: false,
+                }
+              : previous,
+          );
+          setRestartOpen(false);
+          setText("");
+          setFingerprints({});
+          setCutoverAcknowledged(false);
+        }
+      }
+    } finally {
+      working.current = false;
+      if (operationAbort.current === controller) operationAbort.current = null;
+      if (alive.current && !controller.signal.aborted && currentOwner()) {
+        setBusy(false);
+        if (closureAttempt) onCutoverChanged?.();
+      }
+    }
+  }
+  const runRef = useRef(run);
+  runRef.current = run;
+  const stateRef = useRef(snapshot);
+  stateRef.current = snapshot;
+  useEffect(() => {
+    if (!closedNative && !requiredPending && !requiredLegacy) return;
+    const timer = setTimeout(() => void runRef.current({ kind: "poll" }), 0);
+    return () => clearTimeout(timer);
+  }, [closedNative, requiredPending, requiredLegacy, ownerId, conversationId]);
+  const hasSnapshot = Boolean(snapshot);
+  const pollHint = useRef<() => void>(() => {});
+  useChatEvents((event) => {
+    if (event.type === "native-mls-hint") pollHint.current();
+  });
+  useEffect(() => {
+    if (!hasSnapshot) return;
+    let hintTimer: ReturnType<typeof setTimeout> | null = null;
+    const maybePoll = (fromHint = false) => {
+      const current = stateRef.current;
+      if (
+        !current ||
+        current.transitionBlocked ||
+        working.current ||
+        document.visibilityState !== "visible" ||
+        navigator.onLine === false
+      )
+        return;
+      const minimum = NATIVE_GROUP_POLL_MS * 2 ** pollFailures.current;
+      const remaining = minimum - (Date.now() - lastAttempt.current);
+      if (remaining > 0) {
+        // Account-level SSE is only an opaque wakeup. Coalesce hints at the
+        // same cooldown and always poll this already selected local route.
+        if (fromHint && hintTimer === null)
+          hintTimer = setTimeout(() => {
+            hintTimer = null;
+            maybePoll();
+          }, remaining);
+        return;
+      }
+      if (hintTimer !== null) {
+        clearTimeout(hintTimer);
+        hintTimer = null;
+      }
+      void runRef.current({ kind: "poll" });
+    };
+    pollHint.current = () => maybePoll(true);
+    const tick = () => maybePoll();
+    const timer = setInterval(tick, NATIVE_GROUP_POLL_MS);
+    document.addEventListener("visibilitychange", tick);
+    window.addEventListener("focus", tick);
+    window.addEventListener("online", tick);
+    return () => {
+      clearInterval(timer);
+      if (hintTimer !== null) clearTimeout(hintTimer);
+      pollHint.current = () => {};
+      document.removeEventListener("visibilitychange", tick);
+      window.removeEventListener("focus", tick);
+      window.removeEventListener("online", tick);
+    };
+  }, [hasSnapshot, ownerId, conversationId]);
+  async function stepUpForApproval() {
+    if (working.current || !currentOwner()) return;
+    working.current = true;
+    setBusy(true);
+    setFailed(false);
+    try {
+      if (await requestStepUp()) {
+        if (alive.current && currentOwner())
+          setSnapshot((previous) =>
+            previous ? { ...previous, cutoverNeedsStepUp: false } : previous,
+          );
+      } else if (alive.current && currentOwner()) setFailed(true);
+    } catch {
+      if (alive.current && currentOwner()) setFailed(true);
+    } finally {
+      working.current = false;
+      if (alive.current && currentOwner()) setBusy(false);
+    }
+  }
+  const status = snapshot?.status;
+  const head = status?.restartFrom ?? null;
+  const self = snapshot?.self.deviceId;
+  const request = status?.state === "unrequested" || restartOpen;
+  const needsConsent =
+    status?.state === "pending" &&
+    self !== undefined &&
+    !status.consentedDeviceIds.includes(self);
+  const pending = snapshot?.transitionPending === true;
+  const blocked = snapshot?.transitionBlocked === true;
+  const eligible = status?.eligibleMembers ?? [];
+  const wideSelection = status?.wide16Available === true && status.nativeRequiredLegacy === true;
+  const deviceLimit = wideSelection ? MAX_WIDE_GROUP_DEVICES : MAX_NATIVE_GROUP_DEVICES;
+  const allCandidates = eligible.flatMap((member) => member.devices);
+  const selectedIds = allCandidates
+    .filter(
+      (record) =>
+        record.deviceId === self || selected.includes(record.deviceId),
+    )
+    .map((record) => record.deviceId)
+    .sort();
+  const selectedForApproval = request
+    ? selectedIds
+    : (status?.roster.map((record) => record.deviceId).sort() ?? []);
+  const otherIds = selectedForApproval.filter((id) => id !== self);
+  const validateFingerprints =
+    otherIds.length > 0 &&
+    otherIds.every((id) =>
+      fingerprintPattern.test(fingerprints[id]?.trim() ?? ""),
+    );
+  const completeMembers =
+    eligible.length >= 2 && eligible.length <= (wideSelection ? 8 : 4) &&
+    eligible.every((member) => {
+      const count = member.devices.filter((record) =>
+        selectedIds.includes(record.deviceId),
+      ).length;
+      return count >= 1 && count <= 2;
+    });
+  const validRequest = Boolean(
+    self &&
+    selectedIds.includes(self) &&
+    completeMembers &&
+    selectedIds.length >= 2 &&
+    selectedIds.length <= deviceLimit &&
+    validateFingerprints &&
+    snapshot?.restartAllowed,
+  );
+  const validConsent = Boolean(
+    self &&
+    selectedForApproval.includes(self) &&
+    validateFingerprints &&
+    selectedForApproval.length >= 2 &&
+    !blocked,
+  );
+  const nativeRequired = requiredPending || status?.nativeRequired === true;
+  const nativeRequiredLegacy =
+    requiredLegacy || status?.nativeRequiredLegacy === true;
+  const mandatoryEncryption = nativeRequired || nativeRequiredLegacy;
+  const nativeClosed =
+    closedNative ||
+    mandatoryEncryption ||
+    status?.plaintextWritesClosed === true;
+  const uploadDraining = status?.legacyUploadDrainPending === true;
+  const approvalPending = snapshot?.cutoverPending === true;
+  const approvedIds = status?.activationApprovedDeviceIds ?? [];
+  const selfApproved = Boolean(self && approvedIds.includes(self));
+  const canApprove = Boolean(
+    !policyWaiting &&
+    cutoverEnabled &&
+    status?.cutoverAvailable &&
+    snapshot?.canSend &&
+    snapshot.locallyVerified &&
+    !nativeClosed &&
+    !approvalPending &&
+    !selfApproved &&
+    !blocked &&
+    !busy &&
+    !restartOpen,
+  );
+  const showRestart =
+    !policyWaiting &&
+    snapshot?.restartAllowed &&
+    head !== null &&
+    !request &&
+    !pending &&
+    !blocked &&
+    !approvalPending;
+  function toggle(id: string) {
+    setSelected((previous) =>
+      previous.includes(id)
+        ? previous.filter((value) => value !== id)
+        : [...previous, id],
+    );
+    setFingerprints((previous) =>
+      Object.fromEntries(
+        Object.entries(previous).filter(([key]) => key !== id),
+      ),
+    );
+  }
+  function approve() {
+    if (busy || (request ? !validRequest : !validConsent)) return;
+    const proof = Object.fromEntries(
+      otherIds.map((id) => [id, fingerprints[id]!.trim()]),
+    );
+    void run(
+      request
+        ? {
+            kind: "request",
+            selectedDeviceIds: selectedIds,
+            ...(capacityForSelection(eligible.length, selectedIds.length) ? { capacityTier: "wide16" as const } : {}),
+            fingerprints: proof,
+            expectedHead: head,
+          }
+        : { kind: "consent", fingerprints: proof, expectedHead: head },
+    );
+  }
+  return (
+    <section
+      aria-label={group.title}
+      className="space-y-4 rounded-xl border border-border bg-card p-4"
+      aria-busy={busy}
+    >
+      <div className="flex flex-wrap gap-2">
+        {!snapshot && !policyWaiting && (
+          <Button
+            type="button"
+            className="min-h-11"
+            disabled={busy}
+            onClick={() => void run({ kind: "enroll" })}
+          >
+            {dm.setup}
+          </Button>
+        )}
+        <Button
+          type="button"
+          variant="outline"
+          className="min-h-11"
+          disabled={busy}
+          onClick={() => void run({ kind: "refresh" })}
+        >
+          {dm.refresh}
+        </Button>
+        <a
+          href={nativeDevicePath}
+          className="inline-flex min-h-11 items-center rounded-md px-2 text-sm text-primary-text underline underline-offset-2"
+        >
+          {device.title}
+        </a>
+      </div>
+      {policyWaiting && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {requiredLegacyCopy.frozen}
+        </p>
+      )}
+      {(requiredPending || requiredLegacy) && !snapshot && !policyWaiting && (
+        <p className="text-sm text-muted-foreground">{requiredCopy.pending}</p>
+      )}
+      {busy && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {inbox.checking}
+        </p>
+      )}
+      {(failed || snapshot?.locallyBlocked) && (
+        <p
+          role="alert"
+          className="rounded-lg border border-border p-3 text-sm text-destructive"
+        >
+          {dm.blocked}
+        </p>
+      )}
+      {snapshot && !policyWaiting && (
+        <>
+          <div className="space-y-1">
+            <label
+              htmlFor="native-group-self-fingerprint"
+              className="text-sm font-semibold"
+            >
+              {dm.fingerprint}
+            </label>
+            <input
+              id="native-group-self-fingerprint"
+              readOnly
+              value={snapshot.fingerprint}
+              className="min-h-11 w-full rounded-lg border border-border bg-muted px-2 font-mono text-sm"
+            />
+          </div>
+          {pending && (
+            <p role="status" className="text-sm text-muted-foreground">
+              {restart.restartPending}
+            </p>
+          )}
+          {head &&
+            !snapshot.restartAllowed &&
+            !blocked &&
+            head.generation >= 8 && (
+              <p className="text-sm text-muted-foreground">
+                {restart.restartLimit}
+              </p>
+            )}
+          {showRestart && (
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11"
+              disabled={busy}
+              onClick={() => {
+                setRestartOpen(true);
+                setSelected([]);
+                setFingerprints({});
+              }}
+            >
+              {restart.restart}
+            </Button>
+          )}
+          {(request || needsConsent) &&
+            !pending &&
+            !blocked &&
+            !approvalPending &&
+            (!request || snapshot.restartAllowed) && (
+              <section className="space-y-4">
+                {request && head && (
+                  <p className="rounded-lg border border-border p-3 text-sm">
+                    {mandatoryEncryption
+                      ? requiredCopy.restartBoundary
+                      : restart.restartBoundary}
+                  </p>
+                )}
+                <p className="text-sm text-muted-foreground">
+                  {request ? group.select : group.verify}
+                </p>
+                {request &&
+                  eligible.map((member, index) => (
+                    <fieldset
+                      key={member.ownerId}
+                      className="min-w-0 space-y-2 rounded-lg border border-border p-3"
+                      disabled={busy}
+                    >
+                      <legend className="max-w-full px-1 text-sm font-medium">
+                        {group.member} {index + 1}
+                      </legend>
+                      <code className="block break-all text-xs text-muted-foreground">
+                        {member.ownerId}
+                      </code>
+                      {member.devices.length === 0 && (
+                        <p className="text-sm text-muted-foreground">
+                          {device.empty}
+                        </p>
+                      )}
+                      {member.devices.map((record) => (
+                        <label
+                          key={record.deviceId}
+                          className="flex min-h-11 items-center gap-2 text-sm"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={selectedIds.includes(record.deviceId)}
+                            disabled={
+                              record.deviceId === self ||
+                              busy ||
+                              (!selectedIds.includes(record.deviceId) &&
+                                (selectedIds.length >=
+                                  deviceLimit ||
+                                  member.devices.filter((candidate) =>
+                                    selectedIds.includes(candidate.deviceId),
+                                  ).length >= 2))
+                            }
+                            onChange={() => toggle(record.deviceId)}
+                          />
+                          <code className="break-all">{record.deviceId}</code>
+                          {record.deviceId === self && (
+                            <span className="text-xs text-muted-foreground">
+                              {device.thisBrowser}
+                            </span>
+                          )}
+                        </label>
+                      ))}
+                    </fieldset>
+                  ))}
+                {otherIds.length > 0 && (
+                  <fieldset className="min-w-0 space-y-3" disabled={busy}>
+                    <legend className="mb-1 text-sm leading-5 text-muted-foreground">
+                      {group.verify}
+                    </legend>
+                    {otherIds.map((id) => (
+                      <label key={id} className="block space-y-1 text-sm">
+                        <code className="block break-all font-medium">
+                          {id}
+                        </code>
+                        <textarea
+                          aria-label={`${group.verify}: ${id}`}
+                          value={fingerprints[id] ?? ""}
+                          onChange={(event) =>
+                            setFingerprints((previous) => ({
+                              ...previous,
+                              [id]: event.target.value,
+                            }))
+                          }
+                          rows={2}
+                          className="w-full rounded-lg border border-border bg-background p-3 font-mono text-sm"
+                          autoComplete="off"
+                          spellCheck={false}
+                        />
+                      </label>
+                    ))}
+                  </fieldset>
+                )}
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    className="min-h-11"
+                    disabled={busy || (request ? !validRequest : !validConsent)}
+                    onClick={approve}
+                  >
+                    {request
+                      ? head
+                        ? restart.restart
+                        : mandatoryEncryption
+                          ? requiredCopy.request
+                          : dm.request
+                      : mandatoryEncryption
+                        ? requiredCopy.agree
+                        : dm.agree}
+                  </Button>
+                  {restartOpen && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="min-h-11"
+                      disabled={busy}
+                      onClick={() => {
+                        setRestartOpen(false);
+                        setSelected([]);
+                        setFingerprints({});
+                      }}
+                    >
+                      {t("common.cancel")}
+                    </Button>
+                  )}
+                </div>
+              </section>
+            )}
+          {mandatoryEncryption && !(nativeRequiredLegacy && requiredLegacy) && (
+            <p className="rounded-lg border border-border p-3 text-sm text-muted-foreground">
+              {nativeRequiredLegacy
+                ? requiredLegacyCopy.boundary
+                : requiredCopy.boundary}
+            </p>
+          )}
+          {!mandatoryEncryption && (cutoverEnabled || nativeClosed) && (
+            <section className="space-y-3 rounded-xl border border-border p-3">
+              {nativeClosed ? (
+                <h3 role="status" className="text-sm font-semibold">
+                  {cutoverCopy.closed}
+                </h3>
+              ) : (
+                <>
+                  <h3 className="text-sm font-semibold">{cutoverCopy.title}</h3>
+                  <p className="text-sm text-muted-foreground">
+                    {cutoverCopy.boundary}
+                  </p>
+                  {status?.state === "active" && (
+                    <p role="status" className="text-sm">
+                      {cutoverCopy.progress}:{" "}
+                      <span className="font-medium">
+                        {approvedIds.length}/{status.roster.length}
+                      </span>
+                    </p>
+                  )}
+                  {selfApproved && (
+                    <p role="status" className="text-sm">
+                      {cutoverCopy.approved}
+                    </p>
+                  )}
+                  {approvalPending && (
+                    <p role="status" className="text-sm text-muted-foreground">
+                      {cutoverCopy.pending}
+                    </p>
+                  )}
+                  {snapshot.cutoverNeedsStepUp && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() => void stepUpForApproval()}
+                    >
+                      {t("stepUp.confirmIdentity")}
+                    </Button>
+                  )}
+                  {snapshot.cutoverExpired && !selfApproved && (
+                    <p role="status" className="text-sm text-muted-foreground">
+                      {cutoverCopy.expired}
+                    </p>
+                  )}
+                  {status?.cutoverBlocked && (
+                    <p role="status" className="text-sm text-muted-foreground">
+                      {status.cutoverBlocked === "pending_legacy_writes"
+                        ? cutoverCopy.blockedWrites
+                        : cutoverCopy.blockedTransport}
+                    </p>
+                  )}
+                  {!snapshot.locallyVerified && !approvalPending && (
+                    <p className="text-sm text-muted-foreground">
+                      {cutoverCopy.blockedDevice}
+                    </p>
+                  )}
+                  {!selfApproved &&
+                    !approvalPending &&
+                    status?.state === "active" &&
+                    !blocked && (
+                      <>
+                        <label className="flex min-h-11 items-center gap-2 text-sm">
+                          <input
+                            type="checkbox"
+                            checked={cutoverAcknowledged}
+                            disabled={!canApprove}
+                            onChange={(event) =>
+                              setCutoverAcknowledged(event.target.checked)
+                            }
+                          />
+                          {cutoverCopy.acknowledge}
+                        </label>
+                        <Button
+                          type="button"
+                          disabled={!canApprove || !cutoverAcknowledged}
+                          onClick={() => {
+                            if (canApprove && cutoverAcknowledged)
+                              void run({
+                                kind: "approveCutover",
+                                expectedHead: head,
+                                acknowledged: true,
+                              });
+                          }}
+                        >
+                          {cutoverCopy.approve}
+                        </Button>
+                      </>
+                    )}
+                </>
+              )}
+            </section>
+          )}
+          {status?.state === "invalidated" ? (
+            <p role="status" className="text-sm text-muted-foreground">
+              {mandatoryEncryption ? requiredCopy.invalidated : dm.invalidated}
+            </p>
+          ) : !snapshot.canSend ||
+            restartOpen ||
+            pending ||
+            blocked ||
+            ((closedNative || mandatoryEncryption) &&
+              !status?.plaintextWritesClosed) ? (
+            <p role="status" className="text-sm text-muted-foreground">
+              {mandatoryEncryption ? requiredCopy.pending : inbox.waiting}
+            </p>
+          ) : (
+            <section className="@container/native-composer space-y-3">
+              <p role="status" className="text-sm text-muted-foreground">
+                {mandatoryEncryption ? requiredCopy.ready : inbox.ready}
+              </p>
+              {snapshot.hasEarlierMessages &&
+                historyLimit < NATIVE_HISTORY_MAX && (
+                  <div className="space-y-1">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="min-h-11"
+                      disabled={busy}
+                      onClick={() => {
+                        const limit = Math.min(
+                          historyLimit + NATIVE_HISTORY_PAGE,
+                          NATIVE_HISTORY_MAX,
+                        );
+                        setHistoryLimit(limit);
+                        void run({
+                          kind: "history",
+                          expectedHead: head,
+                          historyLimit: limit,
+                        });
+                      }}
+                    >
+                      {t("chat.loadEarlier")}
+                    </Button>
+                  </div>
+                )}
+              {snapshot.messages.length >= NATIVE_HISTORY_PAGE && (
+                <p className="text-xs text-muted-foreground">
+                  {requiredCopy.retainedHistory}
+                </p>
+              )}
+              <ol aria-label={inbox.conversations} className="space-y-2">
+                {snapshot.messages.map((message) => (
+                  <li
+                    key={message.seq}
+                    className={`flex ${message.deviceId === self ? "justify-end" : "justify-start"}`}
+                  >
+                    <div className="min-w-0 max-w-[85%] space-y-1 rounded-xl bg-muted p-3">
+                      <code className="block break-all text-xs text-muted-foreground">
+                        {message.deviceId}
+                      </code>
+                      {message.attachment ? (
+                        <div className="space-y-2">
+                          <p className="font-medium break-all text-sm">
+                            {message.attachment.name}
+                          </p>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            disabled={busy || !mediaEnabled || uploadDraining}
+                            onClick={() =>
+                              void run({
+                                kind: "downloadAttachment",
+                                seq: message.seq,
+                                expectedHead: head,
+                              })
+                            }
+                          >
+                            {mediaCopy.downloadFile}
+                          </Button>
+                        </div>
+                      ) : (
+                        <p className="whitespace-pre-wrap break-words text-sm">
+                          {message.text}
+                        </p>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ol>
+              {!snapshot.messages.length && (
+                <p className="text-sm text-muted-foreground">
+                  {inbox.noMessages}
+                </p>
+              )}
+              {snapshot.locallyVerified &&
+                snapshot.messages.some((message) => !message.attachment) &&
+                head && (
+                  <NativeHistoryArchiveEntry
+                    key={head.groupId}
+                    ownerId={ownerId}
+                    loadCurrentThreads={async () => {
+                      if (!currentOwner()) throw Error("NATIVE_ARCHIVE_SNAPSHOT_CHANGED");
+                      const current = await nativeGroup(
+                        ownerId,
+                        conversationId,
+                        {
+                          kind: "history",
+                          expectedHead: head,
+                          historyLimit: NATIVE_HISTORY_MAX,
+                          ...(nativeRequired
+                            ? { requireNativeRequired: true as const }
+                            : {}),
+                          ...(nativeRequiredLegacy
+                            ? {
+                                requireNativeRequiredLegacy: true as const,
+                                expectedNativeRequiredLegacyPolicy:
+                                  nativeRequiredLegacyPolicy(
+                                    status?.nativeRequiredLegacyArchive ?? null,
+                                  ) ?? undefined,
+                              }
+                            : {}),
+                        },
+                      );
+                      if (
+                        !currentOwner() ||
+                        !current.canSend ||
+                        !current.locallyVerified ||
+                        current.status.state !== "active" ||
+                        !sameGeneration(current.status.restartFrom, head) ||
+                        !current.messages.some((message) => !message.attachment)
+                      )
+                        throw Error("NATIVE_ARCHIVE_SNAPSHOT_CHANGED");
+                      return [
+                        {
+                          conversationId,
+                          generation: head.generation,
+                          groupId: head.groupId,
+                          rosterHash: head.rosterHash,
+                          messages: current.messages
+                            .filter((message) => !message.attachment)
+                            .map(({ seq, deviceId, text }) => ({
+                              seq,
+                              deviceId,
+                              text,
+                            })),
+                        },
+                      ];
+                    }}
+                  />
+                )}
+              <form
+                className="flex flex-wrap items-end justify-end gap-2 @lg/native-composer:flex-nowrap"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  if (!busy && text.trim())
+                    void run({ kind: "send", text, expectedHead: head });
+                }}
+              >
+                <textarea
+                  aria-label={inbox.write}
+                  placeholder={inbox.write}
+                  value={text}
+                  onChange={(event) => setText(event.target.value)}
+                  rows={2}
+                  maxLength={2000}
+                  className="w-full min-w-0 flex-none resize-none rounded-lg border border-border bg-background p-3 text-sm @lg/native-composer:w-auto @lg/native-composer:flex-1"
+                />
+                {mediaEnabled && (
+                  <>
+                    <input
+                      ref={fileInput}
+                      type="file"
+                      hidden
+                      onChange={(event) => {
+                        const file = event.target.files?.[0];
+                        event.target.value = "";
+                        if (!file || busy || uploadDraining) return;
+                        if (
+                          file.size < 1 ||
+                          file.size > NATIVE_DM_MEDIA_MAX_BYTES
+                        ) {
+                          setFailed(true);
+                          return;
+                        }
+                        void run({
+                          kind: "sendAttachment",
+                          file,
+                          expectedHead: head,
+                        });
+                      }}
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="min-h-11"
+                      disabled={busy || uploadDraining}
+                      onClick={() => fileInput.current?.click()}
+                    >
+                      {t("chat.attach")}
+                    </Button>
+                  </>
+                )}
+                <Button
+                  type="submit"
+                  className="min-h-11"
+                  disabled={busy || !text.trim()}
+                >
+                  {inbox.send}
+                </Button>
+              </form>
+              {mediaEnabled && uploadDraining && (
+                <p role="status" className="text-xs text-muted-foreground">
+                  {requiredLegacyCopy.uploadDraining}
+                </p>
+              )}
+              {mediaEnabled && (
+                <p className="text-xs text-muted-foreground">
+                  {new Intl.NumberFormat(language, {
+                    style: "unit",
+                    unit: "megabyte",
+                    unitDisplay: "short",
+                  }).format(3)}
+                </p>
+              )}
+            </section>
+          )}
+        </>
+      )}
+    </section>
+  );
+}

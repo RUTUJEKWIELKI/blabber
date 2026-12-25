@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { LocalFilePreview } from "./local-file-preview";
+import { openLocalMedia } from "./local-media-preview";
 
 afterEach(() => {vi.restoreAllMocks();vi.unstubAllGlobals();});
 const goodUrl = `blob:${window.location.origin}/37ef5274-235d-4c64-b63f-0269627ddacf`;
@@ -110,4 +111,21 @@ it("cancels the header read when a different file is chosen immediately", async 
   expect(container.querySelector("img")).toBeNull();
   expect(blob).toHaveBeenCalledTimes(1);
   expect(blob).toHaveBeenCalledWith(next);
+});
+
+it("releases a rejected URL before reporting failure, without relying on React cleanup", async () => {
+  const invalid = `blob:${window.location.origin}/file-name.png`;
+  const { release } = objectUrls(invalid);
+  const ready = vi.fn();
+  const failed = vi.fn(() => release.mock.calls.length);
+  const close = openLocalMedia(new File([png], "cover.png", { type: "image/png" }), ready, failed);
+  try {
+    await waitFor(() => expect(failed).toHaveBeenCalledOnce());
+    expect(failed).toHaveReturnedWith(1);
+    expect(release).toHaveBeenCalledWith(invalid);
+    expect(ready).not.toHaveBeenCalled();
+  } finally {
+    close();
+  }
+  expect(release).toHaveBeenCalledOnce();
 });

@@ -1,0 +1,134 @@
+/// Permanent high-water mark for a test-only conversation. A v1 preview cannot coexist after allocation.
+model NativeMlsDmV2Head {
+  conversationId String @id
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  generation Int
+  createdAt DateTime @default(now())
+  @@map("native_mls_dm_v2_head")
+}
+
+/// One immutable, fixed two-device protocol group per generation. Retain the identity on device deletion.
+model NativeMlsDmV2Generation {
+  conversationId String
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  generation Int
+  groupId String @unique
+  previousGeneration Int?
+  previousGroupId String?
+  previousRosterHash String?
+  coordinatorOwnerId String
+  coordinatorDeviceId String
+  peerOwnerId String
+  peerDeviceId String
+  rosterHash String
+  transitionReceipt String
+  requestPayload String
+  requestPayloadDigest String
+  requestTranscript String
+  requestSignature String
+  state String @default("pending")
+  epoch Int @default(0)
+  seq Int @default(0)
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+  approvals NativeMlsDmV2Approval[]
+  packages NativeMlsDmV2Package[]
+  envelopes NativeMlsDmV2Envelope[]
+  @@id([conversationId, generation])
+  @@unique([conversationId, transitionReceipt], map: "native_mls_dm_v2_generation_transition_key")
+  @@index([coordinatorDeviceId])
+  @@index([peerDeviceId])
+  @@index([coordinatorOwnerId])
+  @@index([peerOwnerId])
+  @@map("native_mls_dm_v2_generation")
+}
+
+model NativeMlsDmV2Approval {
+  conversationId String
+  generation Int
+  group NativeMlsDmV2Generation @relation(fields: [conversationId, generation], references: [conversationId, generation], onDelete: Cascade, onUpdate: Restrict)
+  deviceId String
+  action String
+  payload String
+  transcript String
+  signature String
+  @@id([conversationId, generation, deviceId, action])
+  @@map("native_mls_dm_v2_approval")
+}
+
+/// Digest registered once across both native route versions. A retained ACK is not a new claim.
+model NativeMlsDmV2Package {
+  digest String @id
+  conversationId String
+  generation Int
+  group NativeMlsDmV2Generation @relation(fields: [conversationId, generation], references: [conversationId, generation], onDelete: Cascade, onUpdate: Restrict)
+  deviceId String
+  bytes String
+  signature String
+  expiresAt DateTime
+  claimedAt DateTime?
+  @@unique([conversationId, generation])
+  @@index([deviceId])
+  @@map("native_mls_dm_v2_package")
+}
+
+model NativeMlsDmV2Envelope {
+  conversationId String
+  generation Int
+  group NativeMlsDmV2Generation @relation(fields: [conversationId, generation], references: [conversationId, generation], onDelete: Cascade, onUpdate: Restrict)
+  seq Int
+  deviceId String
+  receipt String
+  kind String
+  bytes String
+  welcome String?
+  attachmentIds String[] @default([])
+  createdAt DateTime @default(now())
+  @@id([conversationId, generation, seq])
+  // Prevent a queued receipt being accidentally reused under a different group generation.
+  @@unique([conversationId, deviceId, receipt])
+  @@map("native_mls_dm_v2_envelope")
+}
+
+model NativeMlsDmV2Challenge {
+  id String @id
+  deviceId String
+  device NativeMlsDevice @relation(fields: [deviceId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  sessionId String
+  session Session @relation(fields: [sessionId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  conversationId String
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  action String
+  origin String
+  payloadDigest String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  @@index([deviceId, expiresAt])
+  @@index([sessionId])
+  @@index([conversationId])
+  @@map("native_mls_dm_v2_challenge")
+}
+
+/// Test-only global one-use digest tombstones. Do not retain bytes or private keys here.
+model NativeMlsPackageDigest {
+  digest String @id
+  createdAt DateTime @default(now())
+  @@map("native_mls_package_digest")
+}
+
+/// Preserve a v1 predecessor's public group identity when its selected device is physically deleted.
+model NativeMlsDmV1Predecessor {
+  conversationId String @id
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  generation Int
+  groupId String @unique
+  rosterHash String
+  @@map("native_mls_dm_v1_predecessor")
+}
+
+/// Globally unique randomly generated group IDs, retained across candidate versions.
+model NativeMlsGroupId {
+  groupId String @id
+  createdAt DateTime @default(now())
+  @@map("native_mls_group_id")
+}

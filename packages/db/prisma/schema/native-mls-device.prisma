@@ -1,0 +1,50 @@
+/// Registration namespace only: these rows grant no recipient trust or room membership.
+model NativeMlsIdentity {
+  ownerId String @id
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  accountUuid String @unique @db.Uuid
+  createdAt DateTime @default(now())
+  devices NativeMlsDevice[]
+  challenges NativeMlsDeviceChallenge[]
+  @@map("native_mls_identity")
+}
+
+/// A proven device-binding signing key and a claimed MLS signature public key.
+/// Binding possession does NOT prove possession of the independent MLS key.
+/// Do not publish these candidate credentials or use them to grant MLS trust.
+model NativeMlsDevice {
+  id String @id
+  ownerId String
+  identity NativeMlsIdentity @relation(fields: [ownerId], references: [ownerId], onDelete: Cascade, onUpdate: Restrict)
+  bindingPublicKey String @unique
+  claimedMlsPublicKey String
+  createdAt DateTime @default(now())
+  revokedAt DateTime?
+  nativeMlsOperationChallenges NativeMlsOperationChallenge[]
+  nativeMlsDmV2Challenges NativeMlsDmV2Challenge[]
+  nativeMlsV3Challenges NativeMlsV3Challenge[]
+  nativeMlsPackages NativeMlsDmPackage[]
+  nativeMlsCoordinated NativeMlsDmGeneration[] @relation("NativeMlsCoordinator")
+  nativeMlsJoined NativeMlsDmGeneration[] @relation("NativeMlsPeer")
+  @@index([ownerId, revokedAt])
+  @@map("native_mls_device")
+}
+
+/// Expiring, single-use enrollment/possession proof scoped to a live account session.
+/// Device ID is reserved at enrollment (no relation to a device until proof succeeds).
+model NativeMlsDeviceChallenge {
+  id String @id
+  ownerId String
+  identity NativeMlsIdentity @relation(fields: [ownerId], references: [ownerId], onDelete: Cascade, onUpdate: Restrict)
+  sessionId String
+  session Session @relation(fields: [sessionId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  purpose String
+  deviceId String
+  bindingPublicKey String
+  origin String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  @@index([ownerId, expiresAt])
+  @@index([sessionId])
+  @@map("native_mls_device_challenge")
+}

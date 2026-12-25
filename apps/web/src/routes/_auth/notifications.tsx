@@ -1,4 +1,4 @@
-import { beginPrivateConversation } from "@/lib/e2ee/private-entry";
+import { beginPrivateConversation, nativeRequiredCreationInput } from "@/lib/e2ee/private-entry";
 import { useMediaQuery } from "@blabber/ui/components/overlay";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@blabber/ui/components/dropdown-menu";
 import { Select } from "@blabber/ui/components/select";
@@ -90,7 +90,7 @@ function NotificationActions({ actor, showFollowBack, compact, markRead, marking
       onError: (error: unknown) => toast.error(tError(error)),
     }),
   );
-  const messageActor = () => beginPrivateConversation(() => createDm.mutate({ userId: actor.id }));
+  const messageActor = () => beginPrivateConversation(() => createDm.mutate({ userId: actor.id, ...nativeRequiredCreationInput() }));
   const canFollow = showFollowBack && profile.data && !profile.data.isSelf && !profile.data.isFollowing;
   if (compact) return (
     <DropdownMenu>

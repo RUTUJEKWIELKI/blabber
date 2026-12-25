@@ -33,3 +33,19 @@ test("a local subscriber only sees a history invalidation hint", () => {
   assert.deepEqual(seen[0]?.payload, { messageId: dto.id });
   assert.ok(!JSON.stringify(seen).includes(secret));
 });
+
+
+test("native MLS wakeups never carry a conversation, sender, ciphertext or application payload", () => {
+  const id = "00000000-0000-4000-8000-000000000001";
+  const raw = { type: "native-mls-hint", id, conversationId: secret, userId: secret,
+    message: dto, payload: { ciphertext: secret, attachmentId: secret }, extra: secret };
+  assert.deepEqual(realtimeWireEvent(raw), { type: "native-mls-hint", id });
+  assert.deepEqual(realtimeWireEvent({ ...raw, id: secret }), { type: "native-mls-hint" });
+  initRealtimeRedis({});
+  const seen: RealtimeEvent[] = [], outsider: RealtimeEvent[] = [];
+  const stop = subscribe("recipient", event => seen.push(event));
+  const stopOther = subscribe("outsider", event => outsider.push(event));
+  try { publish(["recipient"], raw); } finally { stop(); stopOther(); }
+  assert.deepEqual(seen, [{ type: "native-mls-hint", id }]);
+  assert.deepEqual(outsider, []);
+});

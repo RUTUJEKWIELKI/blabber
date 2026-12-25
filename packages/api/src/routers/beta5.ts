@@ -392,7 +392,7 @@ export const beta5Router = router({
           orderBy: { createdAt: "desc" }, take: 200,
         }).catch(() => []) : [],
         !parsed.fromUsername && want("channels") ? db(c).conversation.findMany({
-          where: { type: "channel", isPublic: true },
+          where: { type: "channel", isPublic: true, plaintextWritesClosed: false },
           select: { id: true, name: true, description: true, imageUrl: true, createdAt: true },
           orderBy: { createdAt: "desc" }, take: 200,
         }).catch(() => []) : [],

@@ -12,10 +12,12 @@ import {
   Outlet,
   createRootRouteWithContext,
   useRouter,
+  useRouterState,
   useLocation,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
 import { MaintenanceGate } from "@/components/maintenance";
+import Loader from "@/components/loader";
 import { StepUpDialogHost } from "@/components/step-up-dialog";
 import { AnnouncementBanner } from "@/components/admin/announcement-banner";
 import { Beta7Chrome } from "@/components/beta7/chrome";
@@ -25,6 +27,7 @@ import { I18nProvider, translate, useI18n } from "@/lib/i18n";
 import { applyStoredPreferences, getLanguage } from "@/lib/preferences";
 import { staticTitleKeyForPath } from "@/lib/route-transition";
 import type { trpc } from "@/utils/trpc";
+import { enforceSecureDocumentBoundary } from "@/lib/e2ee/document-boundary";
 
 
 export interface RouterAppContext {
@@ -34,6 +37,12 @@ export interface RouterAppContext {
 
 export const Route = createRootRouteWithContext<RouterAppContext>()({
   component: RootComponent,
+  beforeLoad: ({location,cause}) => enforceSecureDocumentBoundary({location,cause}),
+  // The synchronous document guard makes Root a loading boundary too. On
+  // first protected entry the router may present that boundary before its
+  // _auth child; never leave an empty document while auth is pending.
+  pendingMs: 0,
+  pendingComponent: RootPendingComponent,
   notFoundComponent: NotFoundComponent,
   errorComponent: RootErrorComponent,
   head: ({ matches }) => {
@@ -65,6 +74,11 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
     };
   },
 });
+
+function RootPendingComponent() {
+  const sessionCheck = useRouterState({select: state => state.matches.some(match => match.routeId === "/_auth" && match.status === "pending")});
+  return <main className="mx-auto w-full max-w-3xl bg-background px-4 text-foreground sm:px-6"><Loader sessionCheck={sessionCheck} embedded /></main>;
+}
 
 function RootComponent() {
   const identityInteraction = useLocation({ select: ({ pathname }) => /^\/identity(?:\/|$)/.test(pathname) });

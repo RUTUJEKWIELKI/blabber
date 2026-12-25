@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { TRPCError } from "@trpc/server";
+import { effectivePlaintextClosed } from "../lib/native-private-chat";
 import { z } from "zod";
 
 import { protectedProcedure, router } from "../index";
@@ -423,6 +424,7 @@ export const liveRouter = router({
     }
     const conversation = await ctx.db.conversation.findUnique({ where: { id: input.conversationId } });
     if (!conversation) throw notFound("conversation");
+    if (await effectivePlaintextClosed(ctx.db, conversation.id, conversation.plaintextWritesClosed)) throw new TRPCError({ code: "PRECONDITION_FAILED" });
     const member = await ctx.db.conversationParticipant.findUnique({
       where: { conversationId_userId: { conversationId: conversation.id, userId: me(ctx) } },
     });

@@ -8,7 +8,13 @@ import Loader from "./components/loader";
 import { routeTree } from "./routeTree.gen";
 import { queryClient, trpc } from "./utils/trpc";
 import { initWebVitals } from "./lib/web-vitals";
+import { nativeDmBuild } from "./lib/e2ee/native-dm-config";
+import { nativeWorkerDocumentUncontrolled } from "./lib/e2ee/native-worker-document";
 import { securePilotBuild } from "./lib/e2ee/pilot-config";
+
+// Observe control from native document boot, not only after navigating to a
+// crypto panel. An explicit retirement requires a fresh document.
+if (nativeDmBuild) nativeWorkerDocumentUncontrolled();
 
 const router = createRouter({
   routeTree,
@@ -43,7 +49,7 @@ if (!rootElement.innerHTML) {
 
 // A configured collector and a current choice on this browser are both required.
 // Do not install optional measurement observers in an experimental encrypted build.
-if (import.meta.env.PROD && !securePilotBuild) {
+if (import.meta.env.PROD && !securePilotBuild && !nativeDmBuild) {
   initWebVitals(import.meta.env.VITE_WEB_VITALS_ENDPOINT as string | undefined,
     (sync) => router.subscribe("onResolved", sync));
 }
@@ -52,8 +58,9 @@ if (import.meta.env.PROD && !securePilotBuild) {
 // server and HMR are never served stale assets.
 // Experimental encrypted inbox runs on an isolated fresh staging origin.
 // Do not install a worker or telemetry in that build. An older active worker
-// is detected by the secure route; we never silently unregister another app.
-if (import.meta.env.PROD && !securePilotBuild && "serviceWorker" in navigator) {
+// is detected by the secure route. The explicit first-party retirement
+// action is separate from application boot and never registers a worker.
+if (import.meta.env.PROD && !securePilotBuild && !nativeDmBuild && "serviceWorker" in navigator) {
   window.addEventListener("load", () => {
     navigator.serviceWorker.register("/sw.js").catch(() => {
       // Offline support is progressive enhancement; the app works without it.

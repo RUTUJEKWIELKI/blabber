@@ -25,6 +25,7 @@ export type ChatParticipant = {
   image: string | null;
   nickname?: string | null;
   role?: string | null;
+  status?: string | null;
   lastReadAt?: string | null;
 };
 
@@ -35,6 +36,10 @@ export type ConversationSummary = {
   imageUrl: string | null;
   isPublic?: boolean;
   plaintextWritesClosed?: boolean;
+  /** Stable server-owned transport; never derived from rollout flags. */
+  transport?: "legacy" | "matrix" | "native" | "native-required" | "native-policy-required";
+  /** Effective global freeze precedes the physical irreversible marker. */
+  nativePolicyConverted?: boolean;
   legacyArchiveVisible?: boolean;
   unreadCount: number;
   lastMessage: {
@@ -59,6 +64,8 @@ export type ConversationSummary = {
 };
 
 export type ConversationDetail = ConversationSummary & {
+  /** Authenticated display hint only; never authorizes V3 device enrollment. */
+  nativeWide16Available?: true;
   description?: string | null;
   announcement?: string | null;
   disappearingSeconds?: number | null;
@@ -186,6 +193,7 @@ const EVENT_TYPES = [
   "channel-comment",
   "post-published",
   "notifications-changed",
+  "native-mls-hint",
 ];
 
 const realtimeHub = createRealtimeHub({

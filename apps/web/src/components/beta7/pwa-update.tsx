@@ -1,20 +1,22 @@
 import { useEffect, useRef, useState } from "react";
 
 import { useI18n } from "@/lib/i18n";
+import { nativeDmBuild } from "@/lib/e2ee/native-dm-config";
+import { securePilotBuild } from "@/lib/e2ee/pilot-config";
 
 /**
  * PWA update prompt (Etap Beta 7). The service worker no longer calls
  * skipWaiting on install; a waiting worker surfaces here and only takes
  * over when the user reloads, so a deploy never swaps assets mid-session.
  */
-export function PwaUpdatePrompt() {
+export function PwaUpdatePrompt({ deferred = false }: { deferred?: boolean } = {}) {
   const { t } = useI18n();
   const [waiting, setWaiting] = useState<ServiceWorker | null>(null);
   const [dismissed, setDismissed] = useState(false);
   const reloading = useRef(false);
 
   useEffect(() => {
-    if (!("serviceWorker" in navigator)) return;
+    if (nativeDmBuild || securePilotBuild || !("serviceWorker" in navigator)) return;
     let registration: ServiceWorkerRegistration | undefined;
     let interval: number | undefined;
 
@@ -51,7 +53,8 @@ export function PwaUpdatePrompt() {
     };
   }, []);
 
-  if (!waiting || dismissed) return null;
+  // Keep tracking the waiting worker, but never interrupt a protected form.
+  if (nativeDmBuild || securePilotBuild || !waiting || dismissed || deferred) return null;
 
   return (
     <aside

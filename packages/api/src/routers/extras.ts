@@ -662,7 +662,7 @@ export const extrasRouter = router({
     // Groups/channels: public ones I'm not already in, matched by name/
     // description mentioning a slug or by members sharing interests.
     const conversations = await db.conversation.findMany({
-      where: { type: { in: ["group", "channel"] }, isPublic: true },
+      where: { type: { in: ["group", "channel"] }, isPublic: true, plaintextWritesClosed: false },
       select: { id: true, type: true, name: true, description: true, imageUrl: true },
       orderBy: { createdAt: "desc" },
       take: 100,

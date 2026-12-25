@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "packages": [
+    {
+      "name": "@wireapp/core-crypto",
+      "version": "12.0.0",
+      "source": "https://github.com/wireapp/core-crypto",
+      "tag": "v12.0.0",
+      "commit": "287de65b32dbfbb4e3d1e4e35d51daa21559c28d",
+      "integrity": "sha512-0wlznYZxVlaCcJYN6ABjgsNUCehm2lOAAairQ0gp02HrYhJ5xjOgATwk/jB0O8M2/ztOgtClGhFG4ZMgPWiXMA==",
+      "licenseFile": "wire-core-crypto-GPL-3.0.txt",
+      "licenseSha256": "198fa22b0f276c8810470fbb3cec7fac6fb48473092daeb150668c1610a7f52f",
+      "executableSha256": {
+        "dist/core_crypto_ffi.wasm": "88fd5eea4c38d5c3811d1fc7a77cbdad4b7300afc20c6f1b8d3689aaf5992d26",
+        "dist/corecrypto.js": "48bcdea2fb83c786d5c6dbbd3a9a2f034c91b9cf8f793ed27881f37071ee91e8",
+        "dist/worker.js": "c424aa7ee550ec1a57b0216927d5e60d5e9cb74a992c38d2b8a438c5f0341356"
+      }
+    },
+    {
+      "name": "age-encryption",
+      "version": "0.4.0",
+      "source": "https://github.com/FiloSottile/typage",
+      "tag": "v0.4.0",
+      "commit": "407bc3a200dba32600ae1d3f0efd8aa171b37c41",
+      "integrity": "sha512-lFC6t/wbMgCUxViNJH20ew7Arzobw/iSNHQUE3mlcQMqo5spdLY0/rWgeeERIAnfOZ/TAc4+nAGjGlClEEFTrg==",
+      "licenseFile": "age-encryption-BSD-3-Clause.txt",
+      "licenseSha256": "7a35097cb3513b9be9944396b920fe21cdd46f2d59d1f9aa494de45b943ca9af",
+      "executableSha256": {
+        "dist/armor.js": "84274059958403ac4c61cc44d4a6298870773ca6c32196929a1d3fe7d1ed0ac4",
+        "dist/cbor.js": "b6d8af0737b8705661ee97633c3f7e7a97f63991f0b5adac58794bc48931d39c",
+        "dist/format.js": "b23c05d440e3cb18a4db25ebd223ec5c6e4884a9000c5c93a7692c1934ee6d31",
+        "dist/index.js": "3cb5571e3cfc03defe375aeb2e0204668c274da4ce0a95884a2aea7497317d7f",
+        "dist/io.js": "ed0815a0a8f171efda81dc74849093c42368ac0fade3b4a56f22718bff262c6d",
+        "dist/recipients.js": "5cb6e94d4ecda21336abe9ca0bd2aa2de78231ca52c2778a39ebb0835d5aca4f",
+        "dist/stream.js": "ebde69ab8a2ba06a505b1b2fbd52e515a57f2d48d8a2c2aba23ff52fcc884a60",
+        "dist/webauthn.js": "2d197f56616ba056bc25c89132e537375953bb39d30089d7e154dca0c1494141",
+        "dist/x25519.js": "6d40040e713b5d050b2c52a139e915e3b50792f29034a68c15014b8dfebc7774"
+      }
+    }
+  ]
+}

@@ -4,6 +4,9 @@ import { varlockVitePlugin } from "@varlock/vite-integration";
 import react from "@vitejs/plugin-react";
 import { defineConfig, loadEnv } from "vite";
 import { DEFAULT_OG_IMAGE_PATH } from "./src/lib/social-image";
+import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import { INERT_NATIVE_PREVIEW_WORKER, nativeBuildGate, nativePreviewDeploymentOrigin } from "./native-preview-build";
 
 function staticSocialImage(serverUrl: string | undefined) {
   const configured = serverUrl ? URL.parse(serverUrl) : null;
@@ -17,6 +20,7 @@ function staticSocialImage(serverUrl: string | undefined) {
 
 let webMode = "production";
 let webRoot = process.cwd();
+let nativeBuild: "off" | "local" | "preview" = "off";
 
 export default defineConfig({
   server: {
@@ -57,6 +61,54 @@ export default defineConfig({
         const image = staticSocialImage(process.env.VITE_SERVER_URL ?? env.VITE_SERVER_URL);
         // Only a parsed, origin-relative HTTPS/HTTP URL enters the raw head.
         return html.replaceAll("__INCOMMON_OG_IMAGE__", image);
+      },
+    },
+    {
+      name: "incommon-native-crypto-off-build-guard",
+      apply: "build",
+      config(config, { mode }) {
+        const env = { ...loadEnv(mode, config.root ?? process.cwd(), "VITE_"), ...process.env };
+        // Embed the actual deployment system URL, not a mutable public env
+        // fallback or a production API origin. The full gate below validates
+        // all flags and rejects invalid metadata before build output.
+        return { define: { __INCOMMON_NATIVE_PREVIEW_ORIGIN__: JSON.stringify(
+          env.VITE_E2EE_NATIVE_MLS_PREVIEW_PILOT === "true" ? nativePreviewDeploymentOrigin(env) ?? "" : "",
+        ) } };
+      },
+      configResolved(config) {
+        const env = loadEnv(config.mode, config.root, "VITE_");
+        nativeBuild = nativeBuildGate({ ...env, ...process.env }, config.isProduction);
+      },
+      generateBundle(_options, bundle) {
+        // The build-gate calculation precedes all output. The scoped hosted
+        // preview must never publish an active app-shell service worker.
+        if (nativeBuild === "preview") {
+          this.emitFile({ type: "asset", fileName: "sw.js", source: INERT_NATIVE_PREVIEW_WORKER });
+          return;
+        }
+        if (nativeBuild === "local") return;
+        // Catch an accidental eager import through ordinary Messages.
+        // An OFF build must not ship executable native cryptography.
+        for (const [filename, item] of Object.entries(bundle)) {
+          if (/core_crypto_ffi/i.test(filename)) {
+            this.error("Native MLS WASM included in a disabled-pilot build");
+          }
+          if (item.type !== "chunk") continue;
+          for (const moduleId of Object.keys(item.modules)) {
+            if (/(?:\/@wireapp\/core-crypto\/|\/age-encryption\/)/.test(moduleId)) {
+              this.error("Native MLS or archive implementation included in a disabled-pilot build");
+            }
+          }
+        }
+      },
+      async writeBundle(options) {
+        if (nativeBuild !== "preview") return;
+        // Vite copies public assets too. Verify the actual generated worker
+        // file, not just Rollup metadata; an unexpected overwrite aborts.
+        const artifact = resolve(webRoot, options.dir ?? "dist", "sw.js");
+        if (await readFile(artifact, "utf8") !== INERT_NATIVE_PREVIEW_WORKER) {
+          this.error("Native MLS preview emitted a non-inert service worker");
+        }
       },
     },
     varlockVitePlugin({ ssrInjectMode: "auto-load" }),

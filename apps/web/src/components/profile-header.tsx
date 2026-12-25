@@ -1,4 +1,4 @@
-import { beginPrivateConversation } from "@/lib/e2ee/private-entry";
+import { beginPrivateConversation, nativeRequiredCreationInput } from "@/lib/e2ee/private-entry";
 import { Button, IconButton, buttonVariants } from "@blabber/ui/components/button";
 import { cn } from "@blabber/ui/lib/utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -136,7 +136,7 @@ function MessageButton({ profile }: { profile: Profile }) {
       size="sm"
       title={t("chat.messageAction")}
       disabled={createDm.isPending}
-      onClick={() => beginPrivateConversation(() => createDm.mutate({ userId: profile.id }))}
+      onClick={() => beginPrivateConversation(() => createDm.mutate({ userId: profile.id, ...nativeRequiredCreationInput() }))}
       className="min-w-11 px-2 @md:px-4"
     >
       <MessageCircle className="size-4" aria-hidden="true" />

@@ -1,0 +1,50 @@
+/// Immutable native transport selection and historical plaintext audience.
+/// Later native generations never modify this first closed boundary.
+model NativeMlsCutover {
+  conversationId String @id
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  generation Int
+  groupId String
+  rosterHash String
+  groupStateTag String
+  archiveMemberIds String[]
+  archiveClosedAt DateTime
+  activationDeviceIds String[]
+  activationReceiptIds String[]
+  @@map("native_mls_cutover")
+}
+
+/// Separate signed irreversible closure intent. Pending proofs expire and can
+/// be explicitly replaced; the finalized set is immutable after closure.
+model NativeMlsCutoverApproval {
+  conversationId String
+  generation Int
+  deviceId String
+  member NativeMlsV3Member @relation(fields: [conversationId, generation, deviceId], references: [conversationId, generation, deviceId], onDelete: Cascade, onUpdate: Restrict, map: "native_cutover_approval_member_fkey")
+  ownerId String
+  sessionId String
+  receipt String
+  groupStateTag String
+  payload String
+  transcript String
+  signature String
+  approvedAt DateTime
+  expiresAt DateTime
+  invalidatedAt DateTime?
+  @@id([conversationId, generation, deviceId])
+  @@map("native_mls_cutover_approval")
+}
+
+/// One-way receipt tombstones prevent old pending approval receipts from
+/// becoming fresh intent after expiration, session replacement or reapproval.
+model NativeMlsCutoverReceipt {
+  conversationId String
+  generation Int
+  receipt String
+  deviceId String
+  member NativeMlsV3Member @relation(fields: [conversationId, generation, deviceId], references: [conversationId, generation, deviceId], onDelete: Cascade, onUpdate: Restrict, map: "native_cutover_receipt_member_fkey")
+  createdAt DateTime @default(now())
+  @@id([conversationId, generation, receipt])
+  @@index([conversationId, generation, deviceId], map: "native_cutover_receipt_member_idx")
+  @@map("native_mls_cutover_receipt")
+}

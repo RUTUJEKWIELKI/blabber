@@ -4,6 +4,12 @@
 // config that @blabber/api reads directly. See docs/uploads.md.
 import "dotenv/config";
 
+import { nativeMlsDevicePilotOrigin, registerNativeMlsDevicePilot } from "./native-mls-device";
+import { nativeMlsHistoryArchivePilotEnabled, registerNativeMlsHistoryArchive } from "./native-mls-history-archive";
+import { registerNativeMlsDmPilot } from "./native-mls-dm";
+import { nativeMlsDmV2PilotEnabled, registerNativeMlsDmV2Pilot } from "./native-mls-dm-v2";
+import { nativeMlsMediaV2Store, nativeMlsMediaV3Store, registerNativeMlsMediaV2, registerNativeMlsMediaV3 } from "./native-mls-media";
+import { nativeMlsWide16PilotEnabled, nativeMlsDmV3PilotEnabled, nativeMlsCutoverPilotEnabled, registerNativeMlsDmV3Pilot } from "./native-mls-dm-v3";
 import { parseOrigins } from "@blabber/auth";
 import { fastifyTrustProxy, resolveClientIp } from "@blabber/api/lib/client-ip";
 import { isPublicInvitePreviewCurrent, readInvitePreviewMetadata, readPublicInvitePreview } from "@blabber/api/lib/public-invite-preview";
@@ -26,7 +32,7 @@ import { registerBotOAuthRoutes } from "./bot-oauth";
 import { registerBotTokenExposureRoute } from "./bot-token-exposure";
 import { createContext } from "./context";
 import { registerEmbedRoutes } from "./embed";
-import { authOrigin, ENV, webOrigins } from "./env.server";
+import { authOrigin, ENV, webOrigins, nativeMlsPreviewAdmission } from "./env.server";
 import { negotiateLanguage, translateServer } from "./i18n";
 import { registerIdentityManagement } from "./identity-management";
 import { authRequestHeaders, copyAuthResponseHeaders, registerIdentityTransport } from "./identity-transport";
@@ -61,7 +67,7 @@ const baseCorsConfig = {
     callback(null, isAllowedOrigin(origin));
   },
   methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-  allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With", "X-Identity-Consent"],
+  allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With", "X-Identity-Consent", "X-Incommon-Native-Media-Proof"],
   credentials: true,
   maxAge: 86400,
 };
@@ -110,6 +116,54 @@ if (secureInboxRelay) registerSecureInbox(fastify, {
     return current ? { userId: current.user.id, sessionId: current.session.id, sessionCreatedAt: current.session.createdAt } : null;
   },
 });
+
+// Device registration is a separate, non-production-only candidate namespace.
+const nativeDeviceOrigin = nativeMlsDevicePilotOrigin(process.env, configuredOrigins, nativeMlsPreviewAdmission);
+if (nativeDeviceOrigin) registerNativeMlsDevicePilot(fastify, {
+  db, origin: nativeDeviceOrigin,
+  session: async req => {
+    const current = await auth.api.getSession({ headers: fromNodeHeaders(req.headers), query: { disableCookieCache: true } });
+    return current ? { userId: current.user.id, sessionId: current.session.id } : null;
+  },
+});
+
+if (nativeDeviceOrigin && !nativeMlsPreviewAdmission && process.env.E2EE_NATIVE_MLS_DM_PILOT === "true") registerNativeMlsDmPilot(fastify, {
+  db, origin: nativeDeviceOrigin,
+  session: async req => {
+    const current = await auth.api.getSession({ headers: fromNodeHeaders(req.headers), query: { disableCookieCache: true } });
+    return current ? { userId: current.user.id, sessionId: current.session.id } : null;
+  },
+});
+
+const mediaStorageV2=nativeMlsMediaV2Store(process.env,nativeDeviceOrigin);
+const mediaStorageV3=nativeMlsMediaV3Store(process.env,nativeDeviceOrigin);
+if (nativeDeviceOrigin && !nativeMlsPreviewAdmission && nativeMlsDmV2PilotEnabled(process.env, nativeDeviceOrigin)) {
+  const nativeOptions={db,origin:nativeDeviceOrigin,
+    session: async (req: import("fastify").FastifyRequest) => {
+      const current = await auth.api.getSession({ headers: fromNodeHeaders(req.headers), query: { disableCookieCache: true } });
+      return current ? { userId: current.user.id, sessionId: current.session.id } : null;
+    }};
+  registerNativeMlsDmV2Pilot(fastify,{...nativeOptions,mediaEnabled:!!mediaStorageV2});
+  if(mediaStorageV2) registerNativeMlsMediaV2(fastify,{...nativeOptions,storage:mediaStorageV2,reap:process.env.WORKER_DISABLED!=="true"});
+}
+
+if (nativeDeviceOrigin && nativeMlsHistoryArchivePilotEnabled(process.env, nativeDeviceOrigin)) registerNativeMlsHistoryArchive(fastify, {
+  db, origin: nativeDeviceOrigin,
+  session: async req => {
+    const current = await auth.api.getSession({ headers: fromNodeHeaders(req.headers), query: { disableCookieCache: true } });
+    return current ? { userId: current.user.id, sessionId: current.session.id } : null;
+  },
+});
+
+if (nativeDeviceOrigin && nativeMlsDmV3PilotEnabled(process.env, nativeDeviceOrigin, nativeMlsPreviewAdmission)) {
+  const nativeOptions={db,origin:nativeDeviceOrigin,wide16Enabled:nativeMlsWide16PilotEnabled(process.env,nativeDeviceOrigin),
+    session: async (req:import("fastify").FastifyRequest) => {
+      const current = await auth.api.getSession({ headers: fromNodeHeaders(req.headers), query: { disableCookieCache: true } });
+      return current ? { userId: current.user.id, sessionId: current.session.id } : null;
+    }};
+  registerNativeMlsDmV3Pilot(fastify,{...nativeOptions,mediaEnabled:!!mediaStorageV3,cutoverEnabled:nativeMlsCutoverPilotEnabled(process.env,nativeDeviceOrigin)});
+  if(mediaStorageV3)registerNativeMlsMediaV3(fastify,{...nativeOptions,storage:mediaStorageV3,reap:!mediaStorageV2&&process.env.WORKER_DISABLED!=="true"});
+}
 
 registerBotInbox(fastify, db);
 registerBotTokenExposureRoute(fastify, { db, secret: process.env.BOT_TOKEN_EXPOSURE_RELAY_SECRET });

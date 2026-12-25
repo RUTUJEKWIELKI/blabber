@@ -295,6 +295,20 @@ model Conversation {
   /// One-way fence for legacy writers, not an E2EE capability or claim.
   plaintextWritesClosed Boolean @default(false)
   secureConversation SecureConversation?
+  nativeMlsDmGeneration NativeMlsDmGeneration?
+  nativeMlsOperationChallenges NativeMlsOperationChallenge[]
+  nativeMlsDmV1Predecessor NativeMlsDmV1Predecessor?
+  nativeMlsDmV2Head NativeMlsDmV2Head?
+  nativeMlsDmV2Generations NativeMlsDmV2Generation[]
+  nativeMlsDmV2Challenges NativeMlsDmV2Challenge[]
+  nativeMlsV3Head NativeMlsV3Head?
+  nativeMlsCutover NativeMlsCutover?
+  nativeMlsRequired NativeMlsRequired?
+  nativeMlsExistingRequired NativeMlsExistingRequired?
+  /// Immutable database-populated creation witness, never a client attribute.
+  nativeMlsCreationWitness String?
+  nativeMlsV3Generations NativeMlsV3Generation[]
+  nativeMlsV3Challenges NativeMlsV3Challenge[]
   legacyChatUploadUntil DateTime?
   id                  String    @id @default(cuid())
   // dm | group | channel
@@ -386,6 +400,7 @@ model Message {
   viewCount       Int       @default(0)
   reactions       MessageReaction[]
   favorites       FavoriteMessage[]
+  nativeMlsCanceledSchedule NativeMlsCanceledSchedule?
   createdAt       DateTime  @default(now())
 
   @@index([conversationId, createdAt])

@@ -1,0 +1,9 @@
+{
+  "dependencies": {
+    "@wireapp/core-crypto": "12.0.0",
+    "playwright-core": "1.58.2",
+    "vite": "8.4.4"
+  },
+  "name": "incommon-native-mls-browser",
+  "private": true
+}

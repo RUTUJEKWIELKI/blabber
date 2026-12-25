@@ -1,0 +1,152 @@
+name: Native MLS cutover browser fixture
+
+on:
+  pull_request:
+    paths:
+      - "apps/server/**"
+      - "apps/web/**"
+      - "packages/api/**"
+      - "packages/auth/**"
+      - "packages/db/**"
+      - "packages/ui/**"
+      - "scripts/native-mls-local-browser.sh"
+      - "scripts/native-mls-https-loopback.mjs"
+      - "scripts/native-mls-media-storage-fixture.mjs"
+      - "scripts/check-native-mls-dependencies.mjs"
+      - "scripts/native-mls-release-preflight.mjs"
+      - "scripts/native-mls-release-preflight.pg.test.mjs"
+      - "scripts/native-mls-hosted-boundary.browser.test.mjs"
+      - "scripts/native-mls-preview-build.test.mjs"
+      - "vercel.json"
+      - "docs/third-party/native-mls/**"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/native-mls-cutover.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  disposable-browser:
+    name: Native MLS browser (${{ matrix.mode }})
+    strategy:
+      fail-fast: false
+      matrix:
+        # Each mode needs its own fresh runner/network namespace. A just-closed
+        # fixture can otherwise leave port 3001 in use until TCP teardown.
+        mode: [cutover, required, existing, wide16, https]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      CI: "true"
+      NODE_ENV: test
+      VARLOCK_TELEMETRY_DISABLED: "1"
+      CHECKPOINT_DISABLE: "1"
+      DO_NOT_TRACK: "1"
+      # Synthetic generation-only URL; the guarded runner builds its own
+      # random-password local PostgreSQL cluster on a separate port.
+      DATABASE_URL: postgresql://blabber:fixture-unused@127.0.0.1:38319/blabber_test?schema=public
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Verify the pinned native cryptography dependencies
+        run: node scripts/check-native-mls-dependencies.mjs
+      - run: pnpm run db:generate
+      - name: Install local browser and PostgreSQL test executables
+        run: |
+          # Use the exact isolated PG16.16 binary exercised by the local
+          # acceptance fixture. Do not rely on the runner's distro PG version
+          # or apt repository (ubuntu-latest no longer had postgresql-16).
+          fixture="$(mktemp -d "$RUNNER_TEMP/native-pg.XXXXXX")"
+          npm pack @embedded-postgres/linux-x64@16.16.0-beta.19 --ignore-scripts --silent --pack-destination "$fixture"
+          archive="$fixture/embedded-postgres-linux-x64-16.16.0-beta.19.tgz"
+          echo "33382bdef1076290dd1213b7b66711c9dddb7ccaba5ed78eead0a967e9dd43d1  $archive" | sha256sum --check --status
+          tar -xzf "$archive" -C "$fixture"
+          # npm skips package lifecycle scripts for the checksum-pinned archive.
+          # Restore the relative shared-library links explicitly before running
+          # any PostgreSQL executable (otherwise initdb exits 127).
+          node "$fixture/package/scripts/hydrate-symlinks.js"
+          test -x "$fixture/package/native/bin/initdb"
+          for executable in initdb postgres pg_ctl; do
+            LD_LIBRARY_PATH="$fixture/package/native/lib" "$fixture/package/native/bin/$executable" --version
+          done
+          test -f "$PWD/node_modules/.pnpm/postgres@3.4.7/node_modules/postgres/src/index.js"
+          {
+            echo "NATIVE_MLS_PG_BIN_DIR=$fixture/package/native/bin"
+            echo "NATIVE_MLS_PG_LIB_DIR=$fixture/package/native/lib"
+            echo "NATIVE_MLS_POSTGRES_MODULE=$PWD/node_modules/.pnpm/postgres@3.4.7/node_modules/postgres/src/index.js"
+          } >> "$GITHUB_ENV"
+          pnpm exec playwright install --with-deps chromium
+      - name: Verify isolated Preview build and disabled-flag artifacts
+        if: matrix.mode == 'cutover'
+        env:
+          RUN_NATIVE_MLS_PREVIEW_BUILD_TEST: "1"
+        run: node --test scripts/native-mls-preview-build.test.mjs
+      - name: Verify the read-only migration preflight on disposable PostgreSQL
+        if: matrix.mode == 'cutover'
+        env:
+          RUN_NATIVE_MLS_PREFLIGHT_PG: "1"
+          RUN_NATIVE_MLS_PREFLIGHT_CLI: "1"
+        run: node --test scripts/native-mls-release-preflight.pg.test.mjs
+      - name: Verify ordinary HTTPS policy and service-worker boundaries in Chromium
+        if: matrix.mode == 'cutover'
+        env:
+          RUN_NATIVE_MLS_HTTPS_BOUNDARY: "1"
+        run: node --test scripts/native-mls-hosted-boundary.browser.test.mjs
+      - name: Verify native cutover from ordinary Messages across real browsers
+        if: matrix.mode == 'cutover'
+        run: |
+          chromium_path="$(node --input-type=module -e 'import { chromium } from "@playwright/test"; console.log(chromium.executablePath())')"
+          test -x "$chromium_path"
+          NATIVE_MLS_LOCAL_SMOKE=1 \
+          NATIVE_MLS_LOCAL_CUTOVER_SMOKE=1 \
+          NATIVE_MLS_PG_BIN_DIR="$NATIVE_MLS_PG_BIN_DIR" \
+          NATIVE_MLS_PG_LIB_DIR="$NATIVE_MLS_PG_LIB_DIR" \
+          NATIVE_MLS_POSTGRES_MODULE="$NATIVE_MLS_POSTGRES_MODULE" \
+          NATIVE_MLS_CHROMIUM_PATH="$chromium_path" \
+          bash scripts/native-mls-local-browser.sh
+      - name: Verify native-required private creation and legacy continuity
+        if: matrix.mode == 'required'
+        run: |
+          chromium_path="$(node --input-type=module -e 'import { chromium } from "@playwright/test"; console.log(chromium.executablePath())')"
+          test -x "$chromium_path"
+          NATIVE_MLS_LOCAL_SMOKE=1 \
+          NATIVE_MLS_LOCAL_REQUIRED_SMOKE=1 \
+          NATIVE_MLS_PG_BIN_DIR="$NATIVE_MLS_PG_BIN_DIR" \
+          NATIVE_MLS_PG_LIB_DIR="$NATIVE_MLS_PG_LIB_DIR" \
+          NATIVE_MLS_POSTGRES_MODULE="$NATIVE_MLS_POSTGRES_MODULE" \
+          NATIVE_MLS_CHROMIUM_PATH="$chromium_path" \
+          bash scripts/native-mls-local-browser.sh
+      - name: Verify built HTTPS native document, previous worker retirement and flags-OFF restart
+        if: matrix.mode == 'https'
+        run: |
+          chromium_path="$(node --input-type=module -e 'import { chromium } from "@playwright/test"; console.log(chromium.executablePath())')"
+          test -x "$chromium_path"
+          NATIVE_MLS_LOCAL_SMOKE=1 \
+          NATIVE_MLS_LOCAL_REQUIRED_SMOKE=1 \
+          NATIVE_MLS_LOCAL_HTTPS_SMOKE=1 \
+          NATIVE_MLS_PG_BIN_DIR="$NATIVE_MLS_PG_BIN_DIR" \
+          NATIVE_MLS_PG_LIB_DIR="$NATIVE_MLS_PG_LIB_DIR" \
+          NATIVE_MLS_POSTGRES_MODULE="$NATIVE_MLS_POSTGRES_MODULE" \
+          NATIVE_MLS_CHROMIUM_PATH="$chromium_path" \
+          bash scripts/native-mls-local-browser.sh
+      - name: Verify native-existing policy or its 16-device converted-group fixture
+        if: matrix.mode == 'existing' || matrix.mode == 'wide16'
+        run: |
+          chromium_path="$(node --input-type=module -e 'import { chromium } from "@playwright/test"; console.log(chromium.executablePath())')"
+          test -x "$chromium_path"
+          NATIVE_MLS_LOCAL_SMOKE=1 \
+          NATIVE_MLS_LOCAL_WIDE16_SMOKE="${{ matrix.mode == 'wide16' && '1' || '0' }}" \
+          NATIVE_MLS_LOCAL_EXISTING_SMOKE=1 \
+          NATIVE_MLS_PG_BIN_DIR="$NATIVE_MLS_PG_BIN_DIR" \
+          NATIVE_MLS_PG_LIB_DIR="$NATIVE_MLS_PG_LIB_DIR" \
+          NATIVE_MLS_POSTGRES_MODULE="$NATIVE_MLS_POSTGRES_MODULE" \
+          NATIVE_MLS_CHROMIUM_PATH="$chromium_path" \
+          bash scripts/native-mls-local-browser.sh

@@ -260,6 +260,47 @@ jobs:
           RUN_BOUND_INBOX_PG: "fixture"
         run: node --import tsx --import ../../packages/db/test/local-postgres.mjs --test src/secure-inbox.pg.test.ts
 
+      - name: Native MLS candidate device proof against local PostgreSQL
+        working-directory: apps/server
+        env:
+          RUN_NATIVE_MLS_DEVICE_PG: "1"
+        run: node --import tsx --import ../../packages/db/test/local-postgres.mjs --test src/native-mls-device.pg.test.ts
+
+      - name: Native MLS candidate adversarial device and fixed-pair transport checks
+        working-directory: apps/server
+        env:
+          RUN_NATIVE_MLS_DEVICE_PG: "1"
+          RUN_NATIVE_MLS_DM_PG: "1"
+        run: node --import tsx --import ../../packages/db/test/local-postgres.mjs --test --test-concurrency=1 src/native-mls-device.adversarial.pg.test.ts src/native-mls-dm.pg.test.ts
+
+      - name: Native MLS paired restart and media admission against local PostgreSQL
+        working-directory: apps/server
+        env:
+          RUN_NATIVE_MLS_DM_PG: "1"
+          RUN_NATIVE_MLS_DM_RESTART_PG: "1"
+        run: node --import tsx --import ../../packages/db/test/local-postgres.mjs --test --test-concurrency=1 src/native-mls-dm-v2.test.ts src/native-mls-dm-restart.pg.test.ts src/native-mls-media-authority.pg.test.ts
+
+      - name: Native MLS group rosters, mounted encrypted media and optional history archive against local PostgreSQL
+        working-directory: apps/server
+        env:
+          RUN_NATIVE_MLS_DM_PG: "1"
+          RUN_NATIVE_MLS_DM_V3_PG: "1"
+          RUN_NATIVE_MLS_HISTORY_ARCHIVE_PG: "1"
+        run: node --import tsx --import ../../packages/db/test/local-postgres.mjs --test --test-concurrency=1 src/native-mls-dm-v3.test.ts src/native-mls-dm-v3.pg.test.ts src/native-mls-media.pg.test.ts src/native-mls-media-v3.pg.test.ts src/native-mls-history-archive.test.ts
+
+      - name: Native MLS ordinary-chat cutover, immutable archive and realtime hints against local PostgreSQL
+        working-directory: apps/server
+        env:
+          RUN_NATIVE_MLS_CUTOVER_PG: "1"
+        run: node --import tsx --import ../../packages/db/test/local-postgres.mjs --test --test-concurrency=1 src/native-mls-cutover.pg.test.ts
+
+      - name: Native MLS candidate device proof using real Better Auth cookies and HTTP
+        working-directory: apps/server
+        env:
+          BETTER_AUTH_URL: http://127.0.0.1:38327
+          CORS_ORIGIN: http://127.0.0.1:38328
+        run: node --import tsx --import ../../packages/db/test/local-postgres.mjs test/native-mls-device-http.mjs
+
       - name: Consent, archive, cutover generation and encrypted admission against local PostgreSQL
         working-directory: apps/server
         env:

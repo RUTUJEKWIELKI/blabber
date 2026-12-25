@@ -1,6 +1,10 @@
+import { nativeRequiredLegacyCopy } from "@/lib/i18n/native-required-legacy";
+import { nativeRequiredCopy } from "@/lib/i18n/native-required";
+import { nativeCutoverCopy } from "@/lib/i18n/native-cutover";
+import { declaredThreadTransport, retainThreadTransport, readStoredThreadTransport, storeClosedThreadTransport, THREAD_TRANSPORT_EVENT } from "@/lib/e2ee/native-thread-transport";
 import { secureContinuationCopy } from "@/lib/i18n/secure-continuation";
 import { conversationCutoverBuild } from "@/lib/e2ee/pilot-config";
-import { beginPrivateConversation } from "@/lib/e2ee/private-entry";
+import { beginPrivateConversation, nativeRequiredCreationBuild, nativeRequiredCreationInput } from "@/lib/e2ee/private-entry";
 import { Button } from "@blabber/ui/components/button";
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@blabber/ui/components/dropdown-menu";
 import { OverlayPortal } from "@blabber/ui/components/overlay";
@@ -11,7 +15,7 @@ import {
   Archive, ArchiveRestore, BellOff, Check, ChevronDown, Hash, MessageSquarePlus, MoreHorizontal, Pin, PinOff, Plus,
   Radio, Search, SquareArrowOutUpRight, Users, X,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { UserAvatar } from "@/components/user-avatar";
@@ -137,7 +141,8 @@ function CreateDialog({
   kind: "group" | "channel";
   onClose: () => void;
 }) {
-  const { t, tError } = useI18n();
+  const { t, tError, language } = useI18n();
+  const nativeRequired=kind==="group"&&nativeRequiredCreationBuild;
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [name, setName] = useState("");
@@ -166,7 +171,7 @@ function CreateDialog({
       return;
     }
     if (kind === "group") {
-      create.mutate({ name: name.trim(), description: description.trim() || undefined, memberIds: members.map((m) => m.id) });
+      create.mutate({ name: name.trim(), description: description.trim() || undefined, memberIds: members.map((m) => m.id), ...nativeRequiredCreationInput() });
     } else {
       create.mutate({ name: name.trim(), description: description.trim() || undefined, isPublic });
     }
@@ -211,17 +216,19 @@ function CreateDialog({
               <input type="checkbox" checked={isPublic} onChange={(e) => setIsPublic(e.target.checked)} className="size-5 accent-[var(--primary)]" />
             </label>
           ) : (
-            <MemberPicker
+            <>
+              {nativeRequired && <p className="rounded-lg border border-border bg-muted/40 p-3 text-sm text-muted-foreground">{nativeRequiredCopy(language).newGroup}</p>}
+              <MemberPicker
               selected={members}
-              maxSelected={conversationCutoverBuild?7:undefined}
+              maxSelected={nativeRequired?3:conversationCutoverBuild?7:undefined}
               onToggle={(person) =>
                 setMembers((current) =>
                   current.some((p) => p.id === person.id)
                     ? current.filter((p) => p.id !== person.id)
-                    : conversationCutoverBuild && current.length>=7 ? current : [...current, person],
+                    : (nativeRequired && current.length>=3) || (conversationCutoverBuild && current.length>=7) ? current : [...current, person],
                 )
               }
-            />
+            /></>
           )}
         </div>
         <div className="flex shrink-0 gap-2 border-t border-border px-5 py-3">
@@ -259,6 +266,13 @@ export function ConversationList({
   const [inviteCode, setInviteCode] = useState(initialInvite ?? "");
   const [showInvite, setShowInvite] = useState(Boolean(initialInvite));
   const [filtersOpen, setFiltersOpen] = useState<boolean | null>(null);
+  const [transportRevision,bumpTransportRevision]=useState(0);
+  const transportFor=(item:ConversationSummary)=>retainThreadTransport(myId?readStoredThreadTransport(myId,item.id):"legacy",declaredThreadTransport(item));
+  useEffect(()=>{
+    const changed=(event:Event)=>{if(event.type==="storage"){const key=(event as StorageEvent).key;if(key!==null&&(!key.startsWith("incommon:thread-closed:v1:")||key.endsWith(":probe")))return;}bumpTransportRevision(value=>value+1);};
+    window.addEventListener("storage",changed);window.addEventListener(THREAD_TRANSPORT_EVENT,changed);
+    return()=>{window.removeEventListener("storage",changed);window.removeEventListener(THREAD_TRANSPORT_EVENT,changed);};
+  },[]);
 
   const listInput =
     folder === "archived"
@@ -341,19 +355,29 @@ export function ConversationList({
     }),
   );
 
+  useEffect(()=>{
+    if(!myId)return;
+    for(const item of [...((listQuery.data?.items??[]) as ConversationSummary[]),...((allQuery.data?.items??[]) as ConversationSummary[]),...((requestsQuery.data?.items??requestsQuery.data??[]) as ConversationSummary[])]){
+      const mode=declaredThreadTransport(item);
+      if(mode!=="legacy")storeClosedThreadTransport(myId,item.id,mode);
+    }
+  },[myId,listQuery.data,allQuery.data,requestsQuery.data]);
   const items = useMemo(() => {
     const raw = (listQuery.data?.items ?? []) as ConversationSummary[];
-    const matching = filterConversations(raw, query);
+    const matching = filterConversations(raw, query).map(item=>transportFor(item)!=="legacy"?{...item,lastMessage:null,lastMessageAt:null,unreadCount:0}:item);
     return sortConversations(unreadOnly ? matching.filter(item => item.unreadCount > 0) : matching);
-  }, [listQuery.data, query, unreadOnly]);
+  // Re-evaluate the non-secret closure watermark on either tab's closure event.
+  }, [listQuery.data, query, unreadOnly, myId, transportRevision]);
   const folders = useMemo(
     () => conversationFolders((allQuery.data?.items ?? []) as ConversationSummary[]),
     [allQuery.data],
   );
   const requests = (requestsQuery.data?.items ?? requestsQuery.data ?? []) as ConversationSummary[];
-  const searchHits = (globalSearch.data?.items ?? globalSearch.data ?? []) as (ChatMessage & {
-    conversationId: string;
-  })[];
+  const searchHits = ((globalSearch.data?.items ?? globalSearch.data ?? []) as (ChatMessage & { conversationId:string })[]).filter(hit=>{
+    const item=((allQuery.data?.items??[]) as ConversationSummary[]).find(candidate=>candidate.id===hit.conversationId);
+    const known=myId?readStoredThreadTransport(myId,hit.conversationId):"legacy";
+    return retainThreadTransport(known,declaredThreadTransport(item))==="legacy";
+  });
 
   // The system thread is not a DM and has no unread, archived or folder
   // state. Never synthesize a user, unread badge, timestamp or presence.
@@ -371,10 +395,15 @@ export function ConversationList({
   };
 
   const preview = (item: ConversationSummary) => {
-    if(item.plaintextWritesClosed){
+    const mode=transportFor(item);
+    if(mode==="native-policy-required")return item.nativePolicyConverted===true&&item.transport==="native-policy-required"?nativeRequiredCopy(language).required:nativeRequiredLegacyCopy(language).frozen;
+    if(mode==="native-required")return nativeRequiredCopy(language).required;
+    if(mode==="native")return nativeCutoverCopy(language).list;
+    if(mode==="matrix"){
       const copy=secureContinuationCopy(language);
-      return item.legacyArchiveVisible?copy.archive:copy.title;
+      return item.plaintextWritesClosed&&item.legacyArchiveVisible?copy.archive:copy.title;
     }
+    if(mode!=="legacy")return t("chat.loadError");
     const kind = previewKind(item.lastMessage);
     const text =
       kind === "text"
@@ -544,9 +573,10 @@ export function ConversationList({
                     <span className="block truncate text-sm font-semibold">{conversationName(item, myId) || t("contentUi.unnamedConversation")}</span>
                     <span className="block truncate text-sm text-muted-foreground">{preview(item)}</span>
                     <span className="block text-xs text-muted-foreground">{t("chat.requestFrom")}</span>
+                    {(transportFor(item)==="native-required"||transportFor(item)==="native-policy-required") && <span className="block text-xs text-muted-foreground">{nativeRequiredCopy(language).invitation}</span>}
                   </span>
                   <span className="ml-auto flex shrink-0 flex-wrap gap-1">
-                    <Button type="button" className="min-h-11 rounded-full font-semibold" disabled={respondRequest.isPending} onClick={() => respondRequest.mutate({ conversationId: item.id, accept: true })}>
+                    <Button type="button" className="min-h-11 rounded-full font-semibold" disabled={respondRequest.isPending||(transportFor(item)==="native-policy-required"&&(item.transport!=="native-policy-required"||item.nativePolicyConverted!==true||item.plaintextWritesClosed!==true))} onClick={() => respondRequest.mutate({ conversationId: item.id, accept: true })}>
                       {t("chat.accept")}
                     </Button>
                     <Button type="button" variant="outline" className="min-h-11 rounded-full font-semibold" disabled={respondRequest.isPending} onClick={() => respondRequest.mutate({ conversationId: item.id, accept: false })}>
@@ -577,7 +607,8 @@ export function ConversationList({
           <ul className="divide-y divide-border empty:hidden">
             {!listQuery.isPending && !listQuery.isError && items.map((item) => {
               const name = conversationName(item, myId) || t("contentUi.unnamedConversation");
-              const unread = item.unreadCount > 0;
+              const mode=transportFor(item);
+              const unread = mode==="legacy"&&item.unreadCount > 0;
               return (
                 <li key={item.id} className={cn(activeId === item.id && "bg-primary/5")}>
                   <div className="group flex items-center gap-1 px-2 py-1">
@@ -585,7 +616,7 @@ export function ConversationList({
                       to="/messages/$conversationId"
                       params={{ conversationId: item.id }}
                       aria-current={activeId === item.id ? "page" : undefined}
-                      aria-label={`${name}${item.plaintextWritesClosed ? `, ${preview(item)}` : ""}${unread ? `, ${t("chat.unread")}` : ""}`}
+                      aria-label={`${name}${mode!=="legacy" ? `, ${preview(item)}` : ""}${unread ? `, ${t("chat.unread")}` : ""}`}
                       className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl px-2 py-2 transition-colors hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-ring"
                     >
                       <span className="relative shrink-0">
@@ -607,7 +638,7 @@ export function ConversationList({
                           {item.pinned && <Pin className="size-3.5 shrink-0 text-primary-text" aria-label={t("chat.pinnedConversation")} />}
                           {item.muted && <BellOff className="size-3.5 shrink-0 text-muted-foreground" aria-label={t("chat.muted")} />}
                           <time className={cn("shrink-0 text-xs tabular-nums", unread ? "font-semibold text-primary-text" : "text-muted-foreground")}>
-                            {!item.plaintextWritesClosed && timeLabel(item.lastMessageAt ?? item.lastMessage?.createdAt ?? null)}
+                            {mode==="legacy" && timeLabel(item.lastMessageAt ?? item.lastMessage?.createdAt ?? null)}
                           </time>
                         </span>
                         <span className="flex items-center gap-2">
@@ -636,7 +667,7 @@ export function ConversationList({
                         <MoreHorizontal className="size-5" aria-hidden="true" />
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end" sideOffset={8} className="w-56">
-                        <DropdownMenuItem className="min-h-11 cursor-pointer text-sm" onClick={() => {
+                        {(mode==="legacy"||mode==="matrix")&&<DropdownMenuItem className="min-h-11 cursor-pointer text-sm" onClick={() => {
                           if (window.matchMedia("(width < 48rem)").matches) {
                             toast.info(t("room.miniChatPhone"));
                             void navigate({ to: "/messages/$conversationId", params: { conversationId: item.id } });
@@ -646,7 +677,7 @@ export function ConversationList({
                         }}>
                           <SquareArrowOutUpRight className="size-[18px]" aria-hidden="true" />
                           {t("chat.miniChat")}
-                        </DropdownMenuItem>
+                        </DropdownMenuItem>}
                         <DropdownMenuCheckboxItem
                           className="min-h-11 cursor-pointer text-sm"
                           checked={Boolean(item.pinned)}

@@ -41,6 +41,18 @@ import {
 import { quietPrefsFromServer, setQuietPrefs } from "@/components/unique/quiet";
 import { useTheme } from "@/components/theme-provider";
 import { trpc } from "@/utils/trpc";
+import { nativeGroupEnabled } from "@/lib/e2ee/native-dm-config";
+
+const NativePolicyIntro = import.meta.env.VITE_E2EE_NATIVE_MLS_DM_PILOT === "true" &&
+  import.meta.env.VITE_E2EE_NATIVE_MLS_DM_RESTART_PILOT === "true" &&
+  import.meta.env.VITE_E2EE_NATIVE_MLS_GROUP_PILOT === "true" &&
+  import.meta.env.VITE_E2EE_NATIVE_MLS_EXISTING_POLICY_PILOT === "true"
+  ? lazy(()=>import("@/components/chat/native-policy-intro").then(m=>({default:m.NativePolicyIntro}))) : null;
+function nativeIntroPath(pathname:string){
+  const path=pathname.replace(/\/$/,"");
+  return !["/messages","/secure-messages","/onboarding","/identity","/admin","/login","/register"].some(prefix=>path===prefix||path.startsWith(prefix+"/"));
+}
+
 
 /**
  * @deprecated The active item is derived from the pathname via
@@ -705,6 +717,9 @@ export default function SocialAppShell({
         </header>
         <main id="main-content" lang={lang} className={cn("mx-auto w-full min-w-0", wideMain ? "max-w-none" : "max-w-[51.25rem]")} tabIndex={-1}>
           <OfflineConnectionBanner />
+          {NativePolicyIntro&&myId&&nativeGroupEnabled()&&nativeIntroPath(location.pathname)&&
+            !shouldRedirectToOnboarding({pathname:location.pathname,state:getOnboardingState(myId),interests:interestsQuery.data?.slugs})&&
+            <Suspense fallback={null}><NativePolicyIntro ownerId={myId}/></Suspense>}
           {children}
         </main>
       </div>
