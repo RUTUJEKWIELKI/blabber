@@ -7,9 +7,10 @@ import { useEffect, useRef, useSyncExternalStore } from "react";
 
 import { getServerOrigin } from "@/lib/server-url";
 import { mediaKindForType } from "@/lib/chat-ui";
-import { createRealtimeHub, pollIntervalMs } from "@/lib/realtime";
+import { bindRealtimeViewer, createRealtimeHub, pollIntervalMs } from "@/lib/realtime";
 import { uploadToStorage } from "@/lib/upload";
-import { trpc, trpcClient } from "@/utils/trpc";
+import { cachedViewer, subscribeViewer } from "@/lib/viewer-cache";
+import { queryClient, trpc, trpcClient } from "@/utils/trpc";
 
 /**
  * Typed view of the chat API contract (trpc.chat.*). The backend chat
@@ -193,6 +194,13 @@ const realtimeHub = createRealtimeHub({
   eventTypes: EVENT_TYPES,
 });
 
+const viewerRealtime = bindRealtimeViewer(realtimeHub, () => cachedViewer(queryClient), subscribeViewer);
+if (import.meta.hot) import.meta.hot.dispose(() => viewerRealtime.dispose());
+
+export function isCurrentChatViewer(ownerId: string | undefined): boolean {
+  return Boolean(ownerId && cachedViewer(queryClient) === ownerId);
+}
+
 export { pollIntervalMs };
 
 /** True while the shared SSE stream is open; polling slows down then. */
@@ -205,12 +213,12 @@ export function useRealtimeConnected(): boolean {
 }
 
 /** Subscribes to realtime chat events (SSE), with polling as fallback. */
-export function useChatEvents(handler: (event: ChatEvent) => void) {
+export function useChatEvents(handler: (event: ChatEvent) => void, ownerId: string | undefined) {
   const ref = useRef(handler);
   ref.current = handler;
   useEffect(
-    () => realtimeHub.subscribe((event) => ref.current(event as ChatEvent)),
-    [],
+    () => viewerRealtime.subscribe(ownerId, (event) => ref.current(event as ChatEvent)),
+    [ownerId],
   );
 }
 
@@ -221,10 +229,12 @@ export function useChatEvents(handler: (event: ChatEvent) => void) {
 export const MINI_CHAT_EVENT = "incommon:open-mini-chat";
 export const START_CALL_EVENT = "incommon:start-call";
 
-export function openMiniChat(conversationId: string) {
-  window.dispatchEvent(new CustomEvent(MINI_CHAT_EVENT, { detail: { conversationId } }));
+export function openMiniChat(conversationId: string, ownerId: string | undefined) {
+  if (!isCurrentChatViewer(ownerId)) return;
+  window.dispatchEvent(new CustomEvent(MINI_CHAT_EVENT, { detail: { conversationId, ownerId } }));
 }
 
-export function startCall(conversationId: string, kind: "audio" | "video", name: string) {
-  window.dispatchEvent(new CustomEvent(START_CALL_EVENT, { detail: { conversationId, kind, name } }));
+export function startCall(conversationId: string, kind: "audio" | "video", name: string, ownerId: string | undefined) {
+  if (!isCurrentChatViewer(ownerId)) return;
+  window.dispatchEvent(new CustomEvent(START_CALL_EVENT, { detail: { conversationId, kind, name, ownerId } }));
 }

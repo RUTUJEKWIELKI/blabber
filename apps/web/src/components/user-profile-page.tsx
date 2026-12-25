@@ -6,7 +6,6 @@ import { ProfilePageFrame } from "@/components/profile-folio";
 import { ProfileTabs } from "@/components/profile-tabs";
 import { ProfileHeader } from "@/components/profile-header";
 import { ProfileSkeleton } from "@/components/skeletons";
-import SocialAppShell from "@/components/social-app-shell";
 import { useI18n } from "@/lib/i18n";
 import { trpc } from "@/utils/trpc";
 
@@ -15,7 +14,7 @@ export function UserProfilePage({ profileId, viewerId }: { profileId: string; vi
   const profileQuery = useQuery(trpc.user.profile.queryOptions({ userId: profileId }));
 
   return (
-    <SocialAppShell activePage="profile">
+    <>
       <ProfilePageFrame backHome hasContent={profileQuery.isSuccess}>
         <div className="min-w-0 wrap-anywhere">
           {profileQuery.isPending ? (
@@ -54,6 +53,6 @@ export function UserProfilePage({ profileId, viewerId }: { profileId: string; vi
           />
         )}
       </ProfilePageFrame>
-    </SocialAppShell>
+    </>
   );
 }

@@ -16,7 +16,6 @@ import {
 } from "@/components/extras/shared";
 import { PostCard, type FeedPost } from "@/components/post-card";
 import { DiscoveryHeading } from "@/components/discovery/desk";
-import SocialAppShell from "@/components/social-app-shell";
 import { translate, useI18n } from "@/lib/i18n";
 import { getLanguage } from "@/lib/preferences";
 import { trpc } from "@/utils/trpc";
@@ -59,7 +58,7 @@ function LocalPage() {
   const needsRegion = feed.data?.pages[0]?.needsRegion ?? false;
 
   return (
-    <SocialAppShell activePage="explore">
+    <>
       <section className="discovery-desk">
         <DiscoveryHeading icon={MapPin} title={t("extras.localTitle")} subtitle={t("extras.localSubtitle")}>
         {currentRegion && (<div className="discovery-region">
@@ -130,6 +129,6 @@ function LocalPage() {
           )}
         </div>
       </section>
-    </SocialAppShell>
+    </>
   );
 }

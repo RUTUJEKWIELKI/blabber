@@ -19,7 +19,6 @@ import {
 import { PostCard, type FeedPost } from "@/components/post-card";
 import { BookmarkPostPicker, type PickablePost } from "@/components/bookmark-post-picker";
 import { CreateDisclosure } from "@/components/create-disclosure";
-import SocialAppShell from "@/components/social-app-shell";
 import { translate, useI18n } from "@/lib/i18n";
 import { getLanguage } from "@/lib/preferences";
 import { trpc } from "@/utils/trpc";
@@ -228,7 +227,7 @@ function BoardsPage() {
   ] as const;
 
   return (
-    <SocialAppShell activePage="bookmarks">
+    <>
       <section className="cd-page">
         <DeskLead area="boards" title={t("extras.boardsTitle")} description={t("extras.boardsSubtitle")} />
         {openBoardId ? (
@@ -330,6 +329,6 @@ function BoardsPage() {
           </>
         )}
       </section>
-    </SocialAppShell>
+    </>
   );
 }

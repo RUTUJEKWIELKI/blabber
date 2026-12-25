@@ -3,7 +3,6 @@ import { useEffect, useRef } from "react";
 
 import { ConversationList } from "@/components/chat/conversation-list";
 import { MessageThread } from "@/components/chat/message-thread";
-import SocialAppShell from "@/components/social-app-shell";
 import { translate } from "@/lib/i18n";
 import { getLanguage } from "@/lib/preferences";
 
@@ -48,7 +47,7 @@ function ConversationPage() {
   }, []);
 
   return (
-    <SocialAppShell activePage="messages">
+    <>
       <section ref={layout} className="room-thread-layout grid min-h-0 min-w-0 flex-1 grid-rows-[minmax(0,1fr)] gap-3 py-2 sm:py-3 lg:grid-cols-[clamp(16rem,30%,20rem)_minmax(0,1fr)]">
         <div className="hidden min-h-0 min-w-0 overflow-y-auto overscroll-contain lg:block">
           <ConversationList activeId={conversationId} myId={myId} />
@@ -57,6 +56,6 @@ function ConversationPage() {
           <MessageThread key={conversationId} conversationId={conversationId} myId={myId} showBack />
         </div>
       </section>
-    </SocialAppShell>
+    </>
   );
 }
