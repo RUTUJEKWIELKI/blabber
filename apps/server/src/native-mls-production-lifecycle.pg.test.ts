@@ -250,8 +250,44 @@ test("versioned account-wide DM enrollment: mutual scopes, offline recipient, no
   await db.conversation.update({where:{id:chosen},data:{legacyChatUploadUntil:new Date(expires)}});
   assert.equal(ok(await enable(a),409).error,"pending_legacy_writes"); assert.equal(await db.nativeMlsAccountDefaultV1.count({where:{ownerId:a}}),0);
   await new Promise(resolve=>setTimeout(resolve,Math.max(0,expires-Date.now()+30))); // real lease expiry; never shorten it
-  assert.equal(ok(await enable(a)).accountWideDm,true);
+  // Legacy writers using stricter isolation must still work when the
+  // account's standing preference has not changed. Before this revision
+  // fence ordinary RR writes were accidentally denied unconditionally.
+  for(const isolationLevel of ["RepeatableRead","Serializable"] as const) {
+    await db.$transaction(async tx=>{
+      const row=await tx.message.create({data:{conversationId:sibling,senderId:a,content:"ordinary writer at "+isolationLevel}});
+      await tx.message.delete({where:{id:row.id}});
+    },{isolationLevel});
+  }
+  const snapshotsReady=[Promise.withResolvers<void>(),Promise.withResolvers<void>()];
+  const releaseSnapshots=Promise.withResolvers<void>();
+  const staleIds=[randomUUID(),randomUUID()];
+  const staleWriters=(["RepeatableRead","Serializable"] as const).map((isolationLevel,index)=>{
+    const writer=db.$transaction(async tx=>{
+      assert.equal((await tx.nativeMlsAccountDefaultFenceV1.findUniqueOrThrow({where:{ownerId:a}})).revision,0n);
+      snapshotsReady[index]!.resolve();
+      await releaseSnapshots.promise;
+      // This snapshot contains no standing consent, and sibling has not
+      // changed. Only the persistent owner fence can reject this stale write.
+      await tx.message.create({data:{id:staleIds[index]!,conversationId:sibling,senderId:a,content:"stale "+isolationLevel}});
+    },{isolationLevel,timeout:10000});
+    void writer.catch(()=>undefined);
+    return writer;
+  });
+  try {
+    await Promise.race([
+      Promise.all(snapshotsReady.map(x=>x.promise)),
+      ...staleWriters.map(x=>x.then(()=>assert.fail("writer completed before activation"))),
+    ]);
+    assert.equal(ok(await enable(a)).accountWideDm,true);
+    assert.equal((await db.nativeMlsAccountDefaultFenceV1.findUniqueOrThrow({where:{ownerId:a}})).revision,1n);
+  } finally {releaseSnapshots.resolve();}
+  for(const writer of staleWriters)await assert.rejects(writer,error=> {
+    assert.match(String(error),/40001|serialization|write conflict/i);return true;
+  });
+  assert.equal(await db.message.count({where:{id:{in:staleIds}}}),0);
   assert.equal(ok(await enable(a)).accountWideDm,true); // idempotent, same scope/epoch
+  assert.equal((await db.nativeMlsAccountDefaultFenceV1.findUniqueOrThrow({where:{ownerId:a}})).revision,1n);
   assert.equal(ok(await prep(a)).mode,"opt-in");
   assert.equal(await countRooms(),0); // no peer consent, not even a room marker
   await assert.rejects(db.message.create({data:{conversationId:chosen,senderId:a,content:"not even from a stale client"}}));
@@ -310,12 +346,14 @@ test("versioned account-wide DM enrollment: mutual scopes, offline recipient, no
   await db.blockedUser.deleteMany({where:{blockerId:c,blockedId:a}});
   ok(await send(a,"consent",{decision:"withdraw"}));
   assert.equal(ok(await send(a,"admission",{})).accountWideDm,false);
+  assert.equal((await db.nativeMlsAccountDefaultFenceV1.findUniqueOrThrow({where:{ownerId:a}})).revision,2n);
   const afterWithdrawal=await db.message.create({data:{conversationId:sibling,senderId:a,content:"ordinary, never converted"}});
   await db.message.delete({where:{id:afterWithdrawal.id}});
   ok(await prep(a,sibling),409);
   ok(await send(a,"consent",{decision:"approve"}));
   assert.equal(ok(await send(a,"admission",{})).accountWideDm,false); // old default cannot revive
   ok(await enable(a));
+  assert.equal((await db.nativeMlsAccountDefaultFenceV1.findUniqueOrThrow({where:{ownerId:a}})).revision,3n);
   assert.equal(ok(await send(a,"admission",{conversationId:chosen})).mode,"off"); // old room basis is retired
   ok(await prep(a),409);
   assert.equal(ok(await prep(a,sibling)).mode,"ready"); // fresh epoch, fresh basis

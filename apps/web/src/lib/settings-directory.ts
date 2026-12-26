@@ -58,7 +58,7 @@ export function settingsDestinations(language:LanguagePreference):SettingsDestin
   const category=SETTINGS_SECTIONS.map(section=>({section,label:translate(language,SETTINGS_SECTION_LABELS[section]),terms:[description[section],settingsWorkspaceCopy("en").description[section],translate("en",SETTINGS_SECTION_LABELS[section])].join(" ")}));
   const aliases:Record<string,readonly string[]>={"settings-security-two-factor":["2FA","MFA","TOTP"], "settings-account-passkeys":["WebAuthn"], "settings-account-developers":["OAuth","API","SDK"], "theme-title":["light","dark","system","mode"], "appearance-language":["locale","i18n"], "settings-account-export":["download","data","JSON"], "settings-account-sessions":["devices","sessions"]};
   const controls=destinations.map(([section,anchor,key])=>({section,anchor,label:translate(language,key),terms:[translate("en",key),...(aliases[anchor]??[])].join(" ")}));
-  const encryption=nativeProductionDmEnabled()?[{section:"account" as const,anchor:"settings-account-e2ee",label:nativeDmAccountCopy(language).title,terms:"E2EE encryption private message key "+nativeDmAccountCopy(language).manage}]:[];
+  const encryption=nativeProductionDmEnabled()?[{section:"account" as const,anchor:"settings-account-e2ee",label:nativeDmAccountCopy(language).title,terms:["E2EE",nativeDmAccountCopy("en").title,nativeDmAccountCopy("en").setup,nativeDmAccountCopy(language).manage].join(" ")}]:[];
   return [...category,...controls,...encryption,{section:"safety",anchor:"settings-safety-content",label:warningLabels(language).title,terms:warningLabels("en").title+" NSFW"},
     {section:"account",anchor:"settings-group-invite-preference",label:groupInvitePreferenceLabels(language).title,terms:groupInvitePreferenceLabels("en").title}];
 }

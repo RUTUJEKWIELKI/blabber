@@ -15,6 +15,12 @@ prepare call applies only consent each participant has already granted; it
 does not impersonate a peer, create a private key, or approve irreversible
 closure. An unconsenting recipient is not enrolled automatically.
 
+The migration seeds only a zero-valued per-account synchronization revision,
+not keys or consent. Legacy writers share-lock that row and the scope update
+advances it atomically: an older repeatable-read snapshot aborts rather than
+sending after a newer opt-in. Unchanged non-opted accounts retain ordinary
+write compatibility.
+
 Configure the current browser's account-bound device identity once. The engine
 still uses independent MLS traffic keys per generation and conversation:
 sharing the same static content-decryption key across conversations is unsafe.

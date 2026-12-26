@@ -14,6 +14,59 @@ CREATE TABLE "native_mls_account_default_v1" (
 ALTER TABLE "native_mls_account_default_v1" ADD CONSTRAINT "native_mls_default_account_fkey" FOREIGN KEY ("ownerId")
     REFERENCES public.native_mls_production_account_consent("ownerId") ON DELETE CASCADE ON UPDATE RESTRICT;
 
+-- A stable row must exist even for an account which has never opted in.
+-- Advisory locks alone do not refresh REPEATABLE READ snapshots; a writer
+-- also locks this row, so a committed newer authorization fails serialization
+-- rather than treating an old snapshot's absent consent as permission.
+-- This is synchronization metadata only, not a consent or a device key.
+CREATE TABLE "native_mls_account_default_fence_v1" (
+  "ownerId" text PRIMARY KEY,
+  "revision" bigint NOT NULL DEFAULT 0 CHECK ("revision">=0)
+);
+ALTER TABLE "native_mls_account_default_fence_v1" ADD CONSTRAINT "native_mls_default_fence_owner_fkey" FOREIGN KEY ("ownerId")
+  REFERENCES public."user"(id) ON DELETE CASCADE ON UPDATE RESTRICT;
+
+CREATE FUNCTION public.incommon_native_seed_account_default_fence_v1()
+RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
+BEGIN
+  INSERT INTO public.native_mls_account_default_fence_v1 ("ownerId") VALUES (NEW.id);
+  RETURN NEW;
+END $$;
+CREATE TRIGGER native_account_default_fence_seed AFTER INSERT ON public."user"
+  FOR EACH ROW EXECUTE FUNCTION public.incommon_native_seed_account_default_fence_v1();
+-- The trigger installation excludes concurrent user inserts until commit.
+INSERT INTO public.native_mls_account_default_fence_v1 ("ownerId") SELECT id FROM public."user";
+
+CREATE FUNCTION public.incommon_native_guard_account_default_fence_v1()
+RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF TG_OP='UPDATE' AND NEW."ownerId"=OLD."ownerId" AND NEW.revision=OLD.revision+1 THEN RETURN NEW; END IF;
+  IF TG_OP='DELETE' THEN
+    IF NOT EXISTS (SELECT 1 FROM public."user" WHERE id=OLD."ownerId") THEN RETURN OLD; END IF;
+  END IF;
+  RAISE EXCEPTION 'NATIVE_ACCOUNT_DEFAULT_FENCE_IMMUTABLE' USING ERRCODE='23514';
+END $$;
+CREATE TRIGGER native_account_default_fence_immutable BEFORE UPDATE OR DELETE ON public.native_mls_account_default_fence_v1
+  FOR EACH ROW EXECUTE FUNCTION public.incommon_native_guard_account_default_fence_v1();
+CREATE TRIGGER native_account_default_fence_no_truncate BEFORE TRUNCATE ON public.native_mls_account_default_fence_v1
+  FOR EACH STATEMENT EXECUTE FUNCTION public.incommon_native_guard_account_default_fence_v1();
+
+CREATE FUNCTION public.incommon_native_advance_account_default_fence_v1(uid text)
+RETURNS void LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
+BEGIN
+  PERFORM pg_advisory_xact_lock(hashtextextended('incommon:account-default:v1:'||uid,0));
+  UPDATE public.native_mls_account_default_fence_v1 SET revision=revision+1 WHERE "ownerId"=uid;
+  IF NOT FOUND THEN RAISE EXCEPTION 'NATIVE_ACCOUNT_DEFAULT_FENCE_MISSING' USING ERRCODE='23514'; END IF;
+END $$;
+CREATE FUNCTION public.incommon_native_grant_account_default_fence_v1()
+RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
+BEGIN
+  PERFORM public.incommon_native_advance_account_default_fence_v1(NEW."ownerId");
+  RETURN NEW;
+END $$;
+CREATE TRIGGER native_account_default_fence_grant AFTER INSERT ON public.native_mls_account_default_v1
+  FOR EACH ROW EXECUTE FUNCTION public.incommon_native_grant_account_default_fence_v1();
+
 CREATE FUNCTION public.incommon_native_guard_account_default_v1()
 RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
 BEGIN
@@ -62,6 +115,11 @@ BEGIN
   -- Same canonical production, operator, accountable owner, and live-session
   -- gates as the original account enrollment. HTTP additionally requires a
   -- recent step-up and the exact, separately requested scope.
+  -- Enrollment scans for queued writes after taking the exclusive account
+  -- lock; it must see writers that committed while it waited.
+  IF current_setting('transaction_isolation')<>'read committed' THEN
+    RAISE EXCEPTION 'ACCOUNT_DIRECT_MESSAGE_ENROLLMENT_REQUIRES_READ_COMMITTED' USING ERRCODE='25000';
+  END IF;
   IF NOT public.incommon_native_production_record_account_consent(uid,sid) THEN RETURN 'denied'; END IF;
   PERFORM pg_advisory_xact_lock(hashtextextended('incommon:account-default:v1:'||uid,0));
   IF EXISTS (SELECT 1 FROM public.native_mls_account_default_v1 d JOIN public.native_mls_production_account_consent a
@@ -93,9 +151,10 @@ END $$;
 CREATE FUNCTION public.incommon_native_lock_default_withdrawal_v1()
 RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
 BEGIN
-  IF OLD."withdrawnAt" IS NULL AND NEW."withdrawnAt" IS NOT NULL AND EXISTS (
-    SELECT 1 FROM public.native_mls_account_default_v1 WHERE "ownerId"=OLD."ownerId" AND "consentEpoch"=OLD."consentEpoch") THEN
-    PERFORM pg_advisory_xact_lock(hashtextextended('incommon:account-default:v1:'||OLD."ownerId",0));
+  -- Never decide whether an authorization changed from an old snapshot's
+  -- observation of the optional standing-consent row.
+  IF OLD."withdrawnAt" IS NULL AND NEW."withdrawnAt" IS NOT NULL THEN
+    PERFORM public.incommon_native_advance_account_default_fence_v1(OLD."ownerId");
   END IF;
   RETURN NEW;
 END $$;
@@ -156,9 +215,12 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM public.conversation c WHERE c.id=cid AND c.type='dm' AND NOT c."isPublic"
     AND c."spaceId" IS NULL AND NOT EXISTS (SELECT 1 FROM public.project p WHERE p."conversationId"=c.id)) THEN RETURN false; END IF;
   PERFORM pg_advisory_xact_lock_shared(hashtextextended('incommon:account-default:v1:'||uid,0));
-  IF current_setting('transaction_isolation')<>'read committed' THEN
-    RAISE EXCEPTION 'ACCOUNT_DIRECT_MESSAGE_WRITE_REQUIRES_READ_COMMITTED' USING ERRCODE='25000';
-  END IF;
+  -- A post-snapshot UPDATE to this persistent row raises serialization
+  -- failure under RR/Serializable. Unchanged ordinary writers still work
+  -- at those isolation levels. Read Committed sees the current consent
+  -- in the next volatile SQL statement after waiting for the same lock.
+  PERFORM "ownerId" FROM public.native_mls_account_default_fence_v1 WHERE "ownerId"=uid FOR SHARE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'NATIVE_ACCOUNT_DEFAULT_FENCE_MISSING' USING ERRCODE='23514'; END IF;
   RETURN EXISTS (SELECT 1 FROM public.native_mls_account_default_v1 d JOIN public.native_mls_production_account_consent a
     USING ("ownerId","consentEpoch") WHERE a."ownerId"=uid AND a."withdrawnAt" IS NULL);
 END $$;
