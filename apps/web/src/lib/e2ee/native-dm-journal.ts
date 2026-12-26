@@ -8,7 +8,6 @@ import type {
 } from "./native-dm-generation";
 import type { GroupGenerationState, GroupGenerationStore } from "./native-group-generation";
 import type { CutoverRecord, CutoverStore } from "./native-cutover-ledger";
-import { canonicalPolicyTime } from "./native-legacy-policy";
 export type Scope = {
   protocol?: 2 | 3;
   ownerId: string;
@@ -305,6 +304,14 @@ function canonicalBase64url(
     (exactBytes === undefined || length === exactBytes)
   );
 }
+// Keep the journal runtime self-contained; the canonical absolute KeyPackage
+// deadline is also validated by the relay. The browser storage fixture loads
+// this exact module directly without the application router or a bundler.
+function canonicalPackageDeadline(value: unknown): value is string {
+  if (typeof value !== "string" || value.length !== 24) return false;
+  try { return new Date(value).toISOString() === value; }
+  catch { return false; }
+}
 function checkedPayload(
   action: OutboundAction,
   payload: string,
@@ -326,7 +333,7 @@ function checkedPayload(
     scope.protocol ? [...baseKeys, "groupId", "rosterHash"] : baseKeys;
   if (Object.hasOwn(fields, "packageExpiresAt")) {
     fail(scope.protocol === 3 && action === "publishPackage" &&
-      typeof fields.packageExpiresAt === "string" && canonicalPolicyTime(fields.packageExpiresAt),
+      canonicalPackageDeadline(fields.packageExpiresAt),
       "NATIVE_OUTBOX_PACKAGE_DEADLINE_INVALID");
     keys.push("packageExpiresAt");
   }
