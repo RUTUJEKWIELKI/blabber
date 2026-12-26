@@ -2,6 +2,8 @@ import { translate, type MessageKey } from "@/lib/i18n";
 import { warningLabels } from "@/lib/i18n/content-warnings";
 import { groupInvitePreferenceLabels } from "@/lib/i18n/group-invite-preference";
 import { settingsWorkspaceCopy } from "@/lib/i18n/settings-workspace";
+import { nativeProductionDmEnabled } from "@/lib/e2ee/native-dm-config";
+import { nativeDmAccountCopy } from "@/lib/i18n/native-dm-account";
 import type { LanguagePreference } from "@/lib/preferences";
 
 export const SETTINGS_SECTIONS = ["profile", "appearance", "discovery", "safety", "account", "activity"] as const;
@@ -56,7 +58,8 @@ export function settingsDestinations(language:LanguagePreference):SettingsDestin
   const category=SETTINGS_SECTIONS.map(section=>({section,label:translate(language,SETTINGS_SECTION_LABELS[section]),terms:[description[section],settingsWorkspaceCopy("en").description[section],translate("en",SETTINGS_SECTION_LABELS[section])].join(" ")}));
   const aliases:Record<string,readonly string[]>={"settings-security-two-factor":["2FA","MFA","TOTP"], "settings-account-passkeys":["WebAuthn"], "settings-account-developers":["OAuth","API","SDK"], "theme-title":["light","dark","system","mode"], "appearance-language":["locale","i18n"], "settings-account-export":["download","data","JSON"], "settings-account-sessions":["devices","sessions"]};
   const controls=destinations.map(([section,anchor,key])=>({section,anchor,label:translate(language,key),terms:[translate("en",key),...(aliases[anchor]??[])].join(" ")}));
-  return [...category,...controls,{section:"safety",anchor:"settings-safety-content",label:warningLabels(language).title,terms:warningLabels("en").title+" NSFW"},
+  const encryption=nativeProductionDmEnabled()?[{section:"account" as const,anchor:"settings-account-e2ee",label:nativeDmAccountCopy(language).title,terms:"E2EE encryption private message key "+nativeDmAccountCopy(language).manage}]:[];
+  return [...category,...controls,...encryption,{section:"safety",anchor:"settings-safety-content",label:warningLabels(language).title,terms:warningLabels("en").title+" NSFW"},
     {section:"account",anchor:"settings-group-invite-preference",label:groupInvitePreferenceLabels(language).title,terms:groupInvitePreferenceLabels("en").title}];
 }
 export function searchSettings(query:string,language:LanguagePreference):SettingsDestination[]{
@@ -71,5 +74,5 @@ export function searchSettings(query:string,language:LanguagePreference):Setting
   }).sort((a,b)=>b.score-a.score||a.index-b.index).map(({entry})=>entry);
 }
 export function isSettingsAnchor(section:SettingsSection,anchor:string){
-  return destinations.some(([id,target])=>id===section&&target===anchor)||section==="safety"&&anchor==="settings-safety-content"||section==="account"&&anchor==="settings-group-invite-preference";
+  return destinations.some(([id,target])=>id===section&&target===anchor)||section==="safety"&&anchor==="settings-safety-content"||section==="account"&&(anchor==="settings-group-invite-preference"||anchor==="settings-account-e2ee");
 }

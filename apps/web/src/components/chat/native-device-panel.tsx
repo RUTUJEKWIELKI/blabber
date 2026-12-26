@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@blabber/ui/components/button";
 import { NativeHistoryArchiveEntry } from "./native-history-archive-entry";
 import { ConfirmAccountAction } from "@/components/account/confirm-account-action";
+import { nativeDmAccountCopy } from "@/lib/i18n/native-dm-account";
 import { nativeDeviceCopy } from "@/lib/i18n/native-device";
 import { NativeOwnFingerprint } from "./native-own-fingerprint";
 import { nativeProductionDmEnabled } from "@/lib/e2ee/native-dm-config";
@@ -21,6 +22,7 @@ export function NativeDevicePanel({ ownerId }: { ownerId: string }) {
   const { language, t } = useI18n();
   const copy = nativeDeviceCopy(language);
   const dm = nativeDmCopy(language);
+  const production=nativeProductionDmEnabled(), account=nativeDmAccountCopy(language);
   const [local, setLocal] = useState<NativeLocalDevice | null | undefined>(undefined);
   const [devices, setDevices] = useState<RegisteredNativeDevice[] | null>(null);
   const [fingerprint, setFingerprint] = useState<string | null>(null);
@@ -77,13 +79,14 @@ export function NativeDevicePanel({ ownerId }: { ownerId: string }) {
     {busy && <p role="status" className="text-sm text-muted-foreground">{t("common.loading")}</p>}
     {failed && <p role="alert" className="rounded-lg border border-destructive/40 p-3 text-sm text-destructive">{t("common.tryAgain")}</p>}
     <section className="space-y-3 rounded-xl border border-border bg-card p-4">
-      <h2 className="font-semibold">{copy.thisBrowser}</h2>
+      <h2 className="font-semibold">{production?(local===null?account.setup:account.manage):copy.thisBrowser}</h2>
+      {production&&<p className="text-sm text-muted-foreground">{copy.thisBrowser}</p>}
       {local === undefined ? <p className="text-sm text-muted-foreground">{t("common.loading")}</p>
-        : local ? <div className="min-w-0 space-y-1"><code className="break-all text-sm">{local.deviceId}</code>{(current || local.state === "pending") && <p className="text-sm text-muted-foreground">{current?.revokedAt ? copy.revoked : local.state === "pending" ? copy.incomplete : copy.registered}</p>}</div>
+        : local ? <div className="min-w-0 space-y-1">{production?<details><summary className="inline-flex min-h-11 cursor-pointer items-center text-sm text-muted-foreground underline">{account.details}</summary><code dir="ltr" className="block break-all text-sm">{local.deviceId}</code></details>:<code className="break-all text-sm">{local.deviceId}</code>}{(current || local.state === "pending") && <p className="text-sm text-muted-foreground">{current?.revokedAt ? copy.revoked : local.state === "pending" ? copy.incomplete : copy.registered}</p>}</div>
         : <p className="text-sm text-muted-foreground">{copy.noLocal}</p>}
-      {fingerprint && (nativeProductionDmEnabled() ? <NativeOwnFingerprint ownerId={ownerId} fingerprint={fingerprint} explainExchange/> : <div className="space-y-1"><label htmlFor="native-device-fingerprint" className="text-sm font-semibold">{dm.fingerprint}</label><input id="native-device-fingerprint" readOnly value={fingerprint} className="min-h-11 w-full rounded-lg border border-border bg-muted px-2 font-mono text-sm"/></div>)}
+      {fingerprint && (production ? <NativeOwnFingerprint ownerId={ownerId} fingerprint={fingerprint} explainExchange/> : <div className="space-y-1"><label htmlFor="native-device-fingerprint" className="text-sm font-semibold">{dm.fingerprint}</label><input id="native-device-fingerprint" readOnly value={fingerprint} className="min-h-11 w-full rounded-lg border border-border bg-muted px-2 font-mono text-sm"/></div>)}
       <div className="flex flex-wrap gap-2">
-        {local === null && <Button type="button" className="min-h-11" disabled={busy} onClick={() => void run("enroll")}>{dm.setup}</Button>}
+        {local === null && <Button type="button" className="min-h-11" disabled={busy} onClick={() => void run("enroll")}>{production?account.setup:dm.setup}</Button>}
         {!!local && local.state === "ready" && !current?.revokedAt && <Button type="button" variant="outline" className="min-h-11" disabled={busy} onClick={() => void run("check")}>{dm.refresh}</Button>}
         <Button type="button" variant="outline" className="min-h-11" disabled={busy} onClick={() => void run("load")}>{copy.load}</Button>
       </div>

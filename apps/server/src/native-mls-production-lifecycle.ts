@@ -16,9 +16,15 @@ type AccountCapability = {
   eligible: boolean; account_approved: boolean; accepting_new: boolean; can_device: boolean;
 };
 const id = z.string().min(1).max(255);
-const scope = { expectedOwnerId: id, conversationId: id.optional() };
+// Do not send new fields to already-loaded clients: v1 clients strictly
+// validate every admission response (and must fail closed on unknown input).
+const view = { expectedOwnerId: id, accountDefaultsVersion: z.literal(1).optional() };
+const scope = { ...view, conversationId: id.optional() };
 const statusRequest = z.strictObject(scope);
-const consentRequest = z.strictObject({ ...scope, decision: z.enum(["approve","withdraw"]) });
+const prepareRequest = z.strictObject({ ...view, conversationId: id });
+const consentRequest = z.strictObject({
+  ...scope, decision: z.enum(["approve","withdraw"]), scope: z.literal("all-private-dms-v1").optional(),
+}).refine(data => data.scope === undefined || (data.conversationId === undefined && data.decision === "approve"));
 const one = <T>(rows: T[]) => {
   require(rows.length === 1,503,"unavailable");
   return rows[0]!;
@@ -63,33 +69,54 @@ function publicStatus(value:RoomCapability|AccountCapability) {
 export function registerNativeMlsProductionLifecycle(app:FastifyInstance,{db,origin,session,redis}:Options){
   const quota=(name:string,limit:number)=>createSharedRateLimiter({name:"native-mls-production-dm-"+name,limit,windowMs:60_000,redis,requireRedis:true});
   const ip=quota("ip",120),owner=quota("account",40);
-  for(const action of ["admission","consent"] as const)app.post("/api/secure-messages/mls/production-"+action,{bodyLimit:2048},async(req,reply)=>{
+  for(const action of ["admission","consent","prepare"] as const)app.post("/api/secure-messages/mls/production-"+action,{bodyLimit:2048},async(req,reply)=>{
     reply.header("Cache-Control","private, no-store").header("Referrer-Policy","no-referrer").header("X-Content-Type-Options","nosniff");
     try{
       require(await ip.allow(req.ip),429,"rate_limited");
       require(req.headers.origin===origin&&nativeMlsProductionRequestHost(req.headers.host)&&!req.headers.authorization&&/^application\/json(?:;|$)/i.test(req.headers["content-type"]??""),403,"forbidden");
       const actor=await session(req); require(actor,401,"session_required");
       require(await owner.allow(actor.userId),429,"rate_limited");
-      const parsed=(action==="consent"?consentRequest:statusRequest).safeParse(req.body);
+      const parsed=(action==="consent"?consentRequest:action==="prepare"?prepareRequest:statusRequest).safeParse(req.body);
       require(parsed.success,400,"invalid_request");
       require(parsed.data.expectedOwnerId===actor.userId,403,"forbidden");
       const {conversationId}=parsed.data;
+      const includeDefault = parsed.data.accountDefaultsVersion === 1 || action==="prepare" ||
+        ("scope" in parsed.data && parsed.data.scope === "all-private-dms-v1");
       const result=await nativeMlsAdmissionTransaction(db,async tx=>{
         if(action==="consent"){
           const wanted=consentRequest.parse(parsed.data);
           const sessionRow=await tx.session.findFirst({where:{id:actor.sessionId,userId:actor.userId,expiresAt:{gt:new Date()}},select:{createdAt:true}});
           require(sessionRow,401,"session_required");
           require((await stepUpState({user:{id:actor.userId},session:{id:actor.sessionId,createdAt:sessionRow.createdAt}})).confirmed,403,"step_up_required");
-          const rows=conversationId
-            ? wanted.decision==="approve"
-              ? await tx.$queryRaw<{changed:boolean}[]>`SELECT public.incommon_native_production_record_dm_consent(${conversationId},${actor.userId},${actor.sessionId}) AS changed`
-              : await tx.$queryRaw<{changed:boolean}[]>`SELECT public.incommon_native_production_withdraw_dm_consent(${conversationId},${actor.userId},${actor.sessionId}) AS changed`
-            : wanted.decision==="approve"
-              ? await tx.$queryRaw<{changed:boolean}[]>`SELECT public.incommon_native_production_record_account_consent(${actor.userId},${actor.sessionId}) AS changed`
-              : await tx.$queryRaw<{changed:boolean}[]>`SELECT public.incommon_native_production_withdraw_account_consent(${actor.userId},${actor.sessionId}) AS changed`;
-          require(one(rows).changed===true,409,"consent_unavailable");
+          if (wanted.scope==="all-private-dms-v1") {
+            const result=one(await tx.$queryRaw<{outcome:string}[]>`SELECT public.incommon_native_record_account_default_v1(${actor.userId},${actor.sessionId}) AS outcome`);
+            require(result.outcome!=="pending_legacy_writes",409,"pending_legacy_writes");
+            require(result.outcome==="enabled",409,"consent_unavailable");
+          } else {
+            const rows=conversationId
+              ? wanted.decision==="approve"
+                ? await tx.$queryRaw<{changed:boolean}[]>`SELECT public.incommon_native_production_record_dm_consent(${conversationId},${actor.userId},${actor.sessionId}) AS changed`
+                : await tx.$queryRaw<{changed:boolean}[]>`SELECT public.incommon_native_production_withdraw_dm_consent(${conversationId},${actor.userId},${actor.sessionId}) AS changed`
+              : wanted.decision==="approve"
+                ? await tx.$queryRaw<{changed:boolean}[]>`SELECT public.incommon_native_production_record_account_consent(${actor.userId},${actor.sessionId}) AS changed`
+                : await tx.$queryRaw<{changed:boolean}[]>`SELECT public.incommon_native_production_withdraw_account_consent(${actor.userId},${actor.sessionId}) AS changed`;
+            require(one(rows).changed===true,409,"consent_unavailable");
+          }
+        }else if(action==="prepare"){
+          // Materialize already-recorded standing permissions, never a new
+          // approval. Reads stay read-only; the current actor is the only
+          // session supplied. A recipient can be offline.
+          require(conversationId,400,"invalid_request");
+          const rows=await tx.$queryRaw<{prepared:boolean}[]>`SELECT public.incommon_native_prepare_account_dm_v1(${conversationId},${actor.userId},${actor.sessionId}) AS prepared`;
+          require(one(rows).prepared,409,"consent_unavailable");
         }
-        return publicStatus(conversationId ? await nativeMlsProductionDmCapability(tx,actor,conversationId) : await accountCapability(tx,actor));
+        const status=publicStatus(conversationId ? await nativeMlsProductionDmCapability(tx,actor,conversationId) : await accountCapability(tx,actor));
+        if(!includeDefault)return status;
+        const accountWideDm = status.eligible && status.accountApproved && one(await tx.$queryRaw<{active:boolean}[]>`
+          SELECT EXISTS (SELECT 1 FROM public.native_mls_account_default_v1 d
+            JOIN public.native_mls_production_account_consent a USING ("ownerId","consentEpoch")
+            WHERE d."ownerId"=${actor.userId} AND a."withdrawnAt" IS NULL) AS active`).active;
+        return {...status,accountWideDm};
       });
       return reply.send(result);
     }catch(error){

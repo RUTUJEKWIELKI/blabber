@@ -18,6 +18,7 @@ import { RichText } from "@/components/rich-text";
 import { nativeGroupCutoverEnabled, nativeGroupEnabled, nativeGroupPath, nativeDmEnabled, nativeProductionBuild, nativeProductionDmEnabled, nativeDmPath } from "@/lib/e2ee/native-dm-config";
 import { nativeGroupCopy } from "@/lib/i18n/native-group";
 import { nativeDmCopy } from "@/lib/i18n/native-dm";
+import { requiresProductionDmAdmission } from "@/lib/e2ee/native-production-admission";
 import { NativeProductionAdmissionPanel } from "./native-production-admission-panel";
 import { RichTextToolbar, useRichTextEditor } from "@/components/rich-text-toolbar";
 import { UserAvatar } from "@/components/user-avatar";
@@ -277,6 +278,7 @@ function ScopedThread({
   const [galleryKind, setGalleryKind] = useState<"media" | "links" | "files">("media");
   const [searchQuery, setSearchQuery] = useState("");
   const fullscreen = useFullscreen();
+  const [legacyWriterAllowed,setLegacyWriterAllowed]=useState(false);
   const [optimistic, setOptimistic] = useState<ThreadRow[]>([]);
   const [commentsFor, setCommentsFor] = useState<string | null>(null);
   const [scrollState, setScrollState] = useState({ scrollTop: 0, viewportHeight: 800, following: true });
@@ -386,6 +388,13 @@ function ScopedThread({
   });
   const { mutate: markRead } = useMutation(chat.markRead.mutationOptions({ onError: () => undefined }));
   const acknowledgeLatest = useCallback(() => markRead({ conversationId }), [markRead, conversationId]);
+  const respondRequest=useMutation(chat.respondRequest.mutationOptions({
+    onSuccess: (_result:unknown,input:{accept:boolean})=>{
+      if(cachedViewer(queryClient)!==myId)return;
+      toast.success(t(input.accept?"chat.requestAccepted":"chat.requestDeclined"));onCutoverChanged();
+    },
+    onError:(error:unknown)=>{if(cachedViewer(queryClient)===myId)toast.error(tError(error));},
+  }));
   const editMessage = useMutation(chat.editMessage.mutationOptions(mutationOptions(t("chat.messageEdited"))));
   const deleteMessage = useMutation(chat.deleteMessage.mutationOptions(mutationOptions(t("chat.messageDeleted"))));
   const pinMessage = useMutation(
@@ -543,6 +552,11 @@ function ScopedThread({
   const canPost = canPostInConversation(conversation.type, conversation.myRole, conversation.myStatus);
   const Heading = showBack ? "h1" : "h2";
   const peer = conversation.type === "dm" ? conversation.participants.find((person) => person.id !== myId) : undefined;
+  // No legacy composer (including mini chat), edits or outgoing retries while
+  // the account’s encrypted default is active or its read is unresolved.
+  // This is a local UX guard, never a substitute for the server cutover fence.
+  const requiresAdmission=requiresProductionDmAdmission(nativeProductionDmEnabled(),conversation);
+  const canWriteLegacy=!requiresAdmission||legacyWriterAllowed;
   const nativeCopy = nativeDmCopy(language);
   const subtitle = conversation.type === "dm"
     ? (peer?.username ? `@${peer.username}` : null)
@@ -649,7 +663,7 @@ function ScopedThread({
       </header>
 
       {continuationPanel}
-      {nativeProductionDmEnabled()&&!compact&&conversation.type==="dm"&&conversation.isPublic!==true&&conversation.myStatus==="active"&&conversation.transport==="legacy"&&conversation.plaintextWritesClosed===false&&peer&&<NativeProductionAdmissionPanel ownerId={myId} conversationId={conversationId}/>}
+      {requiresAdmission&&<NativeProductionAdmissionPanel ownerId={myId} conversationId={conversationId} onLegacyWriterChange={setLegacyWriterAllowed}/>}
       {nativeGroupCutoverEnabled() && !conversationCutoverBuild && !compact && (conversation.type==="dm"||conversation.type==="group") && conversation.isPublic!==true && conversation.myStatus==="active" && <NativeCutoverSetup ownerId={myId} conversationId={conversationId} onNativeClosed={onNativeClosed} onCutoverChanged={onCutoverChanged}/>}
       {!nativeProductionBuild && !nativeGroupCutoverEnabled() && !nativeGroupEnabled() && nativeDmEnabled() && conversation.type === "dm" && conversation.myStatus === "active" && !conversation.plaintextWritesClosed && peer && (
         <aside className="space-y-1 border-b border-border px-3 py-2 text-sm">
@@ -928,7 +942,7 @@ function ScopedThread({
                             )}
                           </div>
 
-                          {!message.deleted && (
+                          {!message.deleted && canWriteLegacy && (
                             <div className="thread-entry-tools relative flex shrink-0">
                               {!reducedActions && (
                                 <>
@@ -1101,7 +1115,7 @@ function ScopedThread({
                                               ? t("etap1.statusDelivered")
                                               : t("etap1.statusSent")}
                                     </span>
-                                    {status === "error" && message.payload && (
+                                    {canWriteLegacy && status === "error" && message.payload && (
                                       <button
                                         type="button"
                                         onClick={() => {
@@ -1141,7 +1155,7 @@ function ScopedThread({
                               canModerate={canModerate}
                             />
                           )}
-                          {editing?.id === message.id && (
+                          {canWriteLegacy && editing?.id === message.id && (
                             <MessageEditForm
                               initial={editing.content}
                               onSave={(content) => { editMessage.mutate({ messageId: message.id, content }); setEditing(null); }}
@@ -1189,7 +1203,12 @@ function ScopedThread({
           )}
         </div>
       )}
-      <ChatComposer
+      {requiresAdmission&&!canWriteLegacy&&conversation.myStatus==="request"&&<section aria-label={t("chat.requestFrom")} className="flex flex-wrap items-center gap-2 border-t border-border p-3">
+        <p className="me-auto text-sm font-medium">{t("chat.requestFrom")}</p>
+        <Button type="button" className="min-h-11" disabled={respondRequest.isPending} onClick={()=>{if(cachedViewer(queryClient)===myId)respondRequest.mutate({conversationId,accept:true});}}>{t("chat.accept")}</Button>
+        <Button type="button" variant="outline" className="min-h-11" disabled={respondRequest.isPending} onClick={()=>{if(cachedViewer(queryClient)===myId)respondRequest.mutate({conversationId,accept:false});}}>{t("chat.decline")}</Button>
+      </section>}
+      {canWriteLegacy&&<ChatComposer
         accountId={myId}
         conversationId={conversationId}
         replyTo={replyTo}
@@ -1240,9 +1259,9 @@ function ScopedThread({
             ),
           )
         }
-      />
+      />}
 
-      {forwardFor && (
+      {canWriteLegacy && forwardFor && (
         <OverlayPortal>
         <div className="fixed inset-0 z-(--layer-overlay) flex items-end justify-center bg-black/40 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:items-center" role="presentation" onClick={() => setForwardFor(null)}>
           <div

@@ -3,6 +3,7 @@ import { createHash, randomBytes, randomUUID, webcrypto } from "node:crypto";
 import test from "node:test";
 import Fastify from "fastify";
 import { createPrismaClient } from "@blabber/db";
+import { uploadRouter } from "@blabber/api/routers/upload";
 import { registerNativeMlsProductionLifecycle } from "./native-mls-production-lifecycle";
 import { registerNativeMlsDevicePilot } from "./native-mls-device";
 import { registerNativeMlsDmV3Pilot } from "./native-mls-dm-v3";
@@ -180,4 +181,142 @@ for(const asyncSetup of [false,true])test(`production DM lifecycle (async=${asyn
   const inaccessible=await api(a,"conversation-v3/challenge",input(alice,"read",{...scope,after:1}));
   assert.ok([403,404,409].includes(inaccessible.statusCode),inaccessible.body);
   assert.equal((await db.conversation.findUniqueOrThrow({where:{id:chosen}})).plaintextWritesClosed,true);
+});
+
+test("versioned account-wide DM enrollment: mutual scopes, offline recipient, no invented device vote or automatic closure", {skip:!run},async t=>{
+  const url=new URL(process.env.DATABASE_URL!);
+  assert.equal(process.env.CI,"true");assert.equal(process.env.NODE_ENV,"test");
+  assert.ok(["localhost","127.0.0.1"].includes(url.hostname));assert.equal(url.pathname,"/blabber_test");assert.equal(url.username,"blabber");
+  assert.ok(process.execArgv.some(x=>x.endsWith("/db/test/local-postgres.mjs")));
+  const db=createPrismaClient({DATABASE_URL:url.href});
+  const users:string[]=[randomUUID(),randomUUID(),randomUUID()], [a,b,c]=users as [string,string,string];
+  const rooms=[randomUUID(),randomUUID(),randomUUID(),randomUUID(),randomUUID()], [chosen,sibling,mixed,racing,group]=rooms as [string,string,string,string,string];
+  const sessions=new Map(users.map(uid=>[uid,randomUUID()])), apps=new Map(users.map(uid=>[uid,Fastify()]));
+  const policy=(value:boolean)=>db.$executeRaw`UPDATE public.native_mls_production_enrollment_policy SET "acceptingNew"=${value} WHERE id='ordinary-dm-v1'`;
+  t.after(async()=>{
+    await Promise.all([...apps.values()].map(app=>app.close()));
+    await policy(false);
+    await db.conversation.deleteMany({where:{id:{in:rooms}}});
+    await db.user.deleteMany({where:{id:{in:users}}});
+    await db.$disconnect();
+  });
+  await db.user.createMany({data:users.map(id=>({id,name:"Synthetic account-default fixture",email:id+"@example.test"}))});
+  await db.session.createMany({data:users.map(userId=>({id:sessions.get(userId)!,userId,token:randomUUID(),createdAt:new Date(),expiresAt:new Date(Date.now()+3600_000)}))});
+  for(const [id,peer] of [[chosen,b],[sibling,c],[mixed,c],[racing,b]] as const)await db.conversation.create({data:{
+    id,type:"dm",isPublic:false,createdById:a,participants:{create:[{userId:a,role:"owner",status:"active"},{userId:peer,role:"member",status:"active"}]},
+  }});
+  await db.conversation.create({data:{id:group,type:"group",isPublic:false,createdById:a,
+    participants:{create:[{userId:a,role:"owner",status:"active"},{userId:b,role:"member",status:"active"}]}}});
+  const old=await db.message.create({data:{conversationId:chosen,senderId:a,content:"Synthetic legacy history"}});
+  for(const [userId,app] of apps)registerNativeMlsProductionLifecycle(app,{db,origin,session:async()=>({userId,sessionId:sessions.get(userId)!}),redis:{eval:async()=>1}});
+  const send=(owner:string,path:string,body:object,headerOrigin=origin)=>apps.get(owner)!.inject({method:"POST",url:base+"production-"+path,headers:{origin:headerOrigin,host,"content-type":"application/json"},payload:{expectedOwnerId:owner,accountDefaultsVersion:1,...body}});
+  const ok=(res:Awaited<ReturnType<typeof send>>,code=200)=>{assert.equal(res.statusCode,code,res.body);return res.json();};
+  const enable=(owner:string)=>send(owner,"consent",{decision:"approve",scope:"all-private-dms-v1"});
+  const prep=(owner:string,cid=chosen)=>send(owner,"prepare",{conversationId:cid});
+  const countRooms=()=>db.nativeMlsProductionDmConsent.count({where:{conversationId:{in:rooms}}});
+  await policy(true);
+  for(const owner of users)assert.equal(ok(await send(owner,"consent",{decision:"approve"})).accountWideDm,false);
+  ok(await prep(a),409);ok(await send(a,"consent",{decision:"approve",scope:"all-private-dms-v1",conversationId:chosen}),400);
+  ok(await send(a,"consent",{decision:"withdraw",scope:"all-private-dms-v1"}),400);
+  ok(await send(a,"consent",{decision:"approve",scope:"all-private-dms-v1",expectedOwnerId:c}),403);
+  ok(await send(a,"consent",{decision:"approve",scope:"all-private-dms-v1"},"https://other.example"),403);
+  await db.session.update({where:{id:sessions.get(a)!},data:{createdAt:new Date(Date.now()-3600_000)}});
+  ok(await enable(a),403);
+  await db.session.update({where:{id:sessions.get(a)!},data:{createdAt:new Date()}});
+  // Race the last already-authorized scheduled write against activation;
+  // observe an actual advisory lock waiter before allowing it to commit.
+  const gotWriter=Promise.withResolvers<{id:string,pid:number}>();
+  const commit=Promise.withResolvers<void>();
+  const transaction=db.$transaction(async tx=>{
+    const row=await tx.message.create({data:{conversationId:chosen,senderId:a,content:"Synthetic queued send",scheduledAt:new Date(Date.now()+3600_000)}});
+    const [backend]=await tx.$queryRaw<{pid:number}[]>`SELECT pg_backend_pid() AS pid`;
+    gotWriter.resolve({id:row.id,pid:backend!.pid});await commit.promise;
+  },{timeout:10000});
+  const scheduled=await Promise.race([gotWriter.promise,transaction.then(()=>{throw Error("writer ended without holding the lock");})]);
+  const concurrentGrant=enable(a);
+  try {
+    let waiting=false;
+    for(let i=0;i<150&&!waiting;i++){
+      waiting=(await db.$queryRaw<{waiting:boolean}[]>`SELECT EXISTS (SELECT 1 FROM pg_locks waiter WHERE NOT waiter.granted
+        AND waiter.locktype='advisory' AND ${scheduled.pid}::int=ANY(pg_blocking_pids(waiter.pid))) AS waiting`)[0]!.waiting;
+      if(!waiting)await new Promise(resolve=>setTimeout(resolve,10));
+    }
+    assert.equal(waiting,true,"grant and pending writer serialize on the same account lock");
+  } finally {commit.resolve(); await transaction;}
+  assert.equal(ok(await concurrentGrant,409).error,"pending_legacy_writes");
+  assert.equal(ok(await send(a,"admission",{})).accountWideDm,false);
+  await db.message.delete({where:{id:scheduled.id}});
+  const expires=Date.now()+2500;
+  await db.conversation.update({where:{id:chosen},data:{legacyChatUploadUntil:new Date(expires)}});
+  assert.equal(ok(await enable(a),409).error,"pending_legacy_writes"); assert.equal(await db.nativeMlsAccountDefaultV1.count({where:{ownerId:a}}),0);
+  await new Promise(resolve=>setTimeout(resolve,Math.max(0,expires-Date.now()+30))); // real lease expiry; never shorten it
+  assert.equal(ok(await enable(a)).accountWideDm,true);
+  assert.equal(ok(await enable(a)).accountWideDm,true); // idempotent, same scope/epoch
+  assert.equal(ok(await prep(a)).mode,"opt-in");
+  assert.equal(await countRooms(),0); // no peer consent, not even a room marker
+  await assert.rejects(db.message.create({data:{conversationId:chosen,senderId:a,content:"not even from a stale client"}}));
+  await assert.rejects(db.message.create({data:{conversationId:chosen,senderId:a,content:"no new schedules",scheduledAt:new Date(Date.now()+3600_000)}}));
+  await assert.rejects(db.message.updateMany({where:{conversationId:chosen,senderId:a},data:{content:"no cleartext edit"}}));
+  assert.equal((await db.$queryRaw<{blocked:boolean}[]>`SELECT public.incommon_native_account_default_blocks_plaintext_v1(${chosen},${a}) AS blocked`)[0]?.blocked,true);
+  await assert.rejects(uploadRouter.createCaller({db,session:{user:{id:a,username:"scopefixture"}}} as never)
+    .createPresignedUpload({purpose:"chat",conversationId:chosen,contentType:"image/png",size:128}),{code:"PRECONDITION_FAILED",message:"PRECONDITION_FAILED"});
+  await assert.rejects(db.messageMeta.create({data:{messageId:old.id,senderId:a,conversationId:chosen,mediaKey:"no-clear-key"}}));
+  const ordinaryGroup=await db.message.create({data:{conversationId:group,senderId:a,content:"group outside this specific scope"}});
+  await db.message.delete({where:{id:ordinaryGroup.id}});
+  const legacy=await db.message.create({data:{conversationId:sibling,senderId:c,content:"unopted owner unaffected"}});
+  await db.message.delete({where:{id:legacy.id}});
+  ok(await prep(c),409);
+  ok(await enable(b));
+  assert.equal(ok(await send(a,"admission",{conversationId:chosen})).mode,"opt-in");
+  assert.equal(await countRooms(),0); // status reads never mutate
+  // Racing tabs/users cannot double-materialize. A SKIP LOCKED loser may
+  // receive 409; a fresh retry uses exactly the same durable authorization.
+  const raced=await Promise.all([prep(a,racing),prep(b,racing),prep(a,racing)]);
+  assert.ok(raced.some(x=>x.statusCode===200)); assert.ok(raced.every(x=>[200,409].includes(x.statusCode)),raced.map(x=>x.body).join(" "));
+  const stable=await db.nativeMlsProductionDmConsent.findUniqueOrThrow({where:{conversationId:racing}});
+  for(const uid of [a,b])assert.equal(ok(await prep(uid,racing)).mode,"ready");
+  assert.deepEqual(await db.nativeMlsProductionDmConsent.findUniqueOrThrow({where:{conversationId:racing}}),stable);
+  ok(await send(b,"consent",{decision:"withdraw",conversationId:racing}));
+  ok(await prep(a,racing),409);ok(await prep(b,racing),409);
+  assert.equal((await db.conversation.findUniqueOrThrow({where:{id:racing}})).plaintextWritesClosed,false);
+  assert.equal(ok(await send(b,"admission",{})).accountWideDm,true); // room denial does not revoke account preference
+  // Only the two account owners approved. Bob's authenticated session can end
+  // before Alice first opens the DM; preparing it does not mint a Bob session.
+  await db.session.delete({where:{id:sessions.get(b)!}});
+  assert.equal(ok(await prep(a)).mode,"ready");
+  const marker=await db.nativeMlsProductionDmConsent.findUniqueOrThrow({where:{conversationId:chosen}});
+  assert.equal(marker.firstApprovalScope,"all-private-dms-v1");assert.equal(marker.secondApprovalScope,"all-private-dms-v1");
+  assert.equal(marker.firstSessionId,sessions.get(marker.firstOwnerId));assert.equal(marker.secondSessionId,sessions.get(marker.secondOwnerId));
+  assert.equal(ok(await prep(a)).mode,"ready");
+  assert.equal((await db.nativeMlsProductionDmConsent.findUniqueOrThrow({where:{conversationId:chosen}})).enrolledAt?.getTime(),marker.enrolledAt?.getTime());
+  assert.equal(await db.nativeMlsV3Generation.count({where:{conversationId:chosen}}),0);
+  assert.equal(await db.nativeMlsCutoverApproval.count({where:{conversationId:chosen}}),0);
+  assert.equal((await db.conversation.findUniqueOrThrow({where:{id:chosen}})).plaintextWritesClosed,false);
+  assert.equal(await db.message.count({where:{conversationId:chosen}}),1);
+  await db.message.update({where:{id:old.id},data:{content:null,deletedAt:new Date()}}); // owner may erase legacy history
+  await assert.rejects(db.$executeRaw`UPDATE public.native_mls_production_dm_consent SET "firstApprovalScope"=NULL WHERE "conversationId"=${chosen}`);
+  ok(await send(c,"consent",{conversationId:mixed,decision:"approve"})); // mixed legacy/standing
+  assert.equal(ok(await prep(a,mixed)).mode,"ready");
+  const mixedBasis=await db.nativeMlsProductionDmConsent.findUniqueOrThrow({where:{conversationId:mixed}});
+  assert.equal(mixedBasis.firstOwnerId===c?mixedBasis.firstApprovalScope:mixedBasis.secondApprovalScope,null);
+  await policy(false);
+  ok(await prep(a,sibling),409);ok(await enable(c),409);
+  await policy(true);ok(await enable(c));
+  await db.user.update({where:{id:c},data:{chatWhoCanMessage:"nobody"}});
+  ok(await prep(a,sibling),409);assert.equal(await db.nativeMlsProductionDmConsent.count({where:{conversationId:sibling}}),0);
+  await db.user.update({where:{id:c},data:{chatWhoCanMessage:"everyone"}});
+  await db.blockedUser.create({data:{blockerId:c,blockedId:a}});
+  ok(await prep(a,sibling),409);
+  await db.blockedUser.deleteMany({where:{blockerId:c,blockedId:a}});
+  ok(await send(a,"consent",{decision:"withdraw"}));
+  assert.equal(ok(await send(a,"admission",{})).accountWideDm,false);
+  const afterWithdrawal=await db.message.create({data:{conversationId:sibling,senderId:a,content:"ordinary, never converted"}});
+  await db.message.delete({where:{id:afterWithdrawal.id}});
+  ok(await prep(a,sibling),409);
+  ok(await send(a,"consent",{decision:"approve"}));
+  assert.equal(ok(await send(a,"admission",{})).accountWideDm,false); // old default cannot revive
+  ok(await enable(a));
+  assert.equal(ok(await send(a,"admission",{conversationId:chosen})).mode,"off"); // old room basis is retired
+  ok(await prep(a),409);
+  assert.equal(ok(await prep(a,sibling)).mode,"ready"); // fresh epoch, fresh basis
 });

@@ -5,11 +5,40 @@ single-room text pilot, preview, required-birth, existing-thread freeze, wide
 roster, Matrix, group media and history archive are independent and remain off.
 Do not infer a production rollout from migration or merge status.
 
+## Account-wide preference (v1)
+
+The account settings offer a new explicit, revocable all-private-DM preference.
+This is not inferred from previous pilot approval. An opted-in user cannot
+silently send ordinary plaintext in private human DMs while an encrypted
+conversation is being prepared. From an eligible DM, a scoped, authenticated
+prepare call applies only consent each participant has already granted; it
+does not impersonate a peer, create a private key, or approve irreversible
+closure. An unconsenting recipient is not enrolled automatically.
+
+Configure the current browser's account-bound device identity once. The engine
+still uses independent MLS traffic keys per generation and conversation:
+sharing the same static content-decryption key across conversations is unsafe.
+An exact identity previously verified via a trusted independent fingerprint
+can be reused from the local vault. Unknown/changed keys require a comparison;
+the server's advertised fingerprint alone is never proof. If both participants
+have exactly one registered device, the UI selects them without a device picker.
+An opted-in browser with an existing verified peer pin can begin or consent to
+an eligible new setup automatically; a deterministic initiator avoids competing
+automatic generation requests. Ambiguous operations and restarts remain explicit.
+The current browser still separately signs the final encrypted-only activation
+after seeing its consequences. No background automatic closure is authorized.
+
+This preference simplifies setup, not the underlying MLS security protocol:
+a peer who has never prepared a device/session cannot receive the first
+encrypted message while offline. After activation, ordinary text delivery does
+not require simultaneous presence. Device keys and prior message history cannot
+yet be restored on a different browser. No database or message reset is needed.
+
 ## Participant experience
 
 1. An authenticated user sees the text-only pilot in an eligible ordinary private
-   two-person DM or account settings. Account opt-in and per-conversation consent
-   are separate, explicit, step-up authenticated actions. If the eligibility
+   two-person DM or account settings. The legacy pilot recorded separate account
+   and room consent; the new account-wide preference is explicitly granted in settings. If the eligibility
    check denies access, the pilot entry stays visible with a generic explanation
    and a retry action; the exact privacy setting or ineligible participant is
    never exposed. No consent is inserted
@@ -61,8 +90,9 @@ keep the original short bounds.
 
 Once users have provided the required active-device signatures, foreground
 polling may finish the exact cryptographic setup steps (package publication,
-claim/commit, Welcome processing and confirmation). It never creates a new
-consent or closes ordinary sending, and never retries an ambiguous outbox.
+claim/commit, Welcome processing and confirmation). Account-wide opt-in may issue
+new signed request/consent only after exact local pin verification. Polling never
+closes ordinary sending or retries an ambiguous outbox.
 Final closure remains explicit per selected device. A fresh step-up and an
 explicit signed `approvalWindow: "24h"` permit up to 24 hours instead of five
 minutes, capped at its live session expiry; all retained proofs, active
