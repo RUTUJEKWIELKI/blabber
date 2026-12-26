@@ -76,3 +76,11 @@ export function staticTitleKeyForPath(pathname: string): MessageKey | null {
 export function isPathTransition(fromPathname: string, toPathname: string): boolean {
   return normalizePathname(fromPathname) !== normalizePathname(toPathname);
 }
+
+/** The normal inbox and its floating hosts never mount on setup or isolated messaging pages. */
+export function authPageMode(pathname: string, authenticated: boolean) {
+  if (!authenticated) return "isolated";
+  const segment = normalizePathname(pathname).split("/")[1];
+  if (segment === "onboarding" || segment === "secure-messages") return "isolated";
+  return segment === "admin" ? "admin" : "workspace";
+}

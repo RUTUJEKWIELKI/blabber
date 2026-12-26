@@ -15,7 +15,6 @@ import {
   useInvalidate,
 } from "@/components/extras/shared";
 import { DiscoveryHeading, DeskModes } from "@/components/discovery/desk";
-import SocialAppShell from "@/components/social-app-shell";
 import { PersonLine, UniqueNotifications, UserPicker, type UniquePerson } from "@/components/unique/shared";
 import { translate, useI18n } from "@/lib/i18n";
 import { getLanguage } from "@/lib/preferences";
@@ -93,7 +92,7 @@ function AskPage() {
   const hidden = (inbox.data ?? []).filter((item) => item.status === "hidden");
 
   return (
-    <SocialAppShell activePage="explore">
+    <>
       <section className="discovery-desk">
         <DiscoveryHeading icon={MessageCircleQuestion} title={t("unique.askTitle")} subtitle={t("unique.askSubtitle")}>
           <DeskModes label={t("unique.askTitle")} value={view} onChange={setView} options={[
@@ -302,6 +301,6 @@ function AskPage() {
 
         </>}
       </section>
-    </SocialAppShell>
+    </>
   );
 }

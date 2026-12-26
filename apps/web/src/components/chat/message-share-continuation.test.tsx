@@ -77,6 +77,12 @@ it.each(["?", "#"])("retains a %s chat link after sign-in but does not join befo
 
   await user.click(screen.getByRole("button", { name: /^Join$/ }));
   await waitFor(() => expect(router.state.location.pathname).toBe("/messages/test-conversation"));
+  // A pathname changes before the destination has fetched its first thread.
+  // Finish the signed-in read in THIS fixture, rather than letting its queued
+  // tRPC batch reach the next case's signed-out fetch recorder.
+  await waitFor(() => expect(calls).toContainEqual({
+    method: "chat.getConversation", input: { conversationId: "test-conversation" },
+  }));
   expect(calls.filter(call => call.method === "chat.joinByInvite")).toEqual([{ method: "chat.joinByInvite", input: { token: invite } }]);
 });
 

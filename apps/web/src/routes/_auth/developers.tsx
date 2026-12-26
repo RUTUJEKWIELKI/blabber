@@ -7,7 +7,6 @@ import { Fragment, useState } from "react";
 
 import { BotAccountsSection } from "@/components/account/bot-accounts-section";
 import { BotTokensSection } from "@/components/account/bot-tokens-section";
-import SocialAppShell from "@/components/social-app-shell";
 import { getBotApiBaseUrl } from "@/lib/bot-api-url";
 import { translate, useI18n, type MessageKey } from "@/lib/i18n";
 import { getLanguage } from "@/lib/preferences";
@@ -98,7 +97,7 @@ function DeveloperSettings() {
   const profile = useQuery(trpc.user.profile.queryOptions({ userId: user.id }));
 
   return (
-    <SocialAppShell>
+    <>
       <article className="portal-desk">
         <Link to="/settings" search={{ section: "account" }} className="portal-utility"><ArrowLeft size={16} aria-hidden="true" />{t("settings.accountTitle")}</Link>
         <header className="portal-heading">
@@ -119,6 +118,6 @@ function DeveloperSettings() {
           <ApiReference />
         </div>
       </article>
-    </SocialAppShell>
+    </>
   );
 }

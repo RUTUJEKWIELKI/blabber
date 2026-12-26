@@ -1,5 +1,5 @@
 import {describe,expect,it} from "vitest";
-import {secureDocumentRedirect, secureDocumentPath} from "./document-boundary";
+import {isolateWorkspaceForDocument, secureDocumentRedirect, secureDocumentPath} from "./document-boundary";
 import {nativeThreadPath,readNativeThreadSelector} from "./continuation-path";
 import {nativeSecureDocumentCopy} from "../i18n/native-secure-document";
 import {SUPPORTED_LANGUAGES} from "../preferences";
@@ -14,6 +14,14 @@ describe("secure document navigation",()=>{
     expect(secureDocumentRedirect("/messages","/home","/home")).toBeNull();
     expect(secureDocumentRedirect("/secure-messages","/secure-messages","/secure-messages?native=true&devices=true")).toBeNull();
     expect(secureDocumentRedirect("/secure-messages/","/secure-messages","/secure-messages?native=true&devices=true")).toBe("/secure-messages?native=true&devices=true");
+  });
+  it("never mounts persistent workspace hosts across either side of the protected document boundary",()=>{
+    for (const path of ["/secure-messages", "/SECURE-MESSAGES", "/secure%2Dmessages", "/%73ecure-messages/", "/secure-messages/other"]) {
+      expect(isolateWorkspaceForDocument(path, "/messages")).toBe(true);
+      expect(isolateWorkspaceForDocument("/messages", path)).toBe(true);
+      expect(isolateWorkspaceForDocument(path, path)).toBe(true);
+    }
+    expect(isolateWorkspaceForDocument("/home", "/messages")).toBe(false);
   });
   it("does not navigate to external or inconsistent hrefs",()=>{
     expect(secureDocumentRedirect("/secure-messages","/home","//evil.example/home")).toBe("/messages");

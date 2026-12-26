@@ -25,7 +25,6 @@ import { TrashSection } from "@/components/account/trash-section";
 import { useFullscreen } from "@/components/fullscreen-overlay";
 import { RichText } from "@/components/rich-text";
 import { RichTextToolbar, useRichTextEditor } from "@/components/rich-text-toolbar";
-import SocialAppShell from "@/components/social-app-shell";
 import { AccountSection, AppearanceSection, AuthorStatsSection, DiscoverySection, ProfileExtrasSection, SafetySection } from "@/components/settings-sections";
 import { getSessionCached } from "@/lib/auth-client";
 import { profileFormValues, shouldPrefillProfileForm, type ProfileFormValues } from "@/lib/profile-form";
@@ -383,7 +382,7 @@ function SettingsPage() {
   );
 
   return (
-    <SocialAppShell activePage="profile">
+    <>
       <section
         className="settings-layout settings-workbench"
         onFocusCapture={({ target }) => {
@@ -813,6 +812,6 @@ function SettingsPage() {
           {hasOpened("activity") && <AuthorStatsSection />}
         </div>
       </section>
-    </SocialAppShell>
+    </>
   );
 }

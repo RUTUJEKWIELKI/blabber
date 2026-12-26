@@ -21,7 +21,6 @@ import {
   type PersonUser,
 } from "@/components/extras/shared";
 import { DiscoveryHeading, DeskModes } from "@/components/discovery/desk";
-import SocialAppShell from "@/components/social-app-shell";
 import { UserAvatar } from "@/components/user-avatar";
 import { translate, useI18n, type MessageKey } from "@/lib/i18n";
 import { getLanguage } from "@/lib/preferences";
@@ -174,7 +173,7 @@ function CommonGroundPage() {
   const showInterestEditor = interestEditorOpen ?? Boolean(data?.needsInterests);
 
   return (
-    <SocialAppShell activePage="explore">
+    <>
       <section className="discovery-desk">
         <DiscoveryHeading icon={Users} title={t("extras.commonGroundTitle")} subtitle={t("extras.commonGroundSubtitle")}>
           <DeskModes label={t("extras.commonGroundTitle")} value={view} onChange={(next) => {
@@ -348,6 +347,6 @@ function CommonGroundPage() {
         )}
         </>}
       </section>
-    </SocialAppShell>
+    </>
   );
 }

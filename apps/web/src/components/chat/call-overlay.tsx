@@ -7,8 +7,9 @@ import { FullscreenToggleButton, useFullscreen } from "@/components/fullscreen-o
 import { UserAvatar } from "@/components/user-avatar";
 import { formatDuration } from "@/lib/chat-ui";
 import { useI18n } from "@/lib/i18n";
+import { subscribeViewer } from "@/lib/viewer-cache";
 
-import { chatClient, START_CALL_EVENT, useChatEvents, type ChatEvent } from "./chat-api";
+import { chatClient, isCurrentChatViewer, START_CALL_EVENT, useChatEvents, type ChatEvent } from "./chat-api";
 
 type CallState = {
   phase: "outgoing" | "incoming" | "connecting" | "active";
@@ -43,6 +44,7 @@ export function CallHost({ myId }: { myId?: string }) {
   const [cameraOff, setCameraOff] = useState(false);
   const [sharing, setSharing] = useState(false);
   const generation = useRef(0);
+  const ownerLifetime = useRef(0);
   const accepting = useRef(false);
   const [answering, setAnswering] = useState(false);
   const [seconds, setSeconds] = useState(0);
@@ -68,8 +70,11 @@ export function CallHost({ myId }: { myId?: string }) {
     generation.current += 1;
     accepting.current = false;
     setAnswering(false);
-    pcRef.current?.close();
+    const peer = pcRef.current;
     pcRef.current = null;
+    peer?.close();
+    if (localVideoRef.current) localVideoRef.current.srcObject = null;
+    if (remoteVideoRef.current) remoteVideoRef.current.srcObject = null;
     localStreamRef.current?.getTracks().forEach((track) => track.stop());
     screenStreamRef.current?.getTracks().forEach((track) => track.stop());
     localStreamRef.current = null;
@@ -77,6 +82,7 @@ export function CallHost({ myId }: { myId?: string }) {
     seenSignals.current.clear();
     pendingIce.current = [];
     lastSignalId.current = undefined;
+    pollInFlight.current = null;
     callRef.current = null;
     setMuted(false);
     setCameraOff(false);
@@ -85,23 +91,33 @@ export function CallHost({ myId }: { myId?: string }) {
     setCall(null);
   }, []);
 
-  useEffect(() => cleanup, [cleanup]);
+  useEffect(() => {
+    // Don't wait for React to commit the new viewer before closing a live
+    // microphone or invalidating a pending browser permission prompt.
+    const unwatch = subscribeViewer(() => {
+      if (!isCurrentChatViewer(myId)) {
+        ownerLifetime.current++;
+        cleanup();
+      }
+    });
+    return () => { unwatch(); ownerLifetime.current++; cleanup(); };
+  }, [cleanup, myId]);
 
   const sendSignal = useCallback(async (type: string, payload: unknown) => {
     const callId = callRef.current?.callId;
-    if (!callId) return;
+    if (!callId || !isCurrentChatViewer(myId)) return;
     try {
       await chatClient.signal.mutate({ callId, type, payload });
     } catch {
       // A lost ICE candidate is recoverable; offer/answer failures
       // surface as a stuck "connecting" state the user can hang up.
     }
-  }, []);
+  }, [myId]);
 
   const handleSignal = useCallback(
     async (signal: Signal, callId: string) => {
       const current = callRef.current;
-      if (!current || current.callId !== callId || seenSignals.current.has(signal.id)) return;
+      if (!isCurrentChatViewer(myId) || !current || current.callId !== callId || seenSignals.current.has(signal.id)) return;
       // While ringing, don't advance the signal cursor past the persisted
       // offer/ICE before the callee has accepted and created a peer. Accept
       // reads them back in order. Cancellation must still arrive immediately.
@@ -139,7 +155,7 @@ export function CallHost({ myId }: { myId?: string }) {
           else pendingIce.current.push(candidate);
         }
       } catch {
-        if (callRef.current?.callId !== callId) return;
+        if (!isCurrentChatViewer(myId) || callRef.current?.callId !== callId) return;
         toast.error(t("chat.callFailed"));
         cleanup();
       }
@@ -149,11 +165,12 @@ export function CallHost({ myId }: { myId?: string }) {
 
   const setupPeer = useCallback(
     async (kind: "audio" | "video", attempt: number) => {
+      if (!isCurrentChatViewer(myId)) return null;
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: true,
         video: kind === "video",
       });
-      if (attempt !== generation.current) {
+      if (attempt !== generation.current || !isCurrentChatViewer(myId)) {
         stream.getTracks().forEach((track) => track.stop());
         return null;
       }
@@ -165,11 +182,20 @@ export function CallHost({ myId }: { myId?: string }) {
       } catch {
         iceServers = [];
       }
-      if (attempt !== generation.current) return null;
+      if (attempt !== generation.current || !isCurrentChatViewer(myId)) {
+        // An identity change also triggers cleanup; do not retain tracks
+        // if a permission grant resolved between the notification and this await.
+        if (localStreamRef.current === stream) {
+          stream.getTracks().forEach(track => track.stop());
+          localStreamRef.current = null;
+        }
+        return null;
+      }
       const pc = new RTCPeerConnection({ iceServers });
       pcRef.current = pc;
       for (const track of stream.getTracks()) pc.addTrack(track, stream);
       pc.ontrack = (event) => {
+        if (!isCurrentChatViewer(myId) || pcRef.current !== pc) return;
         const [remote] = event.streams;
         if (remoteVideoRef.current && remote) remoteVideoRef.current.srcObject = remote;
       };
@@ -177,7 +203,7 @@ export function CallHost({ myId }: { myId?: string }) {
         if (pcRef.current === pc && event.candidate) void sendSignal("ice", event.candidate.toJSON());
       };
       pc.onconnectionstatechange = () => {
-        if (pcRef.current !== pc) return;
+        if (!isCurrentChatViewer(myId) || pcRef.current !== pc) return;
         if (pc.connectionState === "connected") {
           setCall((c) => (c ? { ...c, phase: "active" } : c));
         } else if (pc.connectionState === "failed") {
@@ -188,19 +214,21 @@ export function CallHost({ myId }: { myId?: string }) {
       if (localVideoRef.current) localVideoRef.current.srcObject = stream;
       return pc;
     },
-    [cleanup, sendSignal, t],
+    [cleanup, myId, sendSignal, t],
   );
 
   const startOutgoing = useCallback(
     async (conversationId: string, kind: "audio" | "video", name: string) => {
-      if (callRef.current) return;
+      if (callRef.current || !isCurrentChatViewer(myId)) return;
       const attempt = ++generation.current;
+      const lifetime = ownerLifetime.current;
       callRef.current = { phase: "outgoing", callId: null, conversationId, kind, name };
       setCall(callRef.current);
       try {
         const pc = await setupPeer(kind, attempt);
-        if (!pc || attempt !== generation.current) return;
+        if (!pc || attempt !== generation.current || !isCurrentChatViewer(myId)) return;
         const { callId } = await chatClient.startCall.mutate({ conversationId, kind });
+        if (ownerLifetime.current !== lifetime || !isCurrentChatViewer(myId)) return;
         if (attempt !== generation.current) {
           // The local call ended while its server ID was being allocated.
           void chatClient.signal.mutate({ callId, type: "hangup", payload: {} }).catch(() => undefined);
@@ -212,28 +240,33 @@ export function CallHost({ myId }: { myId?: string }) {
         await pc.setLocalDescription(offer);
         if (attempt === generation.current) await sendSignal("offer", { sdp: offer.sdp });
       } catch {
-        if (attempt !== generation.current) return;
+        if (attempt !== generation.current || !isCurrentChatViewer(myId)) return;
         toast.error(t("chat.cameraDenied"));
         cleanup();
       }
     },
-    [cleanup, sendSignal, setupPeer, t],
+    [cleanup, myId, sendSignal, setupPeer, t],
   );
 
   useEffect(() => {
     function onStart(event: Event) {
       const detail = (event as CustomEvent).detail as {
+        ownerId?: string;
         conversationId: string;
         kind: "audio" | "video";
         name: string;
       };
+      if (!isCurrentChatViewer(myId) || detail?.ownerId !== myId ||
+          typeof detail.conversationId !== "string" || !detail.conversationId ||
+          (detail.kind !== "audio" && detail.kind !== "video") || typeof detail.name !== "string") return;
       void startOutgoing(detail.conversationId, detail.kind, detail.name);
     }
     window.addEventListener(START_CALL_EVENT, onStart);
     return () => window.removeEventListener(START_CALL_EVENT, onStart);
-  }, [startOutgoing]);
+  }, [myId, startOutgoing]);
 
   useChatEvents((event: ChatEvent) => {
+    if (!isCurrentChatViewer(myId)) return;
     if (event.type === "incoming-call" && !callRef.current && event.callId) {
       const incoming: CallState = {
         phase: "incoming",
@@ -249,7 +282,7 @@ export function CallHost({ myId }: { myId?: string }) {
         void chatClient.getConversation
           .query({ conversationId: incoming.conversationId })
           .then((conversation: { name?: string | null }) => {
-            if (conversation.name) {
+            if (isCurrentChatViewer(myId) && conversation.name) {
               setCall((current) =>
                 current?.callId === incoming.callId ? { ...current, name: conversation.name! } : current,
               );
@@ -265,26 +298,26 @@ export function CallHost({ myId }: { myId?: string }) {
         senderId: event.userId,
       }, event.callId);
     }
-  });
+  }, myId);
 
   // Only an ordered polling response advances the cursor. A newer
   // SSE frame can arrive before an older frame and cannot cover that gap.
   const pollSignals = useCallback(async (callId: string) => {
-    if (pollInFlight.current === callId || callRef.current?.callId !== callId) return;
+    if (!isCurrentChatViewer(myId) || pollInFlight.current === callId || callRef.current?.callId !== callId) return;
     pollInFlight.current = callId;
     try {
       const result = await chatClient.pollSignals.query({ callId, sinceId: lastSignalId.current });
       const items = (result?.items ?? []) as (Signal & { fromUserId?: string })[];
       for (const signal of items) {
-        if (callRef.current?.callId !== callId) return;
+        if (!isCurrentChatViewer(myId) || callRef.current?.callId !== callId) return;
         await handleSignal({ ...signal, senderId: signal.fromUserId }, callId);
-        if (callRef.current?.callId !== callId) return;
+        if (!isCurrentChatViewer(myId) || callRef.current?.callId !== callId) return;
         lastSignalId.current = signal.id;
       }
     } finally {
       if (pollInFlight.current === callId) pollInFlight.current = null;
     }
-  }, [handleSignal]);
+  }, [handleSignal, myId]);
 
   useEffect(() => {
     const callId = call?.callId;
@@ -307,21 +340,21 @@ export function CallHost({ myId }: { myId?: string }) {
     }
   }, [call?.phase]);
 
-  if (!call) return null;
+  if (!call || !isCurrentChatViewer(myId)) return null;
 
   async function accept() {
-    if (!call || call.phase !== "incoming" || accepting.current) return;
+    if (!isCurrentChatViewer(myId) || !call || call.phase !== "incoming" || accepting.current) return;
     const attempt = ++generation.current;
     accepting.current = true;
     setAnswering(true);
     try {
       const pc = await setupPeer(call.kind, attempt);
-      if (!pc || attempt !== generation.current) return;
+      if (!pc || attempt !== generation.current || !isCurrentChatViewer(myId)) return;
       setCall({ ...call, phase: "connecting" });
       callRef.current = { ...call, phase: "connecting" };
       // The poll effect immediately replays the persisted offer.
     } catch {
-      if (attempt !== generation.current) return;
+      if (attempt !== generation.current || !isCurrentChatViewer(myId)) return;
       toast.error(t("chat.cameraDenied"));
       cleanup();
     } finally {
@@ -352,7 +385,7 @@ export function CallHost({ myId }: { myId?: string }) {
 
   async function toggleShare() {
     const pc = pcRef.current;
-    if (!pc) return;
+    if (!isCurrentChatViewer(myId) || !pc) return;
     const sender = pc.getSenders().find((s) => s.track?.kind === "video");
     try {
       if (sharing) {
@@ -364,7 +397,7 @@ export function CallHost({ myId }: { myId?: string }) {
         setSharing(false);
       } else {
         const screen = await navigator.mediaDevices.getDisplayMedia({ video: true });
-        if (pcRef.current !== pc) { screen.getTracks().forEach((item) => item.stop()); return; }
+        if (!isCurrentChatViewer(myId) || pcRef.current !== pc) { screen.getTracks().forEach((item) => item.stop()); return; }
         screenStreamRef.current = screen;
         const [track] = screen.getVideoTracks();
         if (sender && track) {
@@ -372,9 +405,10 @@ export function CallHost({ myId }: { myId?: string }) {
         } else if (track) {
           pc.addTrack(track, screen);
         }
+        if (!isCurrentChatViewer(myId) || pcRef.current !== pc) return;
         if (localVideoRef.current) localVideoRef.current.srcObject = screen;
         track?.addEventListener("ended", () => {
-          if (pcRef.current !== pc || screenStreamRef.current !== screen) return;
+          if (!isCurrentChatViewer(myId) || pcRef.current !== pc || screenStreamRef.current !== screen) return;
           screenStreamRef.current = null;
           const camera = localStreamRef.current?.getVideoTracks()[0] ?? null;
           const currentSender = pc.getSenders().find((item) => item.track === track);

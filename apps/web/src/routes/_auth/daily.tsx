@@ -17,7 +17,6 @@ import {
   useInvalidate,
 } from "@/components/extras/shared";
 import { DiscoveryHeading, DeskModes } from "@/components/discovery/desk";
-import SocialAppShell from "@/components/social-app-shell";
 import { LightGrid } from "@/components/unique/light-grid";
 import { PersonLine, UniqueNotifications } from "@/components/unique/shared";
 import { formatDate } from "@/lib/format";
@@ -119,7 +118,7 @@ function DailyPage() {
   const pendingProposals = (moderation.data ?? []).filter((p) => p.status === "pending");
 
   return (
-    <SocialAppShell activePage="explore">
+    <>
       <section className="discovery-desk">
         <DiscoveryHeading icon={CalendarHeart} title={t("unique.dailyTitle")} subtitle={t("unique.dailySubtitle")}>
           {!archiveId && <DeskModes label={t("unique.dailyTitle")} value={view} onChange={setView} options={[
@@ -426,6 +425,6 @@ function DailyPage() {
           </>
         )}
       </section>
-    </SocialAppShell>
+    </>
   );
 }

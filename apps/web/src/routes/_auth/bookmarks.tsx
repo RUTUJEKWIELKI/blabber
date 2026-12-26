@@ -13,7 +13,6 @@ import { EmptyBox, LoadingLine, useCopyLink } from "@/components/extras/shared";
 import { PostCard, type FeedPost } from "@/components/post-card";
 import { PostFeed } from "@/components/post-feed";
 import { WorkspaceHeading } from "@/components/workspace-heading";
-import SocialAppShell from "@/components/social-app-shell";
 import { translate, useI18n } from "@/lib/i18n";
 import { archiveLabels } from "@/lib/i18n/archive";
 import { getLanguage } from "@/lib/preferences";
@@ -93,16 +92,16 @@ function BookmarksPage() {
   const shareCollection = useMutation(trpc.extras.shareCollection.mutationOptions({ onSuccess: async (r) => { await copyLink(`${window.location.origin}/bookmarks?collection=${r.token}`); await queryClient.invalidateQueries(); }, onError: (e) => toast.error(tError(e)) }));
   if (sharedToken) {
     return (
-      <SocialAppShell activePage="bookmarks">
+      <>
         <section className="min-w-0 py-4 sm:py-6">
           <WorkspaceHeading title={t("bookmarks.title")} icon={Bookmark} />
           <SharedCollection token={sharedToken} currentUserId={user.id} />
         </section>
-      </SocialAppShell>
+      </>
     );
   }
   return (
-    <SocialAppShell activePage="bookmarks">
+    <>
       <section className="min-w-0 py-4 sm:py-6">
         <WorkspaceHeading title={t("bookmarks.title")} subtitle={t("bookmarks.subtitle")} icon={Bookmark}>
           <ArchiveSearch label={labels.bookmarkSearch} clearLabel={labels.clear} value={search} onChange={updateSearch} onClear={clearSearch} inputRef={searchInput} />
@@ -185,6 +184,6 @@ function BookmarksPage() {
           </div>
         </CreateDisclosure>
       </section>
-    </SocialAppShell>
+    </>
   );
 }

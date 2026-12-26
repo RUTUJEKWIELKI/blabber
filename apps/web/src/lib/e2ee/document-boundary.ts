@@ -20,6 +20,12 @@ function documentClass(pathname: string): "secure" | "secure-alias" | "ordinary"
   try {normalized=new URL(normalized,"https://document-boundary.invalid").pathname;} catch {/* classify original normalized path */}
   return /^\/secure-messages(?:\/|$)/.test(normalized) ? "secure-alias" : "ordinary";
 }
+/** A persistent shell belongs only to ordinary documents. While a document
+ * hand-off is pending, neither the leaving nor entering secure page may host
+ * ordinary chat drafts, notifications, or active call overlays. */
+export function isolateWorkspaceForDocument(pathname: string, fromDocument = originalDocumentPath): boolean {
+  return documentClass(fromDocument) !== "ordinary" || documentClass(pathname) !== "ordinary";
+}
 export function secureDocumentRedirect(fromDocument: string, pathname: string, href: string): string | null {
   if (documentClass(fromDocument) === documentClass(pathname)) return null;
   const fallback = documentClass(pathname)!=="ordinary" ? "/secure-messages?native=invalid" : "/messages";

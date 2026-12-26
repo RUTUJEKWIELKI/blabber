@@ -344,7 +344,7 @@ function ScopedNativeGroupPanel({
   const pollHint = useRef<() => void>(() => {});
   useChatEvents((event) => {
     if (event.type === "native-mls-hint") pollHint.current();
-  });
+  }, ownerId);
   useEffect(() => {
     if (!hasSnapshot) return;
     let hintTimer: ReturnType<typeof setTimeout> | null = null;

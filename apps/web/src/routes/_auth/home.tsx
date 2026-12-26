@@ -18,7 +18,6 @@ import { discoveryCopy } from "@/lib/i18n/feed-discovery";
 import { liveFeedPreferences } from "@/lib/feed-preview";
 import { PostFeed, type FeedSort } from "@/components/post-feed";
 import { isQuietActive, quietPrefsFromServer, setQuietPrefs, useQuiet } from "@/components/unique/quiet";
-import SocialAppShell from "@/components/social-app-shell";
 import { swipeDirection, swipeTabIndex, type SwipePoint } from "@/lib/design-v3";
 import { translate, useI18n, type MessageKey } from "@/lib/i18n";
 import { cachedViewer } from "@/lib/viewer-cache";
@@ -96,7 +95,7 @@ function HomePage() {
   }
 
   return (
-    <SocialAppShell activePage="home">
+    <>
       <section className="home-stream" data-room-header-hidden={!showRoomHeader || undefined}>
         {showRoomHeader ? <CommonRoomMasthead /> : <h1 className="sr-only">{t("nav.home")}</h1>}
         <PostComposer currentUser={user} compactEntry className="stream-composer" />
@@ -287,6 +286,6 @@ function HomePage() {
           />
         </div>
       </section>
-    </SocialAppShell>
+    </>
   );
 }

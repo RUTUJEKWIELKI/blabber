@@ -17,7 +17,6 @@ import {
   useInvalidate,
 } from "@/components/extras/shared";
 import { CreateDisclosure } from "@/components/create-disclosure";
-import SocialAppShell from "@/components/social-app-shell";
 import { UniqueNotifications, UserPicker, type UniquePerson } from "@/components/unique/shared";
 import { formatDate } from "@/lib/format";
 import { translate, useI18n } from "@/lib/i18n";
@@ -255,7 +254,7 @@ function TimeCapsulePage() {
   ];
 
   return (
-    <SocialAppShell activePage="explore">
+    <>
       <section className="cd-page">
         <DeskLead area="capsule" title={t("unique.capsuleTitle")} description={t("unique.capsuleSubtitle")} />
         <UniqueNotifications />
@@ -428,6 +427,6 @@ function TimeCapsulePage() {
           </>
         )}
       </section>
-    </SocialAppShell>
+    </>
   );
 }

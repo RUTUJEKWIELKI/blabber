@@ -8,7 +8,6 @@ import { useId, useRef, useState } from "react";
 import { CommunityGames } from "@/components/play/community-games";
 import { MergeBlocks } from "@/components/play/merge-blocks";
 import { PatternEcho } from "@/components/play/pattern-echo";
-import SocialAppShell from "@/components/social-app-shell";
 import { LightGrid } from "@/components/unique/light-grid";
 import { translate, useI18n } from "@/lib/i18n";
 import { communityGamesCopy } from "@/lib/i18n/community-games";
@@ -31,7 +30,7 @@ export const Route = createFileRoute("/_auth/play")({
 function PlayPage() {
   const { session } = Route.useRouteContext();
   const { game } = Route.useSearch();
-  return <SocialAppShell><PlayContent key={session.data!.user.id} ownerId={session.data!.user.id} game={game} /></SocialAppShell>;
+  return <PlayContent key={session.data!.user.id} ownerId={session.data!.user.id} game={game} />;
 }
 
 function PlayContent({ ownerId, game }: { ownerId: string; game?: PlayGame }) {

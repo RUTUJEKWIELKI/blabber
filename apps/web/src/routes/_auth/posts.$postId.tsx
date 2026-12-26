@@ -9,7 +9,6 @@ import { CreatorDeskHeader } from "@/components/creator-desk";
 import { PostCard, type FeedPost } from "@/components/post-card";
 import { PostComposer } from "@/components/post-composer";
 import { ThreadMuteButton } from "@/components/thread-mute-button";
-import SocialAppShell from "@/components/social-app-shell";
 import { translate, useI18n } from "@/lib/i18n";
 import { getLanguage } from "@/lib/preferences";
 import { trpc } from "@/utils/trpc";
@@ -35,7 +34,7 @@ function PostPage() {
   });
 
   return (
-    <SocialAppShell activePage="home">
+    <>
       <section className="creator-desk">
         <Link
           to="/home"
@@ -119,7 +118,7 @@ function PostPage() {
           </>
         )}
       </section>
-    </SocialAppShell>
+    </>
   );
 }
 

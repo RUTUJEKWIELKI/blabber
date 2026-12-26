@@ -12,7 +12,6 @@ import {
   panelCls,
 } from "@/components/extras/shared";
 import { PostCard, type FeedPost } from "@/components/post-card";
-import SocialAppShell from "@/components/social-app-shell";
 import { formatDate, formatDateOnly, formatNumberValue } from "@/lib/format";
 import { translate, useI18n, type MessageKey } from "@/lib/i18n";
 import { getLanguage } from "@/lib/preferences";
@@ -71,7 +70,7 @@ function StudioPage() {
     wrapped.data && wrappedCards.every(card => card.value === 0) && !wrapped.data.topHashtags.length && !wrapped.data.mostLikedPost;
 
   return (
-    <SocialAppShell activePage="profile">
+    <>
       <section className="creator-desk">
         <CreatorDeskHeader icon={Activity} title={t("extras.studioTitle")} description={t("extras.studioSubtitle")} />
 
@@ -269,6 +268,6 @@ function StudioPage() {
 
         <CoAuthorRespondSection />
       </section>
-    </SocialAppShell>
+    </>
   );
 }

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createRealtimeHub, pollIntervalMs, type RealtimeSource } from "./realtime";
+import { bindRealtimeViewer, createRealtimeHub, pollIntervalMs, type RealtimeSource } from "./realtime";
 
 class FakeSource implements RealtimeSource {
   onopen: RealtimeSource["onopen"] = null;
@@ -162,6 +162,95 @@ describe("createRealtimeHub", () => {
     sources[0]!.fail();
     expect(states).toEqual([true, false]);
     unsubState();
+  });
+});
+
+describe("verified viewer lifecycle", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  function session() {
+    const transport = setup();
+    let owner: string | null = "a";
+    let refresh = () => {};
+    const stream = bindRealtimeViewer(transport.hub, () => owner, notify => {
+      refresh = notify;
+      return () => { refresh = () => {}; };
+    });
+    return { ...transport, stream, setViewer(id: string | null) { owner = id; refresh(); } };
+  }
+
+  it("reuses the transport and deduplication history across same-owner navigation", () => {
+    const { sources, stream, setViewer } = session();
+    const seen = vi.fn();
+    const off = stream.subscribe("a", seen);
+    sources[0]!.emit("message", { type: "message", id: "one" });
+    off();
+    vi.advanceTimersByTime(4_999);
+    setViewer("a");
+    stream.subscribe("a", seen);
+    sources[0]!.emit("message", { type: "message", id: "one" });
+    expect(sources).toHaveLength(1);
+    expect(seen).toHaveBeenCalledOnce();
+    stream.dispose();
+  });
+
+  it("hard-closes even within grace, clears old event IDs, and ignores late frames", () => {
+    const { sources, stream, setViewer, hub } = session();
+    const previous = vi.fn(), next = vi.fn();
+    const off = stream.subscribe("a", previous);
+    const old = sources[0]!;
+    old.open();
+    old.emit("message", { type: "message", id: "same" });
+    off();
+    setViewer("b");
+    expect(old.closed).toBe(true);
+    expect(hub.isConnected()).toBe(false);
+    stream.subscribe("a", previous); // late mount from the previous route
+    stream.subscribe(undefined, previous);
+    expect(sources).toHaveLength(1);
+    stream.subscribe("b", next);
+    const current = sources[1]!;
+    current.open();
+    old.emit("message", { type: "message", id: "late" });
+    old.fail();
+    old.open();
+    current.emit("message", { type: "message", id: "same" });
+    expect(previous).toHaveBeenCalledOnce();
+    expect(next.mock.calls).toEqual([[{ type: "message", id: "same" }]]);
+    vi.advanceTimersByTime(60_000);
+    expect(hub.isConnected()).toBe(true);
+    expect(sources).toHaveLength(2);
+    stream.dispose();
+  });
+
+  it("cancels the logged-out user's reconnect without reviving stale subscriptions on relogin", () => {
+    const { sources, stream, setViewer } = session();
+    const seen = vi.fn();
+    const staleOff = stream.subscribe("a", seen);
+    sources[0]!.fail();
+    setViewer(null);
+    stream.subscribe("a", seen);
+    vi.advanceTimersByTime(60_000);
+    expect(sources).toHaveLength(1);
+    setViewer("a");
+    const fresh = vi.fn();
+    stream.subscribe("a", fresh);
+    staleOff();
+    sources[1]!.emit("message", { type: "message", id: "fresh" });
+    expect(fresh).toHaveBeenCalledOnce();
+    expect(seen).not.toHaveBeenCalled();
+    stream.dispose();
+  });
+
+  it("does not deliver the rest of an in-progress dispatch after an account boundary", () => {
+    const { sources, stream, setViewer } = session();
+    const stale = vi.fn();
+    stream.subscribe("a", () => { setViewer("b"); setViewer("a"); });
+    stream.subscribe("a", stale);
+    sources[0]!.emit("message", { type: "message" });
+    expect(stale).not.toHaveBeenCalled();
+    stream.dispose();
   });
 });
 

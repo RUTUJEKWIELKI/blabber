@@ -7,7 +7,6 @@ import { ProfileHeader } from "@/components/profile-header";
 import { ProfilePageFrame } from "@/components/profile-folio";
 import { ProfileTabs } from "@/components/profile-tabs";
 import { ProfileSkeleton } from "@/components/skeletons";
-import SocialAppShell from "@/components/social-app-shell";
 import { translate, useI18n } from "@/lib/i18n";
 import { getLanguage } from "@/lib/preferences";
 import { trpc } from "@/utils/trpc";
@@ -30,7 +29,7 @@ function UserByUsernamePage() {
   );
 
   return (
-    <SocialAppShell activePage="profile">
+    <>
       <ProfilePageFrame backHome hasContent={profileQuery.isSuccess}>
         <div className="min-w-0 wrap-anywhere">
           {profileQuery.isPending ? (
@@ -80,6 +79,6 @@ function UserByUsernamePage() {
           />
         )}
       </ProfilePageFrame>
-    </SocialAppShell>
+    </>
   );
 }

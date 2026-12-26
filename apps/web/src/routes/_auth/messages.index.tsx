@@ -17,7 +17,6 @@ import { PrivateTokenNotices } from "@/components/chat/private-token-notices";
 import { LiveRooms } from "@/components/chat/live-rooms";
 import { EmptyState } from "@/components/empty-state";
 import { MessagesSkeleton } from "@/components/skeletons";
-import SocialAppShell from "@/components/social-app-shell";
 import { formatDateTime } from "@/lib/format";
 import { translate, useI18n } from "@/lib/i18n";
 import { getLanguage } from "@/lib/preferences";
@@ -97,7 +96,7 @@ function MessagesPage() {
   ];
 
   return (
-    <SocialAppShell activePage="messages">
+    <>
       <section className="py-3 sm:py-4">
         <header className="mb-3 flex min-w-0 flex-wrap items-center justify-between gap-3 px-1">
           <div className="flex min-w-0 items-center gap-3">
@@ -159,6 +158,6 @@ function MessagesPage() {
           )}
         </div>
       </section>
-    </SocialAppShell>
+    </>
   );
 }

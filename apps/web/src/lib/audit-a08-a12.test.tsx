@@ -42,7 +42,12 @@ describe("A08 route transitions", () => {
     view.rerender(<Loader sessionCheck embedded />);
     expect(screen.getByRole("status")).toHaveTextContent("Checking your session");
     expect(screen.getByRole("status").querySelectorAll(".room-loader-row")).toHaveLength(3);
-    expect(authRouteSource).toContain("<Loader embedded />");
+    // Initial session checks and authenticated transitions use different
+    // skeletons. The latter must stay inside the persistent workspace shell.
+    expect(authRouteSource).toContain("<Loader sessionCheck embedded />");
+    expect(authRouteSource).toContain('<Loader embedded={mode === "workspace"} />');
+    expect(authRouteSource).toContain("<Suspense fallback={fallback}><Outlet /></Suspense>");
+    expect(authRouteSource).toContain("<SocialAppShell navigationPath={navigationPath}>{content}</SocialAppShell>");
     expect(authRouteSource).not.toContain("min-h-svh w-full max-w-xl items-center justify-center");
     expect(authRouteSource).toContain("onBeforeNavigate");
     expect(authRouteSource).toContain("document.title");

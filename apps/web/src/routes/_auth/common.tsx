@@ -6,7 +6,6 @@ import { optionalEnumParam } from "@/lib/search-params";
 
 import { CommonJournal, CommonRewind } from "@/components/beta5/common-journal";
 import { CommonChallenges, CommonMap, CommonPolls, GoalsProgress } from "@/components/beta5/common-social";
-import SocialAppShell from "@/components/social-app-shell";
 import { translate, useI18n } from "@/lib/i18n";
 import { getLanguage } from "@/lib/preferences";
 
@@ -33,7 +32,7 @@ function CommonPage() {
     rewind: t("beta5.tabRewind"),
   };
   return (
-    <SocialAppShell activePage="common">
+    <>
       <section className="cd-page">
         <DeskLead area="common" title={t("beta5.commonTitle")} description={t("beta5.commonSubtitle")} />
         <ContentTabs
@@ -53,6 +52,6 @@ function CommonPage() {
           {tab === "rewind" && <CommonRewind />}
         </div>
       </section>
-    </SocialAppShell>
+    </>
   );
 }

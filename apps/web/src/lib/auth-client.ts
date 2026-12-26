@@ -62,8 +62,10 @@ export function leaveViewerSession() {
 }
 
 export async function getSessionCached(options?: { force?: boolean }) {
-  // A slow response started before logout or an authoritative session
-  // broadcast may not rebind the route to the previous account.
+  // A forced check is an authoritative boundary, just like an auth signal.
+  // Concurrent navigation must join its flight instead of reading the former
+  // fresh value, and older waiters must not rebind the previous viewer.
+  if (options?.force) invalidateSessionCache();
   for (;;) {
     const revision = sessionRevision;
     const session = await sessionCache.get(options);

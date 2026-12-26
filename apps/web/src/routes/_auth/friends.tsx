@@ -8,7 +8,6 @@ import { toast } from "sonner";
 import { EmptyBox, ErrorLine, LoadingLine, UserSearchPicker, inputCls, labelCls } from "@/components/extras/shared";
 import { SimpleDialog } from "@/components/post-extras";
 import { DiscoveryHeading, DeskModes } from "@/components/discovery/desk";
-import SocialAppShell from "@/components/social-app-shell";
 import { UserAvatar } from "@/components/user-avatar";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { translate, useI18n } from "@/lib/i18n";
@@ -78,7 +77,7 @@ function FriendsPage() {
   );
 
   return (
-    <SocialAppShell activePage="profile">
+    <>
       <section className="discovery-desk">
         <DiscoveryHeading icon={Users} title={t("social.friendsTitle")} subtitle={t("social.friendsSubtitle")}>
           <DeskModes label={t("social.friendsTitle")} value={view} onChange={setView} options={[
@@ -363,7 +362,7 @@ function FriendsPage() {
         </div>
       </SimpleDialog>
       <MemoriesDialog friend={memoriesFor} onClose={() => setMemoriesFor(null)} />
-    </SocialAppShell>
+    </>
   );
 }
 

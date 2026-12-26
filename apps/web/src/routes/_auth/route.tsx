@@ -1,7 +1,9 @@
 import { Button } from "@blabber/ui/components/button";
-import { Outlet, createFileRoute, redirect, useRouter } from "@tanstack/react-router";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Outlet, createFileRoute, redirect, useLocation, useRouter, useRouterState } from "@tanstack/react-router";
+import { Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
+import { CallHost } from "@/components/chat/call-overlay";
+import { MiniChatHost } from "@/components/chat/mini-chat";
 import Loader from "@/components/loader";
 import { RequiredUsername } from "@/components/required-username";
 import SocialAppShell from "@/components/social-app-shell";
@@ -12,8 +14,8 @@ import { MESSAGE_SHARE_RESUME, readMessageShare, rememberMessageShare } from "@/
 import { getLanguage } from "@/lib/preferences";
 import { playReturnPath } from "@/lib/play-hub";
 import { secureReturnPath } from "@/lib/e2ee/continuation-path";
-import { secureDocumentLoaded } from "@/lib/e2ee/document-boundary";
-import { isPathTransition, titleKeyForPath } from "@/lib/route-transition";
+import { isolateWorkspaceForDocument } from "@/lib/e2ee/document-boundary";
+import { authPageMode, isPathTransition, titleKeyForPath } from "@/lib/route-transition";
 
 export const Route = createFileRoute("/_auth")({
   component: AuthLayout,
@@ -88,14 +90,16 @@ function AuthRouteError({ reset }: { reset: () => void }) {
  */
 function AuthLayout() {
   const router = useRouter();
+  const pathname = useLocation({ select: location => location.pathname });
+  const isLoading = useRouterState({ select: state => state.isLoading });
   const { queryClient, session } = Route.useRouteContext();
   const activeViewer = useSyncExternalStore(subscribeViewer, () => cachedViewer(queryClient));
   const ownerId = session.data!.user.id;
   // Evict mounted observer state too when another tab changes accounts.
   const changedViewer = activeViewer !== undefined && activeViewer !== ownerId;
   useEffect(() => {
-    if (changedViewer && !router.state.isLoading) void router.invalidate();
-  }, [changedViewer, router]);
+    if (changedViewer && !isLoading) void router.invalidate();
+  }, [changedViewer, isLoading, router]);
   const [pending, setPending] = useState<{ from: string; to: string } | null>(null);
   const [showSkeleton, setShowSkeleton] = useState(false);
   const timerRef = useRef<number | null>(null);
@@ -112,6 +116,7 @@ function AuthLayout() {
       const to = event.toLocation.pathname;
       const titleKey = titleKeyForPath(to);
       if (titleKey) document.title = translate(getLanguage(), titleKey);
+      setShowSkeleton(false);
       setPending({ from: event.fromLocation?.pathname ?? to, to });
       clearTimer();
       timerRef.current = window.setTimeout(() => setShowSkeleton(true), 120);
@@ -129,11 +134,24 @@ function AuthLayout() {
   }, [router]);
 
   if (changedViewer) return <AuthPendingComponent />;
+  // Keep same-owner private overlays through ordinary workspace navigation,
+  // never through setup, account changes, or the secure document boundary.
+  const navigationPath = pending?.to ?? pathname;
+  const modeFor = (path: string) => isolateWorkspaceForDocument(path) ? "isolated" :
+    authPageMode(path, router.getMatchedRoutes(path)[0].some(route => route.id === "/_auth"));
+  const mode = modeFor(navigationPath);
+  const crossing = pending && modeFor(pending.from) !== mode;
+  const fallback = <Loader embedded={mode === "workspace"} />;
+  const content = crossing || (pending && showSkeleton && isPathTransition(pending.from, pending.to))
+    ? fallback
+    : <Suspense fallback={fallback}><Outlet /></Suspense>;
   return (
     <RequiredUsername key={ownerId} user={session.data!.user}>
-      {!secureDocumentLoaded() && showSkeleton && pending && isPathTransition(pending.from, pending.to) ? (
-        <SocialAppShell><Loader embedded /></SocialAppShell>
-      ) : <Outlet />}
+      {mode === "workspace"
+        ? <SocialAppShell navigationPath={navigationPath}>{content}</SocialAppShell>
+        : content}
+      {mode !== "isolated" && <MiniChatHost myId={ownerId} />}
+      {mode !== "isolated" && <CallHost myId={ownerId} />}
     </RequiredUsername>
   );
 }

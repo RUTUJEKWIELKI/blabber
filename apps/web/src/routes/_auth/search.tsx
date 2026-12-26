@@ -20,7 +20,6 @@ import { PostFeed } from "@/components/post-feed";
 import { Search2 } from "@/components/beta5/search2";
 import { trendingTags } from "@/lib/feed-ui";
 import { WorkspaceHeading } from "@/components/workspace-heading";
-import SocialAppShell from "@/components/social-app-shell";
 import { UserAvatar } from "@/components/user-avatar";
 import type { PersonSummary } from "@/lib/person";
 import { translate, useI18n } from "@/lib/i18n";
@@ -166,7 +165,7 @@ function SearchView({ viewerId }: { viewerId: string }) {
   });
 
   return (
-    <SocialAppShell activePage="search">
+    <>
       <section className="py-4 sm:py-6">
         <WorkspaceHeading title={t("search.title")} subtitle={t("search.subtitle")} icon={Search}>
           <form
@@ -458,6 +457,6 @@ function SearchView({ viewerId }: { viewerId: string }) {
           onRunSearch={runSearch} kind={resultTab} {...range} mediaOnly={mediaOnly} />}
         </section>
       </section>
-    </SocialAppShell>
+    </>
   );
 }

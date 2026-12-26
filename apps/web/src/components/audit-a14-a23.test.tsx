@@ -213,7 +213,7 @@ describe("rail (A17) and mini-chat (A19)", () => {
     expect(await screen.findByRole("heading", { name: "The Common Room" })).toBeInTheDocument();
     act(() => {
       window.dispatchEvent(
-        new CustomEvent(MINI_CHAT_EVENT, { detail: { conversationId: "conv-1" } }),
+        new CustomEvent(MINI_CHAT_EVENT, { detail: { conversationId: "conv-1", ownerId: "user-1" } }),
       );
     });
     const close = await screen.findByRole("button", { name: "Close" });

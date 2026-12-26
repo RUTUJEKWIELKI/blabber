@@ -23,7 +23,6 @@ import { SimpleDialog } from "@/components/post-extras";
 import { PostCard, type FeedPost } from "@/components/post-card";
 import { CreateDisclosure } from "@/components/create-disclosure";
 import { DiscoveryHeading } from "@/components/discovery/desk";
-import SocialAppShell from "@/components/social-app-shell";
 import { translate, useI18n } from "@/lib/i18n";
 import { getLanguage } from "@/lib/preferences";
 import { trpc } from "@/utils/trpc";
@@ -194,7 +193,7 @@ function FeedsPage() {
     (splitList(hashtags).length > 0 || splitList(words).length > 0 || authors.length > 0);
 
   return (
-    <SocialAppShell activePage="explore">
+    <>
       <section className="discovery-desk">
         <DiscoveryHeading icon={Rss} title={t("extras.feedsTitle")} subtitle={t("extras.feedsSubtitle")} />
         {token ? (
@@ -339,6 +338,6 @@ function FeedsPage() {
           <Button type="button" variant="destructive" disabled={remove.isPending} onClick={() => deleting && remove.mutate({ id: deleting.id })}>{t("common.delete")}</Button>
         </div>
       </SimpleDialog>
-    </SocialAppShell>
+    </>
   );
 }

@@ -56,7 +56,7 @@ function LiveRoomView({ room, myId }: { room: LiveRoom; myId?: string }) {
     if (event.type === "live" || event.type === "resync") {
       void queryClient.invalidateQueries({ queryKey: [["chat"]] });
     }
-  });
+  }, myId);
 
   const invalidate = async () => {
     await queryClient.invalidateQueries({ queryKey: [["chat"]] });

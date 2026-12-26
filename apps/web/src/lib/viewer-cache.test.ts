@@ -81,6 +81,53 @@ describe("viewer-scoped query lifetime", () => {
     expect(cachedViewer(queryClient)).toBe("b");
   });
 
+  it.each([false, true])("a superseded session check (force=%s) cannot restore a previous owner", async (force) => {
+    auth.emit(signedIn("a"));
+    remember();
+    auth.signal();
+    let resolveOlder!: (value: unknown) => void;
+    auth.fetch.mockImplementationOnce(() => new Promise(done => { resolveOlder = done; }))
+      .mockResolvedValueOnce(signedIn("b"));
+    const older = getSessionCached({ force });
+    expect((await getSessionCached({ force: true })).data?.user.id).toBe("b");
+    expect(queryClient.getQueryData(privateKey)).toBeUndefined();
+    queryClient.setQueryData(privateKey, "belongs to B");
+    resolveOlder(signedIn("a"));
+    expect((await older).data?.user.id).toBe("b");
+    expect(cachedViewer(queryClient)).toBe("b");
+    expect(queryClient.getQueryData(privateKey)).toBe("belongs to B");
+    expect(auth.fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("intent and navigation join a pending forced check instead of reading the former cached owner", async () => {
+    auth.emit(signedIn("a"));
+    remember();
+    let resolve!: (value: unknown) => void;
+    auth.fetch.mockImplementationOnce(() => new Promise(done => { resolve = done; }));
+    const refresh = getSessionCached({ force: true });
+    const preload = getSessionCached();
+    const navigation = getSessionCached();
+    resolve(signedIn("b"));
+    expect((await Promise.all([refresh, preload, navigation])).map(s => s.data?.user.id))
+      .toEqual(["b", "b", "b"]);
+    expect(queryClient.getQueryData(privateKey)).toBeUndefined();
+    expect(auth.fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the active account's queries when an authoritative check confirms the same owner", async () => {
+    auth.emit(signedIn("a"));
+    remember();
+    const priorData = queryClient.getQueryData(privateKey);
+    const clear = vi.spyOn(queryClient, "clear");
+    auth.fetch.mockResolvedValueOnce(signedIn("a"));
+    await getSessionCached({ force: true });
+    await getSessionCached();
+    expect(cachedViewer(queryClient)).toBe("a");
+    expect(queryClient.getQueryData(privateKey)).toBe(priorData);
+    expect(clear).not.toHaveBeenCalled();
+    expect(auth.fetch).toHaveBeenCalledTimes(1);
+  });
+
   it("forgets cached data on a confirmed sign-out broadcast, not on a pending session read", async () => {
     auth.emit(signedIn("a"));
     remember();

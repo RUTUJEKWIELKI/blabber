@@ -213,7 +213,7 @@ function TransportThread(props: ThreadProps & {myId:string}) {
   },[myId,conversationId]);
   const onChanged=()=>{void conversationQuery.refetch();void queryClient.invalidateQueries({queryKey:[["chat"]]});};
   const onNativeClosed=()=>{const persisted=storeClosedThreadTransport(myId,conversationId,"native");setObserved(previous=>retainThreadTransport(previous,persisted));onChanged();};
-  useChatEvents(event=>{if(mode!=="legacy"&&mode!=="matrix"&&(event.type==="resync"||(event.conversationId===conversationId&&event.type==="conversation"))){onChanged();void queryClient.invalidateQueries({queryKey:["native-legacy-archive",myId,conversationId]});void queryClient.invalidateQueries({queryKey:["native-held-schedules",myId,conversationId]});}});
+  useChatEvents(event=>{if(mode!=="legacy"&&mode!=="matrix"&&(event.type==="resync"||(event.conversationId===conversationId&&event.type==="conversation"))){onChanged();void queryClient.invalidateQueries({queryKey:["native-legacy-archive",myId,conversationId]});void queryClient.invalidateQueries({queryKey:["native-held-schedules",myId,conversationId]});}}, myId);
   if(conversationQuery.isPending)return <div className="space-y-3 p-4" role="status" aria-label={t("chat.loading")}>
     {showBack&&<Link to="/messages" aria-label={t("chat.backToList")} className="grid min-h-11 min-w-11 place-items-center rounded-lg lg:hidden"><ArrowLeft className="size-5" aria-hidden="true"/></Link>}
     <Skeleton className="h-11 w-48 max-w-full"/><Skeleton className="h-16 w-3/4"/><Skeleton className="ml-auto h-16 w-2/3"/>
@@ -466,7 +466,7 @@ function ScopedThread({
       }
       void invalidate();
     }
-  });
+  }, myId);
 
   const galleryQuery = useQuery({
     ...chat.gallery.queryOptions({ conversationId, kind: galleryKind }),
@@ -580,7 +580,7 @@ function ScopedThread({
     "inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl text-muted-foreground hover:bg-accent hover:text-card-foreground focus-visible:outline-2 focus-visible:outline-ring aria-expanded:bg-accent aria-expanded:text-card-foreground disabled:cursor-not-allowed disabled:opacity-40";
   const togglePanel = (next: Exclude<Panel, "none">) => setPanel(current => current === next ? "none" : next);
   const conversationActions: ConversationAction[] = [
-    ...(conversation.type === "dm" ? [{ label: t("chat.videoCall"), icon: Video, run: () => startCall(conversationId, "video", name) }] : []),
+    ...(conversation.type === "dm" ? [{ label: t("chat.videoCall"), icon: Video, run: () => startCall(conversationId, "video", name, myId) }] : []),
     { label: t("chat.searchInConversation"), icon: Search, run: () => togglePanel("search") },
     { label: t("chat.gallery"), icon: Images, run: () => togglePanel("gallery") },
     { label: fullscreen.isFullscreen ? t("chat.exitFullscreen") : t("chat.fullscreen"), icon: fullscreen.isFullscreen ? Minimize : Maximize, run: () => void fullscreen.toggle() },
@@ -632,7 +632,7 @@ function ScopedThread({
           </div>
           <div className="flex shrink-0 items-center gap-0.5">
             {conversation.type === "dm" && !compact && (
-              <button type="button" aria-label={t("chat.audioCall")} title={t("chat.audioCall")} className={iconButton} onClick={() => startCall(conversationId, "audio", name)}>
+              <button type="button" aria-label={t("chat.audioCall")} title={t("chat.audioCall")} className={iconButton} onClick={() => startCall(conversationId, "audio", name, myId)}>
                 <Phone className="size-5" aria-hidden="true" />
               </button>
             )}

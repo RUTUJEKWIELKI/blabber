@@ -35,7 +35,7 @@ In `apps/web`, reuse the shared browser hub instead of opening a connection per 
 ```ts
 import { useChatEvents, useRealtimeConnected } from "@/components/chat/chat-api";
 
-export function useThreadUpdates(conversationId: string, refresh: () => void) {
+export function useThreadUpdates(conversationId: string, ownerId: string, refresh: () => void) {
   const connected = useRealtimeConnected();
   useChatEvents((event) => {
     if (event.type === "resync") return refresh();
@@ -43,12 +43,12 @@ export function useThreadUpdates(conversationId: string, refresh: () => void) {
     if (["message", "message-edited", "message-deleted", "reaction"].includes(event.type)) {
       refresh();
     }
-  });
+  }, ownerId);
   return connected;
 }
 ```
 
-Call this hook with a callback that refreshes the thread history. Keep a polling fallback: an open stream is not proof every backend instance can reach it. The hook subscribes and cleans up automatically. Do not close the shared hub from a component. `resync` is local and has no conversation ID; it is not sent by the server.
+Pass the verified signed-in viewer ID (not the other participant) and a callback that refreshes the thread history. Switching accounts closes the previous stream immediately; navigating between pages as the same viewer reuses it. Keep a polling fallback: an open stream is not proof every backend instance can reach it. The hook subscribes and cleans up automatically. Do not close the shared hub from a component. `resync` is local and has no conversation ID; it is not sent by the server.
 
 When present, the `id` inside an event's JSON helps detect duplicates. It is not an SSE `id:` field or a replay cursor. Use the `nextCursor` from the history query only to load older messages. See the [event catalog and reconnect behavior](./api/messaging-realtime.mdx#event-stream-reference) for wire examples, payload fields, recipients and polling intervals.
 
