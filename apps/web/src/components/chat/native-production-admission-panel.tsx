@@ -85,7 +85,10 @@ function Panel({ownerId, conversationId}: Props) {
     } catch {if(current())setProblem("unavailable");}
     finally {if(operation.current===controller)operation.current=null;if(current())setBusy(false);}
   }
-  if(snapshot?.mode==="off" && !snapshot.eligible && !snapshot.accountApproved) return null;
+  // Keep the entry point when a live eligibility check denies admission. A
+  // denial must not disappear or be confused with the global enrollment STOP.
+  // Never identify which participant or exact privacy rule caused the denial.
+  const ineligible = snapshot?.eligible === false;
   const ready = snapshot?.mode==="ready" || snapshot?.mode==="active";
   const waiting = snapshot?.accountApproved && conversationId && snapshot.ownApproved && !snapshot.peerApproved;
   const canApprove = !!snapshot?.eligible && snapshot.acceptingNew && snapshot.mode!=="active" &&
@@ -93,12 +96,12 @@ function Panel({ownerId, conversationId}: Props) {
   const canWithdraw = !!snapshot && snapshot.mode!=="active" &&
     (conversationId ? snapshot.ownApproved : snapshot.accountApproved);
   return <details className="min-w-0 shrink-0 border-b border-border bg-card px-3 py-1" open={activated} onToggle={event=>setActivated(event.currentTarget.open)}>
-    <summary className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium text-primary-text focus-visible:outline-2 focus-visible:outline-ring"><ShieldCheck className="size-4" aria-hidden="true"/>{copy.title}</summary>
+    <summary className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium text-primary-text focus-visible:outline-2 focus-visible:outline-ring"><ShieldCheck className="size-4" aria-hidden="true"/><span className="min-w-0 flex-1">{copy.title}{ineligible&&<span role="status" className="block text-xs font-normal text-muted-foreground">{copy.ineligible}</span>}</span></summary>
     {activated&&<div className="space-y-3 pb-3 text-sm text-muted-foreground" aria-busy={busy}>
       <p>{copy.description}</p>
       <p>{nativePolicyIntroCopy(language).backupUnavailable}</p>
       <p>{copy.pilotLimits}</p>
-      {snapshot && !snapshot.acceptingNew&&!ready&&<p role="status">{copy.paused}</p>}
+      {snapshot?.eligible && !snapshot.acceptingNew&&!ready&&<p role="status">{copy.paused}</p>}
       {waiting&&<p role="status">{copy.waiting}</p>}
       {conversationId&&snapshot?.mode==="ready"&&<p role="status">{copy.ready}</p>}
       {snapshot?.mode==="active"&&<p role="status">{cutover.closed}</p>}

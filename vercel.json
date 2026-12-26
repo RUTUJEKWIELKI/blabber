@@ -9,7 +9,8 @@
       "dot/finish-p1-p3": false,
       "research/native-mls-delivery": false,
       "research/native-mls-production-pilot": false,
-      "research/native-mls-dm-lifecycle": false
+      "research/native-mls-dm-lifecycle": false,
+      "fix/e2ee-pilot-admission-visibility": false
     }
   },
   "headers": [

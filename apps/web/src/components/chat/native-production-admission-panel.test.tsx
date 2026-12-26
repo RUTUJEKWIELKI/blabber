@@ -54,6 +54,21 @@ describe("production enrollment disclosure and two-stage consent",()=>{
    expect(await screen.findByText("New pilot enrollment is paused.")).toBeVisible();
    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
  });
+ it("keeps a denied pilot visible without exposing peer settings or enabling consent",async()=>{
+   fixture.read.mockResolvedValueOnce({...status,eligible:false,mode:"off",acceptingNew:false}).mockResolvedValueOnce(status);
+   const user=userEvent.setup();mount();
+   expect(await screen.findByRole("status")).toHaveTextContent("Pilot unavailable here. Check account eligibility and whether both people allow direct messages.");
+   expect(screen.getByText("End-to-end encryption pilot")).toBeVisible();
+   await user.click(screen.getByText("End-to-end encryption pilot"));
+   expect(screen.queryByText("New pilot enrollment is paused.")).not.toBeInTheDocument();
+   expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+   expect(screen.queryByRole("link",{name:"Continue secure setup"})).not.toBeInTheDocument();
+   expect(fixture.write).not.toHaveBeenCalled();
+   await user.click(screen.getByRole("button",{name:"Try again"}));
+   expect(await screen.findByRole("button",{name:"Join the pilot"})).toBeDisabled();
+   expect(screen.queryByText(/Pilot unavailable here/)).not.toBeInTheDocument();
+   expect(fixture.write).not.toHaveBeenCalled();
+ });
  it("removes stale principal on account switch",async()=>{
    const cache=mount();expect(screen.getByText("End-to-end encryption pilot")).toBeVisible();
    act(()=>setCachedViewer(cache,"owner-b"));
