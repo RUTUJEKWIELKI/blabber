@@ -39,8 +39,6 @@ services:
       BETTER_AUTH_URL: ${IC_ORIGIN:?}
       CORS_ORIGIN: ${IC_ORIGIN:?}
       POLAR_SUCCESS_URL: ${IC_ORIGIN:?}
-      # Required by the environment schema, not a payment provider credential.
-      POLAR_ACCESS_TOKEN: self-host-payments-not-configured
       # Client IP identification: the edge Caddy has a fixed address
       # on the default network and is the only trusted
       # X-Forwarded-For sender (see docs/production.md).

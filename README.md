@@ -189,7 +189,8 @@ via `VITE_*`. The keys that matter most:
 | --- | --- |
 | `DATABASE_URL` | PostgreSQL connection string (required) |
 | `DATABASE_URL_UNPOOLED` | Direct CLI connection if using a pooler (same database) |
-| `POLAR_ACCESS_TOKEN` / `POLAR_SUCCESS_URL` | Required by the server schema, even outside billing flows |
+| `POLAR_ACCESS_TOKEN` | Optional server-only secret; leave unset when billing is not configured |
+| `POLAR_SUCCESS_URL` | Required public redirect URL |
 | `VITE_SERVER_URL` | Browser-facing API origin for split deployments |
 | `BETTER_AUTH_SECRET` | Auth signing secret (required, generate your own) |
 | `BETTER_AUTH_URL` | Public URL of the server |

@@ -32,7 +32,7 @@ test("hosted config is exact, disposable, independently opted-in; ordinary produ
     { VERCEL_URL: "incommon.rocks" }, { VERCEL_URL: "a.vercel.app.evil.test" }, { VERCEL_URL: "https://a.vercel.app" },
     { E2EE_NATIVE_MLS_WEB_ORIGIN: origin+"/" }, { E2EE_NATIVE_MLS_WEB_ORIGIN: "https://www.incommon.rocks" },
     { CORS_ORIGIN: `${origin},https://www.incommon.rocks` }, { BETTER_AUTH_URL: "https://www.incommon.rocks" },
-    { BETTER_AUTH_SECRET: "inherited" }, { E2EE_NATIVE_MLS_PREVIEW_AUTH_SECRET: "short" }, { POLAR_ACCESS_TOKEN: "inherited" },
+    { BETTER_AUTH_SECRET: "inherited" }, { E2EE_NATIVE_MLS_PREVIEW_AUTH_SECRET: "short" }, { POLAR_ACCESS_TOKEN: "inherited" }, { POLAR_ACCESS_TOKEN: undefined }, { POLAR_ACCESS_TOKEN: "" },
     { DATABASE_URL: "postgresql://ordinary:fixture@ep.example.test/neondb?sslmode=require" },
     { DATABASE_URL: config.DATABASE_URL!.replace(`/${databaseName}?`, "/neondb?") },
     { DATABASE_URL: config.DATABASE_URL!.replace(`${databaseName}:`, "ordinary:") },

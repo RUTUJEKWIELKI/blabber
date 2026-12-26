@@ -78,9 +78,10 @@ export function checkEnv(env, { production = true } = {}) {
   } else add("PASS", "DATABASE_URL", "Compose will build this from POSTGRES_*");
 
   const polar = get("POLAR_ACCESS_TOKEN");
-  if (!polar || looksLikeDevSecret(polar))
-    add("WARN", "POLAR_ACCESS_TOKEN", "missing or placeholder; the server schema requires a value. Use a placeholder only for a beta without payments.");
-  else add("PASS", "POLAR_ACCESS_TOKEN", "set");
+  if (!polar) add("PASS", "POLAR_ACCESS_TOKEN", "unset; billing is not mounted");
+  else if (looksLikeDevSecret(polar))
+    add("WARN", "POLAR_ACCESS_TOKEN", "remove the placeholder; it can collide with public response data");
+  else add("PASS", "POLAR_ACCESS_TOKEN", "set; remains sensitive");
 
   if (!get("SMTP_HOST") || !get("SMTP_FROM"))
     add("WARN", "SMTP", "SMTP_HOST or SMTP_FROM missing; verification, password reset and invitation emails will not be sent");
