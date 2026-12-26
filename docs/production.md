@@ -79,7 +79,8 @@ Review [the production template](../.env.production.example) and [API schema](..
 
 - `DATABASE_URL`, `BETTER_AUTH_SECRET` (≥32 characters, random),
   `BETTER_AUTH_URL`, `CORS_ORIGIN`, `VITE_SERVER_URL` (public HTTPS
-  origins), `POLAR_ACCESS_TOKEN`, `POLAR_SUCCESS_URL`.
+  origins), `POLAR_SUCCESS_URL`. Leave the unused `POLAR_ACCESS_TOKEN`
+  unset; if supplied, it remains a sensitive value.
 - `S3_BUCKET/S3_ENDPOINT/S3_REGION/S3_PUBLIC_URL` +
   `AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY` (a MinIO user with limited
   permissions, not root — see the checklist).

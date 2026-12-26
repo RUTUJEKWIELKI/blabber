@@ -241,7 +241,7 @@ services:
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?ustaw BETTER_AUTH_SECRET w .env.production}
       BETTER_AUTH_URL: ${BETTER_AUTH_URL:?ustaw BETTER_AUTH_URL w .env.production}
       CORS_ORIGIN: ${CORS_ORIGIN:?ustaw CORS_ORIGIN w .env.production}
-      POLAR_ACCESS_TOKEN: ${POLAR_ACCESS_TOKEN:?ustaw POLAR_ACCESS_TOKEN w .env.production}
+      POLAR_ACCESS_TOKEN: ${POLAR_ACCESS_TOKEN:-}
       POLAR_SUCCESS_URL: ${POLAR_SUCCESS_URL:?ustaw POLAR_SUCCESS_URL w .env.production}
       REDIS_URL: redis://:${REDIS_PASSWORD:?}@redis:6379
       S3_BUCKET: ${S3_BUCKET:-assets}

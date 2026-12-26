@@ -287,6 +287,7 @@ test(".env.schema keeps public origins @public and secrets sensitive", () => {
   for (const key of ["BETTER_AUTH_SECRET", "DATABASE_URL", "POLAR_ACCESS_TOKEN", "AWS_SECRET_ACCESS_KEY"]) {
     assert.doesNotMatch(annotationFor(key), /@public/, `${key} must stay sensitive`);
   }
+  assert.match(annotationFor("POLAR_ACCESS_TOKEN"), /@optional/, "unused billing must not require a synthetic secret");
 });
 
 /** Exercise only synthetic data and the in-process Fastify adapter. */
