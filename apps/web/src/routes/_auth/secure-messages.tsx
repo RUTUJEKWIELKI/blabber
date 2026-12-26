@@ -5,7 +5,7 @@ import { pilotHomeserver } from "@/lib/e2ee/pilot-config";
 import { secureInboxCopy } from "@/lib/i18n/secure-inbox";
 import { useI18n } from "@/lib/i18n";
 import { nativeRequiredCopy } from "@/lib/i18n/native-required";
-import { nativeGroupEnabled, nativeProductionBuild } from "@/lib/e2ee/native-dm-config";
+import { nativeGroupEnabled, nativeProductionBuild, nativeProductionDmBuild } from "@/lib/e2ee/native-dm-config";
 import { readNativeThreadSelector, nativeThreadPath } from "@/lib/e2ee/continuation-path";
 import { nativeSecureDocumentCopy } from "@/lib/i18n/native-secure-document";
 import { secureDocumentLoaded } from "@/lib/e2ee/document-boundary";
@@ -15,6 +15,7 @@ import { NativeGroupGate } from "@/components/chat/native-group-gate";
 import { NativeDeviceGate } from "@/components/chat/native-device-gate";
 import { NativeDmGate } from "@/components/chat/native-dm-gate";
 import { SecureInboxGate } from "@/components/chat/secure-inbox-gate";
+import { NativeProductionDocument } from "@/components/chat/native-production-document";
 
 // The SDK and credential controls belong to a separate document, never a legacy conversation.
 export const Route = createFileRoute("/_auth/secure-messages")({
@@ -53,6 +54,16 @@ function SecureMessagesPage() {
   const { conversation, native, devices, group, thread } = Route.useSearch();
   const rawSearch = useLocation({select:location=>location.searchStr});
   const canonicalThread = readNativeThreadSelector(rawSearch);
+  if (nativeProductionDmBuild) {
+    // This audience can only open the canonical ordinary-DM thread and its
+    // account device management after authoritative admission. No group/DM
+    // pilot selector, Matrix inbox, ordinary thread alias or plaintext fallback.
+    const ownerId=session.data?.user.id;
+    if (canonicalThread) return <NativeProductionDocument ownerId={ownerId} conversationId={canonicalThread}><NativeThreadDocument ownerId={ownerId} conversationId={canonicalThread}/></NativeProductionDocument>;
+    if (native===true&&devices===true&&group===undefined&&thread===undefined&&conversation===undefined)
+      return <NativeProductionDocument ownerId={ownerId}><NativeDeviceGate ownerId={ownerId}/></NativeProductionDocument>;
+    return <NativeDmGate ownerId={ownerId} conversationId={null}/>;
+  }
   if (canonicalThread !== undefined || thread !== undefined) {
     // The production candidate is a separate approved encrypted test group,
     // never a route into the ordinary thread or its server-readable archive.

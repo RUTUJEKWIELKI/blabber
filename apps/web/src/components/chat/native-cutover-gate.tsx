@@ -5,7 +5,7 @@ import { nativeRequiredLegacyCopy } from "@/lib/i18n/native-required-legacy";
 import { nativeRequiredCopy } from "@/lib/i18n/native-required";
 import { nativeGroupCopy } from "@/lib/i18n/native-group";
 import { secureInboxCopy } from "@/lib/i18n/secure-inbox";
-import { nativeGroupCutoverEnabled, nativeGroupEnabled, nativeProductionBuild, nativeHostedBuild, nativeHostedDocumentAllowed } from "@/lib/e2ee/native-dm-config";
+import { nativeGroupCutoverEnabled, nativeGroupEnabled, nativeProductionBuild, nativeProductionDmEnabled, nativeHostedBuild, nativeHostedDocumentAllowed } from "@/lib/e2ee/native-dm-config";
 import { pilotRuntimeAvailable } from "@/lib/e2ee/pilot-config";
 import { Button } from "@blabber/ui/components/button";
 import { nativeThreadPath } from "@/lib/e2ee/continuation-path";
@@ -31,7 +31,8 @@ export function NativeCutoverGate(props: Props) {
 function RuntimeGate({ownerId,conversationId,closedNative,requiredPending,requiredLegacy,onNativeClosed,onCutoverChanged}:Props) {
   const {language,t}=useI18n();const copy=nativeCutoverCopy(language), group=nativeGroupCopy(language), inbox=secureInboxCopy(language);
   const required=nativeRequiredCopy(language), old=nativeRequiredLegacyCopy(language);
-  const enabled=!nativeProductionBuild&&((requiredPending||requiredLegacy)?nativeGroupEnabled():nativeGroupCutoverEnabled())&&!!NativeGroupPanel;
+  const enabled=(nativeProductionDmEnabled() ? (!requiredPending&&!requiredLegacy&&nativeGroupEnabled())
+    : !nativeProductionBuild&&((requiredPending||requiredLegacy)?nativeGroupEnabled():nativeGroupCutoverEnabled()))&&!!NativeGroupPanel;
   const isolated = secureDocumentLoaded() && secureDocumentPath(location.pathname);
   const localDocument = ["localhost","127.0.0.1","[::1]"].includes(location.hostname);
   const mayProbe = enabled && (isolated || (!nativeHostedBuild && localDocument));

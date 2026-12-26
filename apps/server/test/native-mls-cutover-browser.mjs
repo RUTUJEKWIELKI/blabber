@@ -83,7 +83,7 @@ async function makeAccount(label,mobile=false) {
   const skip=page.getByRole("button",{name:"Skip the tour"});if(await skip.isVisible())await skip.click();
   const account=await page.evaluate(async api=>{
     const response=await fetch(api+"/api/auth/get-session",{credentials:"include",cache:"no-store"});
-    const body=await response.json();if(!body.user?.id)throw Error("No active local account");return {ownerId:body.user.id};
+    const body=await response.json();if(!body.user?.id||!body.session?.id)throw Error("No active local account/session");return {ownerId:body.user.id,sessionId:body.session.id};
   },api);
   return {...account,page,context,deviceRequests};
 }
@@ -173,10 +173,10 @@ async function openNative(account){
   if(!await region.isVisible())await setup.click();
   await expect(region).toBeVisible({timeout:30000});
 }
-async function openCanonical(account,conversationId){
+async function openCanonical(account,conversationId,title=groupName){
   await account.page.goto(web+"/messages/"+conversationId);
   await expect(account.page).toHaveURL(web+"/messages/"+conversationId);
-  await expect(account.page.getByRole("heading",{name:groupName,exact:true})).toBeVisible({timeout:30000});
+  await expect(account.page.getByRole("heading",{name:title,exact:true})).toBeVisible({timeout:30000});
 }
 async function isFenced(conversationId){return (await db.conversation.findUniqueOrThrow({where:{id:conversationId},select:{plaintextWritesClosed:true}})).plaintextWritesClosed;}
 async function cutoverApproval(account){
@@ -262,7 +262,154 @@ async function assertLegacyArchive(account,conversationId){
   await disclosure.click();
 }
 
+/** Compact, independent acceptance arm for a single already existing ordinary
+ * two-person DM. No global required-birth or existing-chat freeze is enabled.
+ * The test uses real local sessions, browser cryptography and database
+ * triggers. Its success is not a hosted production acceptance. */
+async function runDmLifecycle(){
+  const a=await makeAccount("lifecyclea"),b=await makeAccount("lifecycleb",true),outsider=await makeAccount("lifecycleother");
+  const peers=[a,b];
+  assert.equal((await db.nativeMlsCreationPolicy.findUniqueOrThrow({where:{id:"private-human"}})).enabled,false);
+  assert.equal((await db.nativeMlsExistingPolicy.findUniqueOrThrow({where:{id:"private-human-v1"}})).state,"disabled");
+  await trpc(a,"user.toggleFollow",{userId:b.ownerId});
+  await trpc(b,"user.toggleFollow",{userId:a.ownerId});
+  const dm=await trpc(a,"chat.createDm",{userId:b.ownerId});
+  assert.equal(dm.requestPending,false);
+  const conversationId=dm.conversationId;
+  // Exercise the new durable lifecycle against the SAME real conversation and
+  // browser sessions. These direct database capability calls are fixture
+  // instrumentation; exact-Host consent endpoints have separate mounted tests.
+  const admission=async account=>(await db.$queryRaw`SELECT * FROM public.incommon_native_production_dm_status(${conversationId},${account.ownerId},${account.sessionId})`)[0];
+  const deviceAllowed=async account=>(await db.$queryRaw`SELECT public.incommon_native_production_device_allowed(${account.ownerId},${account.sessionId}) AS allowed`)[0].allowed;
+  assert.equal((await admission(a)).accepting_new,false);
+  assert.equal(await db.$executeRaw`UPDATE public."native_mls_production_enrollment_policy" SET "acceptingNew"=true WHERE id='ordinary-dm-v1'`,1);
+  for(const account of peers){
+    assert.equal((await trpc(account,"account.stepUp",{method:"password",secret:password})).confirmed,true);
+    await expect.poll(async()=>(await db.$queryRaw`SELECT public.incommon_native_production_record_account_consent(${account.ownerId},${account.sessionId}) AS changed`)[0].changed).toBe(true);
+    await expect.poll(async()=>(await db.$queryRaw`SELECT public.incommon_native_production_record_dm_consent(${conversationId},${account.ownerId},${account.sessionId}) AS changed`)[0].changed).toBe(true);
+    if(account===a)assert.equal((await admission(a)).can_cutover,false,"one room consent cannot enable closure");
+  }
+  await expect.poll(async()=>(await admission(a)).can_cutover).toBe(true);
+  await expect.poll(async()=>(await admission(b)).can_cutover).toBe(true);
+  const sibling=(await trpc(a,"chat.createGroup",{name:"Independent ordinary fixture thread"})).conversationId;
+  await openCanonical(a,conversationId,"Native lifecycleb");
+  await openCanonical(b,conversationId,"Native lifecyclea");
+  await expect(field(a.page,writeName)).toBeVisible();
+  await field(a.page,writeName).fill(oldText);await button(a.page,"Send").click();
+  for(const account of peers)await expect(ordinaryRegion(account.page).getByText(oldText,{exact:true})).toBeVisible({timeout:30000});
+  assert.equal((await trpc(a,"chat.getConversation",{conversationId},true)).transport,"legacy");
+  for(const account of peers){
+    await openNative(account);
+    const region=nativeRegion(account.page);
+    await button(region,setupName).click();
+    await expect(field(region,fingerprintName)).toBeVisible({timeout:30000});
+    account.fingerprint=await field(region,fingerprintName).inputValue();
+    const [device]=await db.nativeMlsDevice.findMany({where:{ownerId:account.ownerId,revokedAt:null},select:{id:true}});
+    assert.ok(device);account.deviceId=device.id;
+    await expect(field(region,writeName)).toHaveCount(0);
+  }
+  assert.notEqual(a.fingerprint,b.fingerprint);
+  await refresh(a);await selectRoster(a,peers);await approve(a,requestName,peers);
+  await refresh(b);await approve(b,agreeName,peers);await approve(a,agreeName,peers);await waitReady(peers);
+  // A verified experimental group and partial one-device approval must not
+  // be confused with ordinary Messages encryption.
+  assert.equal(await isFenced(conversationId),false);
+  await refresh(a);await cutoverApproval(a);
+  assert.equal(await isFenced(conversationId),false);
+  const stillLegacy=await trpc(b,"chat.sendMessage",{conversationId,content:"Synthetic ordinary message before final consent"});
+  const before=await trpc(b,"chat.getConversation",{conversationId},true);
+  assert.equal(before.transport,"legacy");assert.equal(before.plaintextWritesClosed,false);
+  await refresh(b);await cutoverApproval(b);
+  await expect.poll(()=>isFenced(conversationId),{timeout:30000}).toBe(true);
+  // Stop new admission WITHOUT stopping the physical room's lifecycle. The
+  // actual local V3/browser send path below must remain available, and the
+  // separate production capability must continue to authorize this room.
+  assert.equal(await db.$executeRaw`UPDATE public."native_mls_production_enrollment_policy" SET "acceptingNew"=false WHERE id='ordinary-dm-v1'`,1);
+  for(const account of peers){
+    await expect.poll(async()=>{const r=await admission(account);return [r.converted,r.can_read,r.can_start,r.can_cutover,r.accepting_new];}).toEqual([true,true,true,false,false]);
+    await expect.poll(()=>deviceAllowed(account)).toBe(true);
+  }
+  // Withdrawing general consent also stops future enrollments; obsolete
+  // account epochs must never strand a room that already physically closed.
+  for(const account of peers){
+    assert.equal((await trpc(account,"account.stepUp",{method:"password",secret:password})).confirmed,true);
+    await expect.poll(async()=>(await db.$queryRaw`SELECT public.incommon_native_production_withdraw_account_consent(${account.ownerId},${account.sessionId}) AS changed`)[0].changed).toBe(true);
+    await expect.poll(async()=>{const r=await admission(account);return [r.account_approved,r.converted,r.can_read,r.can_start,r.can_cutover];}).toEqual([false,true,true,true,false]);
+    await expect.poll(()=>deviceAllowed(account)).toBe(true);
+  }
+  for(const account of peers){
+    await account.page.bringToFront();
+    await expect(account.page.locator("[data-native-closed-thread=true]")).toBeVisible({timeout:30000});
+    await expect(ordinaryRegion(account.page)).toHaveCount(0);
+    await expect(account.page).toHaveURL(web+"/messages/"+conversationId);
+    await account.page.reload();await openNative(account);await refresh(account);
+    await expect(field(nativeRegion(account.page),writeName)).toBeVisible();
+    const info=await trpc(account,"chat.getConversation",{conversationId},true);
+    assert.equal(info.transport,"native");assert.equal(info.plaintextWritesClosed,true);
+    const archive=account.page.locator("summary").filter({hasText:archiveName});
+    await expect(archive).toHaveCount(1);await archive.click();
+    const history=account.page.getByRole("region",{name:archiveName,exact:true});
+    await expect(history.getByText(oldText,{exact:true})).toBeVisible();await expect(history.getByText("Synthetic ordinary message before final consent",{exact:true})).toBeVisible();
+    await expect(field(history,writeName)).toHaveCount(0);await archive.click();
+    await expectClosed(account,"chat.sendMessage",{conversationId,content:bypassText,replyToId:stillLegacy.id});
+    await expectClosed(account,"upload.createPresignedUpload",{purpose:"chat",conversationId,contentType:"image/png",size:64});
+  }
+  await send(a,firstText);await refresh(b);await expect(nativeRegion(b.page).getByText(firstText,{exact:true})).toBeVisible();
+  await send(b,secondText);await refresh(a);await expect(nativeRegion(a.page).getByText(secondText,{exact:true})).toBeVisible();
+  await b.page.reload();await openNative(b);await refresh(b);
+  await expect(nativeRegion(b.page).getByText(firstText,{exact:true})).toBeVisible();
+  await expect(nativeRegion(b.page).getByText(secondText,{exact:true})).toBeVisible();
+  const head=await db.nativeMlsV3Generation.findUniqueOrThrow({where:{conversationId_generation:{conversationId,generation:1}},select:{generation:true,groupId:true,rosterHash:true}});
+  const held=await prepareOldRead(b,conversationId,head);
+  const foreign=await outsider.page.evaluate(async ({api,proof,ownerId})=>(await fetch(api+"/api/secure-messages/mls/conversation-v3/execute",{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify({...proof,expectedOwnerId:ownerId})})).status,{api,proof:held,ownerId:outsider.ownerId});
+  assert.ok([403,404,409].includes(foreign),"unrelated account cannot consume another device's proof");
+  const revocationGrant=await trpc(b,"account.stepUp",{method:"password",secret:password});
+  assert.equal(revocationGrant.confirmed,true);
+  const revokeStatus=await b.page.evaluate(async ({api,expectedOwnerId,deviceId})=>(await fetch(api+"/api/secure-messages/mls/device/revoke",{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify({expectedOwnerId,deviceId})})).status,{api,expectedOwnerId:b.ownerId,deviceId:b.deviceId});
+  assert.equal(revokeStatus,200);
+  assert.ok([403,404,409].includes(await executeOldRead(b,held)),"revoked device cannot replay a previously unused read proof");
+  await refresh(a);
+  await expect(field(a.page,writeName)).toHaveCount(0);
+  await expect(ordinaryRegion(a.page)).toHaveCount(0);
+  assert.equal(await isFenced(conversationId),true);
+  await expectClosed(a,"chat.sendMessage",{conversationId,content:bypassText});
+  assert.equal(await db.message.count({where:{conversationId}}),2);
+  const events=await db.nativeMlsV3Envelope.findMany({where:{conversationId},select:{bytes:true,welcome:true,kind:true}});
+  assert.equal(events.filter(x=>x.kind==="application").length,2);
+  for(const event of events)for(const opaque of [event.bytes,event.welcome].filter(Boolean))
+    assert.ok(!canaries.some(text=>Buffer.from(opaque,"base64url").includes(Buffer.from(text))),"server stores opaque encrypted envelopes");
+  assert.equal((await trpc(a,"chat.getConversation",{conversationId:sibling},true)).transport,"legacy");
+  const ordinary=await trpc(a,"chat.sendMessage",{conversationId:sibling,content:"Unrelated ordinary thread remains writable"});
+  assert.ok(ordinary.id);
+  // Normal block and leave are still authoritative lifecycle changes.
+  // Unblocking alone does not grant old plaintext access to a new audience;
+  // leaving retires this specific enrolled pair permanently.
+  assert.equal((await trpc(a,"safety.toggleBlock",{userId:b.ownerId})).blocked,true);
+  for(const account of peers)assert.equal((await admission(account)).eligible,false);
+  assert.equal((await trpc(a,"safety.toggleBlock",{userId:b.ownerId})).blocked,false);
+  assert.equal((await trpc(b,"chat.leave",{conversationId})).left,true);
+  const retired=await db.nativeMlsProductionDmConsent.findUniqueOrThrow({where:{conversationId}});
+  assert.ok(retired.retiredAt instanceof Date);
+  assert.equal((await admission(a)).eligible,false);
+  // Synthetic membership restoration tests the underlying guard even if a
+  // later ordinary route permits rejoining. No new cipher/marker is forged.
+  await db.conversationParticipant.update({where:{conversationId_userId:{conversationId,userId:b.ownerId}},data:{status:"active"}});
+  for(const account of peers)assert.equal((await admission(account)).eligible,false);
+  assert.equal(await isFenced(conversationId),true);
+  assert.ok(!requests.some(request=>request.containsCanary),"no encrypted text in outbound HTTP");
+  assert.deepEqual(unexpected,[],"no external browser request");
+  const errors=await db.errorLog.findMany({select:{message:true,stack:true,path:true}});
+  assert.ok(!canaries.some(text=>JSON.stringify(errors).includes(text)),"encrypted text is absent from disposable error logs");
+  const logPath=await realpath(env.NATIVE_MLS_LOCAL_API_LOG_FILE);assert.equal(logPath,env.NATIVE_MLS_LOCAL_API_LOG_FILE);
+  assert.match(logPath,/^\/tmp\/incommon-native-mls-fixture\.[A-Za-z0-9]+\/api\.log$/);
+  const log=await readFile(logPath);
+  assert.ok(!canaries.some(text=>log.includes(Buffer.from(text))),"encrypted text is absent from API logs");
+  console.log("Local existing ordinary DM lifecycle passed: real verified text, separate legacy history, unanimous closure, direct/replay writer denial, outsider and revoked-device proof denial, stopped enrollment and withdrawn account consent preserving the converted DM, permanent retirement on leave/rejoin, and unaffected ordinary sibling.");
+}
+
 try {
+  if(env.NATIVE_MLS_LOCAL_DM_CUTOVER_ONLY==="1")await runDmLifecycle();
+  else {
   const a=await makeAccount("cutovera"),b=await makeAccount("cutoverb",true),c=await makeAccount("cutoverc");
   const accounts=[a,b,c];
   const {conversationId}=await trpc(a,"chat.createGroup",{name:groupName});
@@ -435,6 +582,7 @@ try {
   const log=await readFile(logPath);assert.ok(!canaries.some(text=>log.includes(Buffer.from(text))),"private text is absent from disposable API logs");
   console.log("Native fixture rejected-operation summary: "+JSON.stringify(statuses));
   console.log("Native MLS canonical Messages browser acceptance passed: unanimous separate cutover approvals, closed ordinary writers, read-only archive, real three-account text and attachment encryption, removal/rotation and successor-only history on desktop/mobile, no plaintext fallback or external browser requests.");
+  }
 } catch(error){
   // Report only synthetic state counters, stable status codes and route names.
   // No raw response payload, ciphertext, private keys or log content.

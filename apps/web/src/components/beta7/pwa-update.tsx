@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { useI18n } from "@/lib/i18n";
-import { nativeDmBuild } from "@/lib/e2ee/native-dm-config";
+import { nativeDmBuild, nativeProductionDmBuild } from "@/lib/e2ee/native-dm-config";
 import { securePilotBuild } from "@/lib/e2ee/pilot-config";
+import { ordinaryBrowserPwaAllowed, subscribeOrdinaryNativePwaAllowed } from "@/lib/e2ee/native-production-browser";
 
 /**
  * PWA update prompt (Etap Beta 7). The service worker no longer calls
@@ -14,16 +15,18 @@ export function PwaUpdatePrompt({ deferred = false }: { deferred?: boolean } = {
   const [waiting, setWaiting] = useState<ServiceWorker | null>(null);
   const [dismissed, setDismissed] = useState(false);
   const reloading = useRef(false);
+  const pwaAllowed=useSyncExternalStore(subscribeOrdinaryNativePwaAllowed,ordinaryBrowserPwaAllowed,()=>false) && (!nativeDmBuild || nativeProductionDmBuild) && !securePilotBuild;
 
   useEffect(() => {
-    if (nativeDmBuild || securePilotBuild || !("serviceWorker" in navigator)) return;
+    if (!pwaAllowed || !("serviceWorker" in navigator)) return;
+    let live=true;
     let registration: ServiceWorkerRegistration | undefined;
     let interval: number | undefined;
 
     const track = (worker: ServiceWorker | null) => {
       if (!worker) return;
       worker.addEventListener("statechange", () => {
-        if (worker.state === "installed" && navigator.serviceWorker.controller) {
+        if (live && ordinaryBrowserPwaAllowed() && worker.state === "installed" && navigator.serviceWorker.controller) {
           setWaiting(worker);
           setDismissed(false);
         }
@@ -33,12 +36,12 @@ export function PwaUpdatePrompt({ deferred = false }: { deferred?: boolean } = {
     navigator.serviceWorker
       .getRegistration()
       .then((reg) => {
-        if (!reg) return;
+        if (!live || !reg || !ordinaryBrowserPwaAllowed()) return;
         registration = reg;
         if (reg.waiting && navigator.serviceWorker.controller) setWaiting(reg.waiting);
         track(reg.installing);
         reg.addEventListener("updatefound", () => track(reg.installing));
-        interval = window.setInterval(() => void reg.update().catch(() => undefined), 60 * 60_000);
+        interval = window.setInterval(() => { if (live && ordinaryBrowserPwaAllowed()) void reg.update().catch(() => undefined); }, 60 * 60_000);
       })
       .catch(() => undefined);
 
@@ -47,14 +50,15 @@ export function PwaUpdatePrompt({ deferred = false }: { deferred?: boolean } = {
     };
     navigator.serviceWorker.addEventListener("controllerchange", onControllerChange);
     return () => {
+      live=false;
       if (interval) window.clearInterval(interval);
       navigator.serviceWorker.removeEventListener("controllerchange", onControllerChange);
       void registration;
     };
-  }, []);
+  }, [pwaAllowed]);
 
   // Keep tracking the waiting worker, but never interrupt a protected form.
-  if (nativeDmBuild || securePilotBuild || !waiting || dismissed || deferred) return null;
+  if (!pwaAllowed || !waiting || dismissed || deferred) return null;
 
   return (
     <aside
@@ -71,6 +75,7 @@ export function PwaUpdatePrompt({ deferred = false }: { deferred?: boolean } = {
           type="button"
           className="inline-flex min-h-11 items-center rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           onClick={() => {
+            if (!ordinaryBrowserPwaAllowed()) return;
             reloading.current = true;
             waiting.postMessage({ type: "SKIP_WAITING" });
             // Fallback if controllerchange never fires (old SW).

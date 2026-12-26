@@ -8,7 +8,8 @@
       "dot/p3-for-you-offline": false,
       "dot/finish-p1-p3": false,
       "research/native-mls-delivery": false,
-      "research/native-mls-production-pilot": false
+      "research/native-mls-production-pilot": false,
+      "research/native-mls-dm-lifecycle": false
     }
   },
   "headers": [

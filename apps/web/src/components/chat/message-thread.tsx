@@ -15,9 +15,10 @@ import { toast } from "sonner";
 import { cachedViewer, subscribeViewer } from "@/lib/viewer-cache";
 import { useFullscreen } from "@/components/fullscreen-overlay";
 import { RichText } from "@/components/rich-text";
-import { nativeGroupCutoverEnabled, nativeGroupEnabled, nativeGroupPath, nativeDmEnabled, nativeProductionBuild, nativeDmPath } from "@/lib/e2ee/native-dm-config";
+import { nativeGroupCutoverEnabled, nativeGroupEnabled, nativeGroupPath, nativeDmEnabled, nativeProductionBuild, nativeProductionDmEnabled, nativeDmPath } from "@/lib/e2ee/native-dm-config";
 import { nativeGroupCopy } from "@/lib/i18n/native-group";
 import { nativeDmCopy } from "@/lib/i18n/native-dm";
+import { NativeProductionAdmissionPanel } from "./native-production-admission-panel";
 import { RichTextToolbar, useRichTextEditor } from "@/components/rich-text-toolbar";
 import { UserAvatar } from "@/components/user-avatar";
 import {
@@ -219,7 +220,7 @@ function TransportThread(props: ThreadProps & {myId:string}) {
     // The secure document has its own CSP. It may read canonical metadata,
     // but no ordinary composer, Matrix continuation or alternate route mounts
     // here, even for an attacker-selected channel/legacy conversation ID.
-    const privateHuman=(conversation.type==="dm"||conversation.type==="group")&&conversation.isPublic!==true;
+    const privateHuman=(conversation.type==="dm"||(!nativeProductionDmEnabled()&&conversation.type==="group"))&&conversation.isPublic!==true;
     if (!secureDocumentLoaded() || !nativeGroupEnabled() || !privateHuman || props.compact)
       return <p role="alert" className="p-4 text-sm text-muted-foreground">{nativeRequiredCopy(language).unavailable}</p>;
     if (mode==="legacy") {
@@ -648,6 +649,7 @@ function ScopedThread({
       </header>
 
       {continuationPanel}
+      {nativeProductionDmEnabled()&&!compact&&conversation.type==="dm"&&conversation.isPublic!==true&&conversation.myStatus==="active"&&conversation.transport==="legacy"&&conversation.plaintextWritesClosed===false&&peer&&<NativeProductionAdmissionPanel ownerId={myId} conversationId={conversationId}/>}
       {nativeGroupCutoverEnabled() && !conversationCutoverBuild && !compact && (conversation.type==="dm"||conversation.type==="group") && conversation.isPublic!==true && conversation.myStatus==="active" && <NativeCutoverSetup ownerId={myId} conversationId={conversationId} onNativeClosed={onNativeClosed} onCutoverChanged={onCutoverChanged}/>}
       {!nativeProductionBuild && !nativeGroupCutoverEnabled() && !nativeGroupEnabled() && nativeDmEnabled() && conversation.type === "dm" && conversation.myStatus === "active" && !conversation.plaintextWritesClosed && peer && (
         <aside className="space-y-1 border-b border-border px-3 py-2 text-sm">

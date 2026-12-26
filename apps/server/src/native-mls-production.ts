@@ -2,7 +2,7 @@ import type { Database } from "@blabber/db";
 
 const canonical = "https://www.incommon.rocks";
 const prefix = "E2EE_NATIVE_MLS_";
-const required = ["PRODUCTION_PILOT", "DEVICE_PILOT", "DM_PILOT", "DM_RESTART_PILOT", "GROUP_PILOT"];
+const required = ["DEVICE_PILOT", "DM_PILOT", "DM_RESTART_PILOT", "GROUP_PILOT"];
 const forbidden = ["PREVIEW_PILOT", "HISTORY_ARCHIVE_PILOT", "MEDIA_PILOT", "GROUP_MEDIA_PILOT",
   "CUTOVER_PILOT", "REQUIRED_PILOT", "EXISTING_POLICY_PILOT", "V3_CAPACITY_16_PILOT"];
 const vercelHost = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.vercel\.app$/;
@@ -12,10 +12,21 @@ const disabled = (value: string | undefined) => !value || value === "false";
  * configuration check, not authority to enroll a device or access a room.
  * The ordinary API and local/preview candidate admissions remain unchanged. */
 export function nativeMlsProductionPilotOrigin(env: NodeJS.ProcessEnv, allowed: readonly string[], authOrigin: string): string | undefined {
+  return productionOrigin(env, allowed, authOrigin, "PRODUCTION_PILOT", "PRODUCTION_DM_PILOT");
+}
+
+/** Separate ordinary-DM lifecycle. Do not mount the previous single-room
+ * text candidate simultaneously or widen legacy/global-policy admission. */
+export function nativeMlsProductionDmOrigin(env: NodeJS.ProcessEnv, allowed: readonly string[], authOrigin: string): string | undefined {
+  return productionOrigin(env, allowed, authOrigin, "PRODUCTION_DM_PILOT", "PRODUCTION_PILOT");
+}
+
+function productionOrigin(env: NodeJS.ProcessEnv, allowed: readonly string[], authOrigin: string, selected: string, competing: string): string | undefined {
   if (env.VERCEL !== "1" || env.VERCEL_ENV !== "production" || env.NODE_ENV !== "production" ||
     (env.VERCEL_TARGET_ENV && env.VERCEL_TARGET_ENV !== "production") ||
     !vercelHost.test(env.VERCEL_URL ?? "") ||
     env[prefix + "WEB_ORIGIN"] !== canonical || authOrigin !== canonical || !allowed.includes(canonical) ||
+    env[prefix + selected] !== "true" || !disabled(env[prefix + competing]) ||
     !required.every(flag => env[prefix + flag] === "true") ||
     !forbidden.every(flag => disabled(env[prefix + flag])) ||
     env[prefix + "PREVIEW_DB_ID"] || env[prefix + "PREVIEW_AUTH_SECRET"] ||

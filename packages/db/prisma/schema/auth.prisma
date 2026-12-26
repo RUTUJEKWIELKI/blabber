@@ -55,6 +55,9 @@ model User {
   nativeMlsIdentity NativeMlsIdentity?
   nativeMlsProductionCohortsFirst NativeMlsProductionTextCohort[] @relation("NativeMlsProductionCohortFirstOwner")
   nativeMlsProductionCohortsSecond NativeMlsProductionTextCohort[] @relation("NativeMlsProductionCohortSecondOwner")
+  nativeMlsProductionAccountConsent NativeMlsProductionAccountConsent?
+  nativeMlsProductionDmFirst NativeMlsProductionDmConsent[] @relation("NativeProductionDmFirstOwner")
+  nativeMlsProductionDmSecond NativeMlsProductionDmConsent[] @relation("NativeProductionDmSecondOwner")
   nativeMlsHistoryArchive NativeMlsHistoryArchive?
   sessions      Session[]
   accounts      Account[]

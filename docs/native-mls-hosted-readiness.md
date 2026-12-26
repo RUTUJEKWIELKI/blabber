@@ -257,6 +257,46 @@ or irreversible conversion. Keep linked Spaces and Projects outside the scope.
   health endpoint, a locally simulated Vercel environment, or applied
   database migrations does not by itself satisfy this gate.
 
+## Ordinary DM lifecycle acceptance (separate from the production text pilot)
+
+The #86 tree exposes only the parallel, approved two-person experiment in
+production-compatible mode. To promote it into the ordinary Messages path,
+the room must be admitted by a durable lifecycle policy, not by a client
+toggle or by changing the existing experiment's flags. Before exposing this
+to any real account, require evidence of all of the following:
+
+| Gate | Required result |
+| --- | --- |
+| Ordinary thread before closure | Existing messages are visibly server-readable/plaintext, no E2EE status is asserted, and attempted encryption setup alone does not close ordinary sending. |
+| Signed activation | Independent devices verify all fingerprints and consent to the same current roster/generation. Separate fresh step-up approval acknowledges irreversible closure. The first approval never closes a room on its own; the last valid approval atomically records the boundary and only this conversation switches transport. |
+| Concurrent ordinary writers | Recheck durable fences after locking the room; direct API, old idempotency receipts, edits, forwarding, scheduled worker, upload leases and old application bundles cannot write plaintext after closure. Preserve the existing archive audience. |
+| Verified closed thread | Existing canonical Messages link reaches the encrypted view; stale DTO, blocked CSP, old service worker, offline, refresh, account switch, and unsupported client never return a plaintext composer. Clearly identify history that was previously server-readable. |
+| Confidentiality and integrity | Two independent authorized device contexts send, read, and reload real encrypted text. Confirm opaque transport/DB and no plaintext in generic logs, errors, search, real-time payloads, notifications, or storage. Current membership and session checks reject outsiders and revoked devices before replay or challenge acceptance. |
+| Membership, device, and capacity lifecycle | A removed member's previously unused read/send proof is refused; surviving users must verify a new generation. New participants/devices cannot inherit old plaintext or encrypted history. Exercise limits and a safe generation transition at the envelope cap instead of pretending the bounded local journal supports unlimited history. |
+| Read/recovery while paused | Separate admission of new rooms/enrollment from compatible access to an already encrypted room. Test loss of keys, replacing a device, explicitly acknowledged backup/restore, operator pause, rollback and old app behavior. Never reopen the ordinary writer or silently claim recovered history authenticity. |
+| Attachments and other features | Test actual selected-host private object-store ACL, signed ciphertext upload/download, byte equality, retired objects/revoked access, quota and expiry. Treat features outside this proof (files, groups, linked Spaces/Projects, channels, bots, calls, search, reactions, notifications) as separate compatibility requirements, not automatic guarantees. |
+| Hosted client and operation | Confirm actual protected-host login and cookies, canonical authority/Origin and same-origin API, scoped CSP/WASM, old worker retirement and fresh uncontrolled document, as well as unaffected PWA/push and ordinary nonparticipant behavior. Keep the existing deployment protection. Require private, independent security and dependency review before first real activation. |
+
+An additional local regression arm for the two-person ordinary existing-DM
+lifecycle uses the shared disposable loopback browser fixture. With its
+documented absolute local PostgreSQL/Chromium executable paths, select
+`NATIVE_MLS_LOCAL_SMOKE=1 NATIVE_MLS_LOCAL_CUTOVER_SMOKE=1
+NATIVE_MLS_LOCAL_DM_CUTOVER_ONLY=1` and run
+`bash scripts/native-mls-local-browser.sh`. It keeps all global native
+policies disabled. The fixture creates real synthetic browser sessions and
+uses the local SQL consent capabilities as test instrumentation (mounted
+production consent endpoints have independent server tests). It verifies
+independent devices, performs unanimous per-thread closure, stops new
+enrollment and withdraws both accounts' general consent while retaining
+converted-room capability, sends and reloads
+real native text, checks the separate read-only legacy archive and rejects
+old writers and revoked-device proofs. It checks permanent retirement
+after leave/rejoin and that a sibling ordinary room continues to send. The harness strips cloud credentials and rejects external
+network requests. The larger existing required, group/media, device
+replacement, archive and existing-conversion fixtures cover separate cases.
+Neither this arm nor any local fixture substitutes for the hosted release
+gate or demonstrates complete production E2EE.
+
 ## Required hosted staging verification (not completed by this probe)
 
 After a separate reviewed design for production-safe runtime origin pinning,

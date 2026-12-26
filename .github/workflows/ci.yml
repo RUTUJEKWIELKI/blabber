@@ -292,7 +292,7 @@ jobs:
         working-directory: apps/server
         env:
           RUN_NATIVE_MLS_CUTOVER_PG: "1"
-        run: node --import tsx --import ../../packages/db/test/local-postgres.mjs --test --test-concurrency=1 src/native-mls-cutover.pg.test.ts
+        run: node --import tsx --import ../../packages/db/test/local-postgres.mjs --test --test-concurrency=1 src/native-mls-cutover.pg.test.ts src/native-mls-production-lifecycle.pg.test.ts
 
       - name: Native MLS candidate device proof using real Better Auth cookies and HTTP
         working-directory: apps/server

@@ -1,12 +1,15 @@
 import { exactNativePreviewOrigin, freshNativePreviewDocument, exactNativeProductionOrigin, freshNativeProductionDocument } from "./native-preview-origin";
 import { nativeWorkerDocumentUncontrolled } from "./native-worker-document";
+import { nativeProductionBrowserDocumentAllowed } from "./native-production-browser";
 
 /** Local candidate, isolated preview, or separately admitted limited
  * production text pilot. OFF builds never load the crypto implementation. */
 export const nativeDmBuild =
   import.meta.env.VITE_E2EE_NATIVE_MLS_DM_PILOT === "true";
 export const nativePreviewBuild = import.meta.env.VITE_E2EE_NATIVE_MLS_PREVIEW_PILOT === "true";
-export const nativeProductionBuild = import.meta.env.VITE_E2EE_NATIVE_MLS_PRODUCTION_PILOT === "true";
+const nativeLimitedProductionBuild = import.meta.env.VITE_E2EE_NATIVE_MLS_PRODUCTION_PILOT === "true";
+export const nativeProductionDmBuild = import.meta.env.VITE_E2EE_NATIVE_MLS_PRODUCTION_DM_PILOT === "true";
+export const nativeProductionBuild = nativeLimitedProductionBuild || nativeProductionDmBuild;
 export const nativeHostedBuild = nativePreviewBuild || nativeProductionBuild;
 declare const __INCOMMON_NATIVE_PREVIEW_ORIGIN__: string;
 declare const __INCOMMON_NATIVE_PRODUCTION_ORIGIN__: string;
@@ -15,7 +18,7 @@ const previewOrigin = () => typeof __INCOMMON_NATIVE_PREVIEW_ORIGIN__ === "strin
 const localHost = (hostname: string) => ["localhost", "127.0.0.1", "[::1]"].includes(hostname);
 export function nativeDmEnabled() {
   if (!nativeDmBuild || typeof location === "undefined") return false;
-  if (nativePreviewBuild && nativeProductionBuild) return false;
+  if (Number(nativePreviewBuild)+Number(nativeLimitedProductionBuild)+Number(nativeProductionDmBuild)>1) return false;
   if (nativeProductionBuild) {
     return import.meta.env.PROD && globalThis.isSecureContext && productionOrigin() === location.origin;
   }
@@ -24,12 +27,14 @@ export function nativeDmEnabled() {
   }
   return localHost(location.hostname) && ["http:", "https:"].includes(location.protocol);
 }
+export const nativeProductionDmEnabled = () => nativeProductionDmBuild && nativeDmEnabled();
+
 /** Only the dedicated fresh scoped document, never a SPA history transition
  * from Home or ordinary Messages, can enter hosted native crypto. */
 export function nativeHostedDocumentAllowed() {
   if (!nativeHostedBuild || !nativeDmEnabled()) return false;
   try {
-    if (!nativeWorkerDocumentUncontrolled()) return false;
+    if (!nativeWorkerDocumentUncontrolled() || (nativeProductionDmBuild && !nativeProductionBrowserDocumentAllowed())) return false;
     const navigation = performance.getEntriesByType("navigation");
     const freshDocument = nativeProductionBuild ? freshNativeProductionDocument : freshNativePreviewDocument;
     return navigation.length === 1 && freshDocument(location.origin, location.pathname, navigation[0]?.name);
@@ -118,6 +123,9 @@ export function nativeGroupMediaEnabled() {
 
 /** Explicit irreversible native-only cutover, local candidate only. */
 export function nativeGroupCutoverEnabled() {
+  // Ordinary consent and durable server policy are independent; only the
+  // fresh prepared secure document can show the existing per-device UX.
+  if (nativeProductionDmBuild) return nativeGroupEnabled() && nativeHostedDocumentAllowed();
   return (
     nativeGroupEnabled() &&
     !nativeHostedBuild &&

@@ -3,8 +3,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { PwaUpdatePrompt } from "./pwa-update";
 
 vi.mock("@/lib/i18n", () => ({ useI18n: () => ({ t: (key:string)=>key }) }));
-const builds = vi.hoisted(() => ({native:false, matrix:false}));
-vi.mock("@/lib/e2ee/native-dm-config", () => ({get nativeDmBuild(){return builds.native;}}));
+const builds = vi.hoisted(() => ({native:false, matrix:false, productionDm:false}));
+vi.mock("@/lib/e2ee/native-dm-config", () => ({get nativeDmBuild(){return builds.native;},get nativeProductionDmBuild(){return builds.productionDm;}}));
 vi.mock("@/lib/e2ee/pilot-config", () => ({get securePilotBuild(){return builds.matrix;}}));
 
 describe("PWA update prompt deferral during protected flows", () => {
@@ -13,6 +13,8 @@ describe("PWA update prompt deferral during protected flows", () => {
     cleanup();
     builds.native = false;
     builds.matrix = false;
+    builds.productionDm = false;
+    localStorage.removeItem("incommon:native-browser-boundary:v1");
     if (descriptor) Object.defineProperty(navigator,"serviceWorker",descriptor);
     else Reflect.deleteProperty(navigator,"serviceWorker");
   });

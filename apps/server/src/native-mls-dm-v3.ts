@@ -9,6 +9,7 @@ import { stepUpState } from "@blabber/api/lib/step-up";
 import { nativeMlsDmV2PilotEnabled } from "./native-mls-dm-v2";
 import { verifiedPreviewOrigin, type NativeMlsPreviewAdmission } from "./native-mls-preview";
 import { nativeMlsProductionRequestHost, nativeMlsProductionRoomAllowed } from "./native-mls-production";
+import { nativeMlsProductionDmCapability } from "./native-mls-production-lifecycle";
 import { bindNativeMlsV3Media } from "./native-mls-media-binding";
 import { verifyNativeMlsBinding, nativeMlsDeviceRecord, requireNativeMls as require,
   NativeMlsFault as Fault, nativeMlsAdmissionTransaction, type NativeMlsTx as Tx, type NativeMlsActor as Actor,
@@ -525,24 +526,42 @@ export function nativeMlsCutoverPilotEnabled(env:NodeJS.ProcessEnv,origin:string
 }
 /** Local candidate or separately verified hosted text preview. New ordinary-chat closure requires an additional
  * explicit gate and per-leaf irreversible activation decision. */
-export function registerNativeMlsDmV3Pilot(app:FastifyInstance,{db,origin,session,redis,mediaEnabled=false,cutoverEnabled=false,wide16Enabled=false,productionTextOnly=false}:Options&{mediaEnabled?:boolean;cutoverEnabled?:boolean;wide16Enabled?:boolean;productionTextOnly?:boolean}){
+export function registerNativeMlsDmV3Pilot(app:FastifyInstance,{db,origin,session,redis,mediaEnabled=false,cutoverEnabled=false,wide16Enabled=false,productionTextOnly=false,productionDmLifecycle=false}:Options&{mediaEnabled?:boolean;cutoverEnabled?:boolean;wide16Enabled?:boolean;productionTextOnly?:boolean;productionDmLifecycle?:boolean}){
   if(productionTextOnly&&(mediaEnabled||cutoverEnabled||wide16Enabled))throw new Error("NATIVE_MLS_PRODUCTION_TEXT_ONLY");
-  const limiter=(name:string,limit:number)=>createSharedRateLimiter({name:"native-mls-dm-v3-"+(productionTextOnly?"production-":"")+name,limit,windowMs:60_000,redis,requireRedis:productionTextOnly});
+  if(productionDmLifecycle&&(productionTextOnly||mediaEnabled||wide16Enabled||!cutoverEnabled))throw new Error("NATIVE_MLS_PRODUCTION_DM_ONLY");
+  const production=productionTextOnly||productionDmLifecycle;
+  const limiter=(name:string,limit:number)=>createSharedRateLimiter({name:"native-mls-dm-v3-"+(production?"production-":"")+name,limit,windowMs:60_000,redis,requireRedis:production});
   const ip=limiter("ip",720),owner=limiter("owner",220);
   for(const route of ["challenge","execute"] as const)app.post(PREFIX+route,{bodyLimit:185_000},async(req,reply)=>{
     reply.header("Cache-Control","private, no-store").header("Referrer-Policy","no-referrer").header("X-Content-Type-Options","nosniff");
     try{
       require(await ip.allow(req.ip),429,"rate_limited");
-      require(req.headers.origin===origin&&(!productionTextOnly||nativeMlsProductionRequestHost(req.headers.host))&&!req.headers.authorization&&/^application\/json(?:;|$)/i.test(req.headers["content-type"]??""),403,"forbidden");
+      require(req.headers.origin===origin&&(!production||nativeMlsProductionRequestHost(req.headers.host))&&!req.headers.authorization&&/^application\/json(?:;|$)/i.test(req.headers["content-type"]??""),403,"forbidden");
       const actor=await session(req);require(actor,401,"session_required");require(await owner.allow(actor.userId),429,"rate_limited");
       const parsed=(route==="challenge"?requestSchema:executeSchema).safeParse(req.body);require(parsed.success,400,"invalid_request");
       const input=parsed.data;require(input.expectedOwnerId===actor.userId,403,"forbidden");
       const result=await nativeMlsAdmissionTransaction(db,async tx=>{
+        let effectiveCutover=cutoverEnabled;
+        let normalConverted=false;
         if(productionTextOnly){
           require(await nativeMlsProductionRoomAllowed(tx,actor.userId,input.conversationId),404,"not_found");
           require(input.action!=="approveCutover",403,"cutover_disabled");
         }
+        if(productionDmLifecycle){
+          const current=await nativeMlsProductionDmCapability(tx,actor,input.conversationId);
+          require(current.eligible,404,"not_found");
+          const reading=input.action==="status"||input.action==="read";
+          // A stopped cohort never initiates new encryption or closure. An
+          // already converted room can still read, send and replace devices.
+          effectiveCutover=current.can_cutover||current.converted;
+          require(input.action==="approveCutover"?effectiveCutover:reading?(current.can_read||current.can_start):current.can_start,409,"enrollment_unavailable");
+          normalConverted=current.converted;
+          // No application-message ciphertext before physical closure; no
+          // scattered parallel histories under the ordinary thread label.
+          require(input.action!=="send"||normalConverted,409,"cutover_required");
+        }
         const s=await lockNativeMlsV3Scope(tx,actor,input.deviceId,input.conversationId,origin,wide16Enabled);
+        if(productionDmLifecycle)require(normalConverted===Boolean(s.cutover)&&normalConverted===s.plaintextWritesClosed&&s.owners.length===2,404,"not_found");
         await tx.nativeMlsV3Challenge.deleteMany({where:{deviceId:input.deviceId,expiresAt:{lte:s.now}}});
         if(route==="challenge"){
           require(await tx.nativeMlsV3Challenge.count({where:{deviceId:input.deviceId}})<8,429,"rate_limited");
@@ -559,7 +578,7 @@ export function registerNativeMlsDmV3Pilot(app:FastifyInstance,{db,origin,sessio
         const consumed=await tx.$executeRaw`DELETE FROM "native_mls_v3_challenge" WHERE id=${c.id} AND "expiresAt">(clock_timestamp() AT TIME ZONE 'UTC')`;
         require(consumed===1,409,"binding_invalid");
         const changed={value:false};
-        const value=await apply(tx,s,data,transcript,origin,actor,mediaEnabled,cutoverEnabled,changed);
+        const value=await apply(tx,s,data,transcript,origin,actor,mediaEnabled,effectiveCutover,changed);
         return {value,hintOwners:changed.value?s.owners:[]};
       });
       // Publish only after commit, to the admitted current account roster.
