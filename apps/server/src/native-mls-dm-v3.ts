@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
+import { ASYNC_DM, activationWindow, generationWindow, packageDeadline } from "./native-mls-admission-windows";
 import type { FastifyInstance } from "fastify";
 import { createSharedRateLimiter } from "@blabber/api/lib/rate-limit";
 import { publish as publishRealtime } from "@blabber/api/lib/realtime";
@@ -38,11 +39,11 @@ const actorBody={expectedOwnerId:id,deviceId,conversationId:id,action:z.enum(act
 const requestSchema=z.strictObject(actorBody);
 const executeSchema=z.strictObject({...actorBody,challengeId:token(32),signature:token(64),payload:z.string().min(2).max(177_000)});
 const bodies={
-  status:z.strictObject({}),request:z.strictObject({selectedDeviceIds:selectedIds,receipt,previous:groupScope.nullable(),nativeRequiredLegacyPolicy:existingPolicyBinding.optional(),capacityTier:z.literal("wide16").optional()}),
-  consent:groupScope,publishPackage:groupScope.extend({bytes:opaque,signature:token(64)}),claimPackages:groupScope,
+  status:z.strictObject({}),request:z.strictObject({selectedDeviceIds:selectedIds,receipt,previous:groupScope.nullable(),nativeRequiredLegacyPolicy:existingPolicyBinding.optional(),capacityTier:z.literal("wide16").optional(),asyncSetup:z.literal(ASYNC_DM).optional()}),
+  consent:groupScope,publishPackage:groupScope.extend({bytes:opaque,signature:token(64),packageExpiresAt:z.string().length(24).datetime({precision:3}).optional()}),claimPackages:groupScope,
   commit:groupScope.extend({receipt,bytes:opaque,welcome:opaque}),read:groupScope.extend({after:z.number().int().min(0).max(512)}),
   confirm:groupScope.extend({epoch:z.literal(1),groupStateTag:token(32)}),send:groupScope.extend({receipt,bytes:opaque,attachmentIds:z.array(token(32)).max(1).optional()}),
-  approveCutover:groupScope.extend({epoch:z.literal(1),groupStateTag:token(32),receipt,expectedPlaintextWritesClosed:z.literal(false),intent:z.literal("close-legacy-plaintext")}),
+  approveCutover:groupScope.extend({epoch:z.literal(1),groupStateTag:token(32),receipt,expectedPlaintextWritesClosed:z.literal(false),intent:z.literal("close-legacy-plaintext"),approvalWindow:z.literal("24h").optional()}),
 };
 const tuple=(v:NativeMlsV3GroupScope|null)=>v===null?null:[v.generation,v.groupId,v.rosterHash];
 const scopeOf=(row:NativeMlsV3GroupScope|null|undefined):NativeMlsV3GroupScope|null=>row?{generation:row.generation,groupId:row.groupId,rosterHash:row.rosterHash}:null;
@@ -67,7 +68,7 @@ const packageTranscript=(d:Device,conversationId:string,g:NativeMlsV3GroupScope,
 
 /** Internal live eligibility and lock only; a trusted session and signed exact
  * device operation must also authorize the caller. Never mount as an endpoint. */
-export async function lockNativeMlsV3Scope(tx:Tx,actor:Actor,callerDevice:string,conversationId:string,origin:string,wide16Enabled=false){
+export async function lockNativeMlsV3Scope(tx:Tx,actor:Actor,callerDevice:string,conversationId:string,origin:string,wide16Enabled=false,productionDmLifecycle=false,asyncSetupAvailable=false){
   // Avoid locking arbitrary private conversations for outsiders. The parent row
   // is the same lock used by normal membership and the previous native routes.
   const allowed=await tx.$queryRaw<{id:string}[]>`SELECT c.id FROM "conversation" c WHERE c.id=${conversationId}
@@ -150,7 +151,7 @@ export async function lockNativeMlsV3Scope(tx:Tx,actor:Actor,callerDevice:string
     const first=await tx.nativeMlsV3Generation.findUnique({where:{conversationId_generation:{conversationId,generation:cutover.generation}},select:{groupId:true,rosterHash:true}});
     require(first?.groupId===cutover.groupId&&first.rosterHash===cutover.rosterHash,409,"invalidated");
   }
-  let current=null;
+  let current=null, asyncSetup=false;
   // Use fresh authoritative time after all potentially contended locks for
   // package and transition expiry, not the earlier eligibility snapshot.
   let now=eligibilityNow;
@@ -160,6 +161,18 @@ export async function lockNativeMlsV3Scope(tx:Tx,actor:Actor,callerDevice:string
     current=await tx.nativeMlsV3Generation.findUnique({where:key,include:{members:true}});
     require(current&&(!v2||v2.state==="invalidated")&&(!v1||v1.state==="invalidated"),409,"invalidated");
     now=(await tx.$queryRaw<[{now:Date}]>`SELECT (clock_timestamp() AT TIME ZONE 'UTC') AS now`)[0].now;
+    // A longer setup is an immutable, signed choice made on the guarded
+    // ordinary-DM route. Other transports cannot inherit its longer clocks.
+    let boundRequest;
+    try{boundRequest=bodies.request.parse(JSON.parse(current.requestPayload));}catch{throw new Fault(409,"invalidated");}
+    asyncSetup=boundRequest.asyncSetup===ASYNC_DM;
+    if(asyncSetup){
+      require(productionDmLifecycle&&conversation.type==="dm"&&current.capacityTier==="base8"&&
+        current.ownerCount===2&&current.requestPayloadDigest===hash(current.requestPayload)&&
+        current.transitionReceipt===boundRequest.receipt&&
+        verifyRetainedProof(current,origin,"request",{deviceId:current.coordinatorDeviceId,payload:current.requestPayload,transcript:current.requestTranscript,signature:current.requestSignature}),
+        409,"invalidated");
+    }
     if(["pending","quarantined"].includes(current.state)&&current.expiresAt<=now){
       current=await tx.nativeMlsV3Generation.update({where:key,data:{state:"invalidated"},include:{members:true}});
     }
@@ -167,7 +180,7 @@ export async function lockNativeMlsV3Scope(tx:Tx,actor:Actor,callerDevice:string
       const g=current, roster=g.members.slice().sort(memberOrder);
       // Refuse mismatched tier or payload on the immutable live generation. Never enlarge a base generation.
       require(g.capacityTier===(owners.length>4?"wide16":"base8")&&(g.capacityTier!=="wide16"||wide16Available),409,"invalidated");
-      let boundTier:unknown;try{boundTier=bodies.request.parse(JSON.parse(g.requestPayload)).capacityTier;}catch{throw new Fault(409,"invalidated");}
+      const boundTier=boundRequest.capacityTier;
       require(boundTier===(g.capacityTier==="wide16"?"wide16":undefined),409,"invalidated");
       require(roster.length===g.leafCount&&owners.length===g.ownerCount&&owners.every(o=>roster.filter(m=>m.ownerId===o).length>=1&&roster.filter(m=>m.ownerId===o).length<=2)&&
         roster.every(m=>rows.some(d=>d.id===m.deviceId&&d.ownerId===m.ownerId&&d.identity.accountUuid===m.accountUuid&&d.bindingPublicKey===m.bindingPublicKey&&d.claimedMlsPublicKey===m.mlsPublicKey))&&
@@ -192,7 +205,7 @@ export async function lockNativeMlsV3Scope(tx:Tx,actor:Actor,callerDevice:string
       require(existingMarker.policyId==="private-human-v1"&&JSON.stringify(binding)===JSON.stringify({policyId:existingMarker.policyId,archiveClosedAt:existingMarker.archiveClosedAt.toISOString()}),409,"invalidated");
     }
   }
-  return {caller,rows,owners,wide16Available,conversationId,origin,v1,v1Predecessor,v2,current,cutover,nativeRequired,nativeRequiredLegacy,existingMarker,plaintextWritesClosed:conversation.plaintextWritesClosed,now,sessionCreatedAt:live[0]!.createdAt};
+  return {caller,rows,owners,wide16Available,productionDmLifecycle,asyncSetupAvailable,asyncSetup,conversationId,origin,v1,v1Predecessor,v2,current,cutover,nativeRequired,nativeRequiredLegacy,existingMarker,plaintextWritesClosed:conversation.plaintextWritesClosed,now,sessionCreatedAt:live[0]!.createdAt};
 }
 
 type Scope=Awaited<ReturnType<typeof lockNativeMlsV3Scope>>;
@@ -204,7 +217,7 @@ type RetainedProof={deviceId:string;payload:string;transcript:string;signature:s
 // Verify retained evidence again against the immutable selected leaf, exact
 // origin, signed application domain/action, conversation, payload digest and
 // canonical one-shot challenge transcript. A stored row is not a trust oracle.
-function verifyRetainedProof(g:Group,origin:string,action:"consent"|"confirm"|"approveCutover",proof:RetainedProof):Date|null{
+function verifyRetainedProof(g:Group,origin:string,action:"request"|"consent"|"confirm"|"approveCutover",proof:RetainedProof):Date|null{
   try{
     const member=g.members.find(m=>m.deviceId===proof.deviceId);
     if(!member||!token(64).safeParse(proof.signature).success)return null;
@@ -232,6 +245,7 @@ async function cutoverBlocked(tx:Tx,conversationId:string):Promise<"pending_lega
 }
 async function validActivationApprovals(tx:Tx,g:Group,tag:string,origin:string,now:Date,finalized=false){
   const proofs=await tx.nativeMlsCutoverApproval.findMany({where:{conversationId:g.conversationId,generation:g.generation},orderBy:{deviceId:"asc"}});
+  const asyncSetup=bodies.request.parse(JSON.parse(g.requestPayload)).asyncSetup===ASYNC_DM;
   const sessions=finalized?[]:await tx.session.findMany({where:{id:{in:[...new Set(proofs.map(p=>p.sessionId))]},expiresAt:{gt:now}},select:{id:true,userId:true}});
   return proofs.filter(p=>{
     try{
@@ -239,7 +253,9 @@ async function validActivationApprovals(tx:Tx,g:Group,tag:string,origin:string,n
       const challengeExpiry=verifyRetainedProof(g,origin,"approveCutover",p);
       // A retained challenge's two-minute window and five-second DB tx bound
       // also prevent an ancient valid signature being assigned a new approval time.
-      return parsed.success&&challengeExpiry&&p.approvedAt.getTime()>=challengeExpiry.getTime()-120_000&&p.approvedAt.getTime()<=challengeExpiry.getTime()+5_000&&
+      return parsed.success&&(!parsed.data.approvalWindow||asyncSetup)&&
+        p.expiresAt>p.approvedAt&&p.expiresAt.getTime()<=p.approvedAt.getTime()+activationWindow(parsed.data.approvalWindow==="24h")&&
+        challengeExpiry&&p.approvedAt.getTime()>=challengeExpiry.getTime()-120_000&&p.approvedAt.getTime()<=challengeExpiry.getTime()+5_000&&
         same(scopeOf(g),parsed.data)&&parsed.data.receipt===p.receipt&&parsed.data.groupStateTag===tag&&p.groupStateTag===tag&&
         g.members.some(m=>m.deviceId===p.deviceId&&m.ownerId===p.ownerId)&&p.invalidatedAt===null&&
         (finalized||p.expiresAt>now&&sessions.some(v=>v.id===p.sessionId&&v.userId===p.ownerId));
@@ -271,6 +287,8 @@ async function status(tx:Tx,s:Scope,conversationId:string,origin:string,cutoverE
   const activation=visible&&tag&&!s.nativeRequired&&!s.nativeRequiredLegacy&&(!marker||firstClosed)?await validActivationApprovals(tx,visible,tag,origin,liveNow,firstClosed):[];
   if(firstClosed)require(marker&&activation.length===marker.activationDeviceIds.length&&activation.every((a,i)=>a.deviceId===marker.activationDeviceIds[i]&&a.receipt===marker.activationReceiptIds[i]),409,"invalidated");
   return {state:visible?.state??(current?.state==="invalidated"?"invalidated":"unrequested"),conversationId,
+    ...(s.asyncSetupAvailable?{asyncSetupAvailable:true}:{}),
+    ...(visible&&bodies.request.parse(JSON.parse(visible.requestPayload)).asyncSetup===ASYNC_DM?{asyncSetup:ASYNC_DM}:{}),
     ...(s.wide16Available?{wide16Available:true}:{}),...(visible?.capacityTier==="wide16"?{capacityTier:"wide16"}:{}),
     generation:visible?.generation??null,rosterHash:visible?.rosterHash??null,coordinatorDeviceId:visible?.coordinatorDeviceId??null,
     groupId:visible?.groupId??null,epoch:visible?.epoch??null,roster,restartFrom:scopeOf(current??s.v2??s.v1Predecessor),
@@ -311,7 +329,7 @@ export async function requireCurrentNativeMlsV3Media(tx:Tx,s:Scope,wanted:Native
     ownerId:s.caller.ownerId,deviceId:s.caller.id};
 }
 async function approveCutover(tx:Tx,s:Scope,g:Group,q:ActivationPayload,input:z.infer<typeof executeSchema>,transcript:string,actor:Actor,origin:string,cutoverEnabled:boolean,changed:{value:boolean}){
-  require(!s.nativeRequired&&!s.nativeRequiredLegacy,409,"invalid_state");
+  require(!s.nativeRequired&&!s.nativeRequiredLegacy&&(!q.approvalWindow||s.asyncSetup),409,"invalid_state");
   require(g.state==="active"&&g.epoch===1&&await all(tx,s,"consent"));
   const tag=await confirmedTag(tx,g,origin);require(tag&&tag===q.groupStateTag,409,"invalid_state");
   const key={conversationId_generation_deviceId:{conversationId:g.conversationId,generation:g.generation,deviceId:s.caller.id}};
@@ -341,7 +359,7 @@ async function approveCutover(tx:Tx,s:Scope,g:Group,q:ActivationPayload,input:z.
     const session=await tx.session.findUnique({where:{id:actor.sessionId},select:{userId:true,expiresAt:true}});
     const [{now:approvedAt}]=await tx.$queryRaw<[{now:Date}]>`SELECT (clock_timestamp() AT TIME ZONE 'UTC') AS now`;
     require(session?.userId===actor.userId&&session.expiresAt>approvedAt,401,"session_required");
-    const expiresAt=new Date(Math.min(session.expiresAt.getTime(),approvedAt.getTime()+300_000));
+    const expiresAt=new Date(Math.min(session.expiresAt.getTime(),approvedAt.getTime()+activationWindow(q.approvalWindow==="24h")));
     await tx.nativeMlsCutoverReceipt.create({data:{conversationId:g.conversationId,generation:g.generation,deviceId:s.caller.id,receipt:q.receipt,createdAt:approvedAt}});
     const proof={ownerId:s.caller.ownerId,sessionId:actor.sessionId,receipt:q.receipt,groupStateTag:tag,payload:input.payload,transcript,signature:input.signature,approvedAt,expiresAt,invalidatedAt:null};
     if(prior)await tx.nativeMlsCutoverApproval.update({where:key,data:proof});
@@ -380,6 +398,7 @@ async function apply(tx:Tx,s:Scope,input:z.infer<typeof executeSchema>,transcrip
   if(action==="request"){
     const q=bodies.request.parse(raw), roster=s.rows.filter(d=>q.selectedDeviceIds.includes(d.id)).sort(rosterOrder);
     require(s.existingMarker?q.nativeRequiredLegacyPolicy?.policyId===s.existingMarker.policyId&&q.nativeRequiredLegacyPolicy.archiveClosedAt===s.existingMarker.archiveClosedAt.toISOString():q.nativeRequiredLegacyPolicy===undefined,409,"invalid_state");
+    require(!q.asyncSetup||s.productionDmLifecycle&&s.asyncSetupAvailable&&s.owners.length===2&&!s.nativeRequired&&!s.nativeRequiredLegacy,409,"invalid_state");
     const wide=s.owners.length>4||q.selectedDeviceIds.length>8;
     require(q.capacityTier===(wide?"wide16":undefined)&&(!wide||s.wide16Available),409,"invalid_state");
     require(roster.length===q.selectedDeviceIds.length,404,"not_found");
@@ -399,11 +418,14 @@ async function apply(tx:Tx,s:Scope,input:z.infer<typeof executeSchema>,transcrip
     if(s.current&&s.current.state!=="invalidated")await tx.nativeMlsV3Generation.update({where:{conversationId_generation:{conversationId,generation:s.current.generation}},data:{state:"invalidated"}});
     if(s.v2&&s.v2.state!=="invalidated")await tx.nativeMlsDmV2Generation.update({where:{conversationId_generation:{conversationId,generation:s.v2.generation}},data:{state:"invalidated"}});
     if(s.v1&&s.v1.state!=="invalidated")await tx.nativeMlsDmGeneration.update({where:{conversationId},data:{state:"invalidated"}});
+    // Give the independent DB trigger the actual, session-locked caller.
+    // The local setting expires with this transaction; it grants no privilege.
+    if(q.asyncSetup)await tx.$queryRaw`SELECT set_config('incommon.ordinary_dm_async_session_id',${actor.sessionId},true)`;
     await tx.nativeMlsV3Generation.create({data:{conversationId,generation:next,groupId,
       previousGeneration:q.previous?.generation??null,previousGroupId:q.previous?.groupId??null,previousRosterHash:q.previous?.rosterHash??null,
       coordinatorOwnerId:s.caller.ownerId,coordinatorDeviceId:s.caller.id,capacityTier:wide?"wide16":"base8",ownerCount:s.owners.length,leafCount:roster.length,rosterHash,
       transitionReceipt:q.receipt,requestPayload:payload,requestPayloadDigest:input.payloadDigest,requestTranscript:transcript,requestSignature:signature,
-      createdAt:s.now,expiresAt:new Date(s.now.getTime()+30*60_000)}});
+      createdAt:s.now,expiresAt:new Date(s.now.getTime()+generationWindow(q.asyncSetup===ASYNC_DM))}});
     await tx.nativeMlsV3Member.createMany({data:roster.map(d=>({conversationId,generation:next,deviceId:d.id,ownerId:d.ownerId,
       accountUuid:d.identity.accountUuid,bindingPublicKey:d.bindingPublicKey,mlsPublicKey:d.claimedMlsPublicKey}))});
     if(s.current)await tx.nativeMlsV3Head.update({where:{conversationId},data:{generation:next}});
@@ -430,23 +452,34 @@ async function apply(tx:Tx,s:Scope,input:z.infer<typeof executeSchema>,transcrip
     if(action==="confirm"&&g.state==="quarantined"&&await all(tx,s,"confirm")){await tx.nativeMlsV3Generation.update({where:groupKey,data:{state:"active"}});changed.value=true;}
     return status(tx,s,conversationId,origin,cutoverEnabled);
   }
-  require(consented);
   if(action==="publishPackage"){
-    const q=bodies.publishPackage.parse(raw);require(!coordinator);
+    if(!consented){
+      // An absent coordinator does not prevent an already-consenting leaf
+      // from depositing its own public, one-use package for this exact
+      // fingerprint roster. Claim, commit, envelope read and delivery still
+      // require independent unanimous consent below.
+      require(s.asyncSetup&&g.state==="pending",409,"invalid_state");
+      const own=await tx.nativeMlsV3Approval.findUnique({where:{conversationId_generation_deviceId_action:{conversationId,generation,deviceId:s.caller.id,action:"consent"}}});
+      require(own&&same(scopeOf(g),bodies.consent.parse(JSON.parse(own.payload)))&&verifyRetainedProof(g,origin,"consent",own),409,"invalid_state");
+    }
+    const q=bodies.publishPackage.parse(raw);require(!coordinator&&s.asyncSetup===Boolean(q.packageExpiresAt));
     require(verifyNativeMlsBinding(s.caller.bindingPublicKey,packageTranscript(nativeMlsDeviceRecord(s.caller,origin),conversationId,g,q.bytes),q.signature),409,"binding_invalid");
     const digest=hash(Buffer.from(q.bytes,"base64url")),prior=await tx.nativeMlsV3Package.findUnique({where:memberKey});
     if(prior){
       require(prior.deviceId===s.caller.id&&prior.digest===digest&&prior.bytes===q.bytes&&prior.signature===q.signature);
+      if(q.packageExpiresAt)require(prior.expiresAt.getTime()===Math.min(Date.parse(q.packageExpiresAt),g.expiresAt.getTime()));
       const consumed=g.epoch===1&&g.seq>0&&["quarantined","active"].includes(g.state)&&prior.claimedAt!==null&&prior.claimedAt<prior.expiresAt;
       require((g.state==="pending"&&prior.expiresAt>s.now)||consumed);
     }else{
       require(g.state==="pending");
-      await tx.nativeMlsV3Package.create({data:{digest,conversationId,generation,deviceId:s.caller.id,bytes:q.bytes,signature:q.signature,
-        expiresAt:new Date(Math.min(s.now.getTime()+10*60_000,g.expiresAt.getTime()))}});
+      const expiresAt=packageDeadline(s.now,g.expiresAt,q.packageExpiresAt);
+      require(expiresAt,409,"invalid_state");
+      await tx.nativeMlsV3Package.create({data:{digest,conversationId,generation,deviceId:s.caller.id,bytes:q.bytes,signature:q.signature,expiresAt}});
       changed.value=true;
     }
     return {published:true};
   }
+  require(consented);
   const expected=g.members.slice().sort(memberOrder).filter(m=>m.deviceId!==g.coordinatorDeviceId).map(m=>m.deviceId);
   if(action==="claimPackages"){
     require(coordinator&&g.state==="pending");
@@ -524,12 +557,24 @@ export function nativeMlsRequiredPilotEnabled(env:NodeJS.ProcessEnv,origin:strin
 export function nativeMlsCutoverPilotEnabled(env:NodeJS.ProcessEnv,origin:string|undefined):boolean{
   return env.E2EE_NATIVE_MLS_CUTOVER_PILOT==="true"&&nativeMlsDmV3PilotEnabled(env,origin);
 }
+/** The existing disposable browser harness may exercise real production DM
+ * admission with synthetic accounts. Never changes a hosted Origin or Host
+ * check. Other loopback tests retain their pre-existing policies. */
+export function isolatedAsyncDmBrowserFixture(env:NodeJS.ProcessEnv,origin:string,argv:readonly string[]):boolean{
+  if(env.NODE_ENV!=="test"||env.CI!=="true"||env.VERCEL||env.VERCEL_ENV||
+    env.NATIVE_MLS_LOCAL_SMOKE!=="1"||env.NATIVE_MLS_LOCAL_CUTOVER_SMOKE!=="1"||env.NATIVE_MLS_LOCAL_DM_CUTOVER_ONLY!=="1"||
+    env.SERVER_LISTEN_SCOPE!=="local"||origin!=="http://localhost:3001"||
+    !argv.some(arg=>arg.endsWith("/db/test/local-postgres.mjs")))return false;
+  try{const pg=new URL(env.DATABASE_URL??"");return pg.protocol==="postgresql:"&&pg.username==="blabber"&&
+    pg.hostname==="127.0.0.1"&&pg.port==="38319"&&pg.pathname==="/blabber_test";}catch{return false;}
+}
 /** Local candidate or separately verified hosted text preview. New ordinary-chat closure requires an additional
  * explicit gate and per-leaf irreversible activation decision. */
 export function registerNativeMlsDmV3Pilot(app:FastifyInstance,{db,origin,session,redis,mediaEnabled=false,cutoverEnabled=false,wide16Enabled=false,productionTextOnly=false,productionDmLifecycle=false}:Options&{mediaEnabled?:boolean;cutoverEnabled?:boolean;wide16Enabled?:boolean;productionTextOnly?:boolean;productionDmLifecycle?:boolean}){
   if(productionTextOnly&&(mediaEnabled||cutoverEnabled||wide16Enabled))throw new Error("NATIVE_MLS_PRODUCTION_TEXT_ONLY");
   if(productionDmLifecycle&&(productionTextOnly||mediaEnabled||wide16Enabled||!cutoverEnabled))throw new Error("NATIVE_MLS_PRODUCTION_DM_ONLY");
   const production=productionTextOnly||productionDmLifecycle;
+  const ordinaryDmAdmission=productionDmLifecycle||(!production&&cutoverEnabled&&!wide16Enabled&&!mediaEnabled&&isolatedAsyncDmBrowserFixture(process.env,origin,process.execArgv));
   const limiter=(name:string,limit:number)=>createSharedRateLimiter({name:"native-mls-dm-v3-"+(production?"production-":"")+name,limit,windowMs:60_000,redis,requireRedis:production});
   const ip=limiter("ip",720),owner=limiter("owner",220);
   for(const route of ["challenge","execute"] as const)app.post(PREFIX+route,{bodyLimit:185_000},async(req,reply)=>{
@@ -542,12 +587,12 @@ export function registerNativeMlsDmV3Pilot(app:FastifyInstance,{db,origin,sessio
       const input=parsed.data;require(input.expectedOwnerId===actor.userId,403,"forbidden");
       const result=await nativeMlsAdmissionTransaction(db,async tx=>{
         let effectiveCutover=cutoverEnabled;
-        let normalConverted=false;
+        let normalConverted=false,asyncSetupAvailable=false;
         if(productionTextOnly){
           require(await nativeMlsProductionRoomAllowed(tx,actor.userId,input.conversationId),404,"not_found");
           require(input.action!=="approveCutover",403,"cutover_disabled");
         }
-        if(productionDmLifecycle){
+        if(ordinaryDmAdmission){
           const current=await nativeMlsProductionDmCapability(tx,actor,input.conversationId);
           require(current.eligible,404,"not_found");
           const reading=input.action==="status"||input.action==="read";
@@ -555,13 +600,13 @@ export function registerNativeMlsDmV3Pilot(app:FastifyInstance,{db,origin,sessio
           // already converted room can still read, send and replace devices.
           effectiveCutover=current.can_cutover||current.converted;
           require(input.action==="approveCutover"?effectiveCutover:reading?(current.can_read||current.can_start):current.can_start,409,"enrollment_unavailable");
-          normalConverted=current.converted;
+          normalConverted=current.converted;asyncSetupAvailable=current.can_start;
           // No application-message ciphertext before physical closure; no
           // scattered parallel histories under the ordinary thread label.
           require(input.action!=="send"||normalConverted,409,"cutover_required");
         }
-        const s=await lockNativeMlsV3Scope(tx,actor,input.deviceId,input.conversationId,origin,wide16Enabled);
-        if(productionDmLifecycle)require(normalConverted===Boolean(s.cutover)&&normalConverted===s.plaintextWritesClosed&&s.owners.length===2,404,"not_found");
+        const s=await lockNativeMlsV3Scope(tx,actor,input.deviceId,input.conversationId,origin,wide16Enabled,ordinaryDmAdmission,asyncSetupAvailable);
+        if(ordinaryDmAdmission)require(normalConverted===Boolean(s.cutover)&&normalConverted===s.plaintextWritesClosed&&s.owners.length===2,404,"not_found");
         await tx.nativeMlsV3Challenge.deleteMany({where:{deviceId:input.deviceId,expiresAt:{lte:s.now}}});
         if(route==="challenge"){
           require(await tx.nativeMlsV3Challenge.count({where:{deviceId:input.deviceId}})<8,429,"rate_limited");

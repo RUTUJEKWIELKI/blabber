@@ -11,6 +11,7 @@ import {
 } from "./native-legacy-policy";
 /** Deliberate, one-way ordinary transport closure. No content or key material is persisted here. */
 export const CUTOVER_APPROVAL_MS = 5 * 60 * 1000;
+export const ASYNC_CUTOVER_APPROVAL_MS = 24 * 60 * 60 * 1000;
 export type NativeCutoverMarker = GenerationHead & { archiveClosedAt: string };
 export type CutoverPayload = GenerationHead & {
   epoch: 1;
@@ -18,6 +19,7 @@ export type CutoverPayload = GenerationHead & {
   receipt: string;
   expectedPlaintextWritesClosed: false;
   intent: "close-legacy-plaintext";
+  approvalWindow?: "24h";
 };
 type Pending = { payload: CutoverPayload; createdAt: number };
 export type CutoverRecord = {
@@ -60,7 +62,8 @@ function validHead(value: GenerationHead) {
 function validPayload(value: CutoverPayload) {
   return (
     validHead(value) &&
-    Object.keys(value).length === 8 &&
+    Object.keys(value).length === (value.approvalWindow === undefined ? 8 : 9) &&
+    (value.approvalWindow === undefined || value.approvalWindow === "24h") &&
     value.epoch === 1 &&
     typeof value.groupStateTag === "string" &&
     digest.test(value.groupStateTag) &&
@@ -92,7 +95,7 @@ function samePayload(a: CutoverPayload, b: CutoverPayload) {
     a.groupStateTag === b.groupStateTag &&
     a.receipt === b.receipt &&
     a.expectedPlaintextWritesClosed === b.expectedPlaintextWritesClosed &&
-    a.intent === b.intent
+    a.intent === b.intent && a.approvalWindow === b.approvalWindow
   );
 }
 export const cutoverLedgerKey = (
@@ -272,7 +275,7 @@ export class CutoverLedger {
         !sameGeneration(head, pending.payload) ||
         marker ||
         now < pending.createdAt ||
-        now - pending.createdAt >= CUTOVER_APPROVAL_MS
+        now - pending.createdAt >= (pending.payload.approvalWindow === "24h" ? ASYNC_CUTOVER_APPROVAL_MS : CUTOVER_APPROVAL_MS)
       ) {
         nextPending = null;
         expired = !marker;
@@ -302,6 +305,7 @@ export class CutoverLedger {
     groupStateTag: string,
     receipt: string = crypto.randomUUID(),
     now = Date.now(),
+    approvalWindow?: "24h",
   ) {
     fail(
       !this.state.blocked &&
@@ -324,6 +328,7 @@ export class CutoverLedger {
       receipt,
       expectedPlaintextWritesClosed: false,
       intent: "close-legacy-plaintext",
+      ...(approvalWindow ? { approvalWindow } : {}),
     };
     fail(validPayload(payload));
     await this.commit({

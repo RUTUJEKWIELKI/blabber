@@ -3,6 +3,8 @@ import { Button } from "@blabber/ui/components/button";
 import { NativeHistoryArchiveEntry } from "./native-history-archive-entry";
 import { ConfirmAccountAction } from "@/components/account/confirm-account-action";
 import { nativeDeviceCopy } from "@/lib/i18n/native-device";
+import { NativeOwnFingerprint } from "./native-own-fingerprint";
+import { nativeProductionDmEnabled } from "@/lib/e2ee/native-dm-config";
 import { nativeDmCopy } from "@/lib/i18n/native-dm";
 import { useI18n } from "@/lib/i18n";
 import type { NativeLocalDevice } from "@/lib/e2ee/native-dm-device.mjs";
@@ -79,7 +81,7 @@ export function NativeDevicePanel({ ownerId }: { ownerId: string }) {
       {local === undefined ? <p className="text-sm text-muted-foreground">{t("common.loading")}</p>
         : local ? <div className="min-w-0 space-y-1"><code className="break-all text-sm">{local.deviceId}</code>{(current || local.state === "pending") && <p className="text-sm text-muted-foreground">{current?.revokedAt ? copy.revoked : local.state === "pending" ? copy.incomplete : copy.registered}</p>}</div>
         : <p className="text-sm text-muted-foreground">{copy.noLocal}</p>}
-      {fingerprint && <div className="space-y-1"><label htmlFor="native-device-fingerprint" className="text-sm font-semibold">{dm.fingerprint}</label><input id="native-device-fingerprint" readOnly value={fingerprint} className="min-h-11 w-full rounded-lg border border-border bg-muted px-2 font-mono text-sm"/></div>}
+      {fingerprint && (nativeProductionDmEnabled() ? <NativeOwnFingerprint ownerId={ownerId} fingerprint={fingerprint} explainExchange/> : <div className="space-y-1"><label htmlFor="native-device-fingerprint" className="text-sm font-semibold">{dm.fingerprint}</label><input id="native-device-fingerprint" readOnly value={fingerprint} className="min-h-11 w-full rounded-lg border border-border bg-muted px-2 font-mono text-sm"/></div>)}
       <div className="flex flex-wrap gap-2">
         {local === null && <Button type="button" className="min-h-11" disabled={busy} onClick={() => void run("enroll")}>{dm.setup}</Button>}
         {!!local && local.state === "ready" && !current?.revokedAt && <Button type="button" variant="outline" className="min-h-11" disabled={busy} onClick={() => void run("check")}>{dm.refresh}</Button>}

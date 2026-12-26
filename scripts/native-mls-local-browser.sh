@@ -99,12 +99,18 @@ else
 fi
 if [[ "$NATIVE_MLS_LOCAL_CUTOVER_SMOKE" == 1 || "$NATIVE_MLS_LOCAL_REQUIRED_SMOKE" == 1 || "$NATIVE_MLS_LOCAL_EXISTING_SMOKE" == 1 ]]; then
   export E2EE_NATIVE_MLS_CUTOVER_PILOT=true VITE_E2EE_NATIVE_MLS_CUTOVER_PILOT=true
-  # Reuse the guarded synthetic opaque-storage fixture, without provisioning or
-  # contacting any real bucket. This is required to exercise the actual native
-  # file-picker and download path in ordinary Messages after irreversible closure.
-  export NATIVE_MLS_LOCAL_MEDIA_SMOKE=1 E2EE_NATIVE_MLS_MEDIA_PILOT=true VITE_E2EE_NATIVE_MLS_MEDIA_PILOT=true E2EE_NATIVE_MLS_GROUP_MEDIA_PILOT=true VITE_E2EE_NATIVE_MLS_GROUP_MEDIA_PILOT=true
-  export S3_ENDPOINT=http://127.0.0.1:38349 S3_BUCKET=synthetic-public S3_PRIVATE_BUCKET=synthetic-native-private S3_REGION=us-east-1 S3_UPLOADS_ENABLED=true
-  export AWS_ACCESS_KEY_ID="LOCALNATIVE$(openssl rand -hex 8)" AWS_SECRET_ACCESS_KEY="$(openssl rand -hex 32)"
+  # Hosted ordinary-DM mode admits text only. Keep the synthetic storage
+  # fixture for the distinct local group/media/cutover acceptance arms.
+  if [[ "${NATIVE_MLS_LOCAL_DM_CUTOVER_ONLY:-}" == 1 ]]; then
+    export E2EE_NATIVE_MLS_MEDIA_PILOT=false VITE_E2EE_NATIVE_MLS_MEDIA_PILOT=false E2EE_NATIVE_MLS_GROUP_MEDIA_PILOT=false VITE_E2EE_NATIVE_MLS_GROUP_MEDIA_PILOT=false
+  else
+    # Reuse the guarded synthetic opaque-storage fixture, without provisioning or
+    # contacting any real bucket. This is required to exercise the actual native
+    # file-picker and download path in ordinary Messages after irreversible closure.
+    export NATIVE_MLS_LOCAL_MEDIA_SMOKE=1 E2EE_NATIVE_MLS_MEDIA_PILOT=true VITE_E2EE_NATIVE_MLS_MEDIA_PILOT=true E2EE_NATIVE_MLS_GROUP_MEDIA_PILOT=true VITE_E2EE_NATIVE_MLS_GROUP_MEDIA_PILOT=true
+    export S3_ENDPOINT=http://127.0.0.1:38349 S3_BUCKET=synthetic-public S3_PRIVATE_BUCKET=synthetic-native-private S3_REGION=us-east-1 S3_UPLOADS_ENABLED=true
+    export AWS_ACCESS_KEY_ID="LOCALNATIVE$(openssl rand -hex 8)" AWS_SECRET_ACCESS_KEY="$(openssl rand -hex 32)"
+  fi
 else
   export E2EE_NATIVE_MLS_CUTOVER_PILOT=false VITE_E2EE_NATIVE_MLS_CUTOVER_PILOT=false
 fi
@@ -168,7 +174,7 @@ try {
 JS
 fi
 echo 'All checked-in migration SQL applied to fresh disposable PostgreSQL.'
-if [[ "$NATIVE_MLS_LOCAL_CUTOVER_SMOKE" == 1 || "$NATIVE_MLS_LOCAL_REQUIRED_SMOKE" == 1 || "$NATIVE_MLS_LOCAL_EXISTING_SMOKE" == 1 ]]; then
+if [[ "${NATIVE_MLS_LOCAL_MEDIA_SMOKE:-}" == 1 ]]; then
   node scripts/native-mls-media-storage-fixture.mjs >"$tmp/storage.log" 2>&1 & pid_storage=$!
   for i in $(seq 1 30); do
     grep -q '^Synthetic native private storage ready' "$tmp/storage.log" && break

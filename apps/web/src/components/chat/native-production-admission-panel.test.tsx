@@ -31,6 +31,10 @@ describe("production enrollment disclosure and two-stage consent",()=>{
    await waitFor(()=>expect(fixture.write).toHaveBeenCalledWith("owner-a","room-a","approve",expect.any(AbortSignal)));
    expect(await screen.findByText("Waiting for the other person to opt in.")).toBeVisible();
    expect(screen.queryByRole("link",{name:"Continue secure setup"})).not.toBeInTheDocument();
+   expect(screen.getByRole("link",{name:"Set up this device"})).toHaveAttribute("href","/secure-messages?native=true&devices=true");
+   expect(screen.getByText(/once you both verify your devices and finish setup/i)).toBeVisible();
+   expect(fixture.write).toHaveBeenCalledTimes(2);
+
  });
  it("shows a real canonical setup link only when both opt in",async()=>{
    fixture.read.mockResolvedValue({...status,accountApproved:true,ownApproved:true,peerApproved:true,mode:"ready"});
@@ -57,7 +61,7 @@ describe("production enrollment disclosure and two-stage consent",()=>{
  it("keeps a denied pilot visible without exposing peer settings or enabling consent",async()=>{
    fixture.read.mockResolvedValueOnce({...status,eligible:false,mode:"off",acceptingNew:false}).mockResolvedValueOnce(status);
    const user=userEvent.setup();mount();
-   expect(await screen.findByRole("status")).toHaveTextContent("Pilot unavailable here. Check account eligibility and whether both people allow direct messages.");
+   expect(await screen.findByText("Pilot unavailable here. Check account eligibility and whether both people allow direct messages.")).toHaveAttribute("role","status");
    expect(screen.getByText("End-to-end encryption pilot")).toBeVisible();
    await user.click(screen.getByText("End-to-end encryption pilot"));
    expect(screen.queryByText("New pilot enrollment is paused.")).not.toBeInTheDocument();
@@ -68,6 +72,24 @@ describe("production enrollment disclosure and two-stage consent",()=>{
    expect(await screen.findByRole("button",{name:"Join the pilot"})).toBeDisabled();
    expect(screen.queryByText(/Pilot unavailable here/)).not.toBeInTheDocument();
    expect(fixture.write).not.toHaveBeenCalled();
+ });
+ it("updates a waiting room when its peer opts in later without sending consent",async()=>{
+   fixture.read.mockResolvedValueOnce({...status,accountApproved:true,ownApproved:true}).mockResolvedValue({...status,accountApproved:true,ownApproved:true,peerApproved:true,mode:"ready"});
+   const oldVisibility=Object.getOwnPropertyDescriptor(document,"visibilityState");
+   Object.defineProperty(document,"visibilityState",{configurable:true,value:"visible"});
+   try {
+     const user=userEvent.setup();mount();await user.click(screen.getByText("End-to-end encryption pilot"));
+     expect(await screen.findByText("Waiting for the other person to opt in.")).toBeVisible();
+     const now=Date.now();
+     const clock=vi.spyOn(Date,"now").mockReturnValue(now+16_000);
+     try { await act(async()=>window.dispatchEvent(new Event("focus"))); }
+     finally { clock.mockRestore(); }
+     expect(await screen.findByRole("link",{name:"Continue secure setup"})).toBeVisible();
+     expect(fixture.write).not.toHaveBeenCalled();
+   } finally {
+     if(oldVisibility)Object.defineProperty(document,"visibilityState",oldVisibility);
+     else Reflect.deleteProperty(document,"visibilityState");
+   }
  });
  it("removes stale principal on account switch",async()=>{
    const cache=mount();expect(screen.getByText("End-to-end encryption pilot")).toBeVisible();

@@ -97,6 +97,8 @@ const activationApprovalSchema = approvalSchema.extend({
   action: z.literal("approveCutover"),
 });
 const statusSchema = z.object({
+  asyncSetupAvailable: z.literal(true).optional(),
+  asyncSetup: z.literal("async-v1").optional(),
   wide16Available: z.literal(true).optional(),
   capacityTier: z.literal("wide16").optional(),
   state: z.enum([
@@ -186,6 +188,7 @@ const cutoverPayloadSchema = headSchema.extend({
     .refine((value) => value === value.toLowerCase()),
   expectedPlaintextWritesClosed: z.literal(false),
   intent: z.literal("close-legacy-plaintext"),
+  approvalWindow: z.literal("24h").optional(),
 });
 const eventSchema = z.object({
   seq: z.number().int().positive(),
@@ -480,6 +483,10 @@ async function parseStatus(
     "NATIVE_REQUIRED_TRANSPORT_MISMATCH",
   );
   validateCandidates(value, device.identity);
+  if (value.asyncSetup || value.asyncSetupAvailable)
+    insist(nativeGroupCutoverEnabled() && value.eligibleMembers.length === 2 &&
+      !value.nativeRequired && !value.nativeRequiredLegacy && !value.capacityTier,
+      "NATIVE_ASYNC_DM_SETUP_UNAVAILABLE");
   insist(
     value.plaintextWritesClosed === Boolean(value.nativeCutover || value.nativeRequired || value.nativeRequiredLegacy) &&
       Number(Boolean(value.nativeCutover)) + Number(value.nativeRequired) + Number(value.nativeRequiredLegacy) <= 1 &&
@@ -556,6 +563,7 @@ async function parseStatus(
         value.rosterHash === null &&
         value.transitionReceipt === null &&
         value.capacityTier === undefined &&
+        value.asyncSetup === undefined &&
         value.requestApproval === null &&
         value.roster.length === 0 &&
         value.coordinatorDeviceId === null &&
@@ -809,6 +817,7 @@ async function checkRequestApproval(
       previous: headSchema.nullable(),
       nativeRequiredLegacyPolicy: requiredLegacyPolicySchema.optional(),
       capacityTier: z.literal("wide16").optional(),
+      asyncSetup: z.literal("async-v1").optional(),
     })
     .parse(
       await verifyOperationProof(value.requestApproval, coordinator, scope),
@@ -816,6 +825,7 @@ async function checkRequestApproval(
   insist(
     payload.receipt === value.transitionReceipt &&
       payload.capacityTier === value.capacityTier &&
+      payload.asyncSetup === value.asyncSetup &&
       sameNativeRequiredLegacyPolicy(
         payload.nativeRequiredLegacyPolicy ?? null,
         nativeRequiredLegacyPolicy(value.nativeRequiredLegacyArchive),
@@ -960,7 +970,8 @@ async function checkCutoverProofs(
       await verifyOperationProof(proof, record, scope),
     );
     insist(
-      sameGeneration(payload, scope) && !receipts.has(payload.receipt),
+      sameGeneration(payload, scope) && !receipts.has(payload.receipt) &&
+        (payload.approvalWindow === undefined || value.asyncSetup === "async-v1"),
       "NATIVE_CUTOVER_APPROVAL_SCOPE_INVALID",
     );
     tags.add(payload.groupStateTag);
@@ -1051,6 +1062,7 @@ async function flush(
   scope: Scope,
   id: Wire.ConversationId,
   peers: DeviceRecord[],
+  asyncSetup?: "async-v1",
 ) {
   const pending = journal.pendingOutbox;
   if (!pending) return;
@@ -1060,10 +1072,15 @@ async function flush(
       generation: z.number(),
       bytes: b64,
       attachmentIds: z.array(z.string()).length(1).optional(),
+      packageExpiresAt: z.string().refine(canonicalPolicyTime).optional(),
     })
     .passthrough()
     .parse(JSON.parse(pending.payload));
   insist(parsed.generation === scope.generation);
+  if (pending.action === "publishPackage")
+    insist((parsed.packageExpiresAt !== undefined) === (asyncSetup === "async-v1"),
+      "NATIVE_ASYNC_PACKAGE_SCOPE_INVALID");
+  else insist(parsed.packageExpiresAt === undefined);
   if (pending.action !== "publishPackage")
     await verifiedRoster(device, id, peers, 1);
   const response = await operation(
@@ -1449,6 +1466,7 @@ export async function nativeGroup(
             crypto.randomUUID(),
             action.expectedNativeRequiredLegacyPolicy,
             action.capacityTier,
+            value.asyncSetupAvailable ? "async-v1" : undefined,
           );
           try {
             value = await parseStatus(
@@ -1471,7 +1489,21 @@ export async function nativeGroup(
         }
         if (contentAction || action.kind === "approveCutover")
           insist(value.state === "active", "ENCRYPTED_DM_NOT_ACTIVE");
-        if (action.kind === "poll" && value.state !== "active")
+        // Once its selected device has signed consent, a recipient may
+        // publish its prekey; all consent is still needed for claiming it,
+        // committing, joining or sending. A foreground poll progresses only
+        // the exact async setup generation. The
+        // cryptographic request, peer pins and all consent signatures are
+        // independently checked below. A poll can never approve a roster,
+        // authorize closure, submit application content, or replay an
+        // ambiguous local outbox. Older generations remain read-only here.
+        if (action.kind === "poll" && value.state !== "active" &&
+            !(value.asyncSetup === "async-v1" &&
+              (value.state === "pending" || value.state === "quarantined") &&
+              (value.roster.every(record => value.consentedDeviceIds.includes(record.deviceId)) ||
+                (value.state === "pending" && value.coordinatorDeviceId !== device.identity.deviceId &&
+                  value.consentedDeviceIds.includes(device.identity.deviceId) &&
+                  !value.publishedDeviceIds.includes(device.identity.deviceId)))))
           return snapshot();
         if (value.state === "unrequested" || value.state === "invalidated")
           return snapshot();
@@ -1488,7 +1520,7 @@ export async function nativeGroup(
               scoped(scope, { rosterHash: scope.rosterHash }),
             );
             value = await refreshStatus(scope);
-            return snapshot(true);
+            if (value.asyncSetup !== "async-v1") return snapshot(true);
           }
           try {
             await Promise.all(peers.map((peer) => device.assertPinned(peer)));
@@ -1502,7 +1534,10 @@ export async function nativeGroup(
             scope,
             value.state === "active",
           );
-          if (!consented) {
+          const canPublishOwnPackage = value.asyncSetup === "async-v1" &&
+            value.state === "pending" && !initiator &&
+            value.consentedDeviceIds.includes(device.identity.deviceId);
+          if (!consented && !canPublishOwnPackage) {
             insist(!contentAction);
             return snapshot(true);
           }
@@ -1544,6 +1579,7 @@ export async function nativeGroup(
             }
           }
           if (journal.phase === "outbox") {
+            if (!consented) insist(journal.pendingOutbox?.action === "publishPackage", "NATIVE_ASYNC_PACKAGE_SCOPE_INVALID");
             if (action.kind === "poll") return snapshot(false, [], false, true);
             insist(action.kind !== "history", "NATIVE_HISTORY_PENDING_MESSAGE");
             insist(
@@ -1555,7 +1591,7 @@ export async function nativeGroup(
               insist(value.state === "active");
               await verifyLocalReadiness(value, true);
             }
-            await flush(device, journal, scope, gid, peers);
+            await flush(device, journal, scope, gid, peers, value.asyncSetup);
             value = await refreshStatus(scope);
           }
           if (value.state === "pending") {
@@ -1565,19 +1601,22 @@ export async function nativeGroup(
             ) {
               const receipt = await journal.begin("publishPackage");
               try {
-                const kp = await device.signKeyPackage(scope);
+                const packageExpiresAt = value.asyncSetup === "async-v1"
+                  ? new Date(Date.now() + (24 * 60 - 10) * 60_000).toISOString()
+                  : undefined;
+                const kp = await device.signKeyPackage(scope, value.asyncSetup);
                 await journal.ready(
                   "publishPackage",
-                  JSON.stringify(scoped(scope, kp)),
+                  JSON.stringify(scoped(scope, { ...kp, ...(packageExpiresAt ? { packageExpiresAt } : {}) })),
                   receipt,
                 );
               } catch (error) {
                 await journal.quarantine();
                 throw error;
               }
-              await flush(device, journal, scope, gid, peers);
+              await flush(device, journal, scope, gid, peers, value.asyncSetup);
               value = await refreshStatus(scope);
-            } else if (initiator && value.hasPackage) {
+            } else if (initiator && value.hasPackage && consented) {
               const signed = packageSchema.parse(
                 await operation(
                   device,
@@ -1628,7 +1667,7 @@ export async function nativeGroup(
                 await journal.quarantine();
                 throw error;
               }
-              await flush(device, journal, scope, gid, peers);
+              await flush(device, journal, scope, gid, peers, value.asyncSetup);
               value = await refreshStatus(scope);
             }
           }
@@ -1724,6 +1763,9 @@ export async function nativeGroup(
                     rosterHash: scope.rosterHash,
                   },
                   actualTag,
+                  crypto.randomUUID(),
+                  Date.now(),
+                  value.asyncSetup === "async-v1" ? "24h" : undefined,
                 );
               }
               insist(
@@ -1861,7 +1903,7 @@ export async function nativeGroup(
                   await journal.quarantine();
                   throw error;
                 }
-                await flush(device, journal, scope, gid, peers);
+                await flush(device, journal, scope, gid, peers, value.asyncSetup);
                 value = await refreshStatus(scope);
                 insist(value.state === "active");
                 await verifyLocalReadiness(value, true);

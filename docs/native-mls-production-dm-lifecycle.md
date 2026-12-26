@@ -36,6 +36,46 @@ Do not infer a production rollout from migration or merge status.
    ordinary archive is labeled as not end-to-end encrypted. No fallback sends
    plaintext after closure.
 
+## Asynchronous setup and delivery
+
+The new ordinary-DM mode advertises `asyncSetupAvailable`. A new deliberate
+signed generation request includes `asyncSetup: "async-v1"`. Old in-flight
+generations are not silently extended. The optional marker is verified against
+the coordinator's signed request and durable generation ledger on each client.
+The scope remains two actual consenting owners with one or two independently
+verified devices per owner, subject to all live membership and privacy checks.
+
+Participants may prepare separate devices from Account settings before the
+other person opts in and exchange public device fingerprints through a separate
+trusted channel at different times. Never treat a server directory value or a
+copied fingerprint alone as proof. Both devices independently pin compared keys
+and sign consent. A recipient can deposit a one-use signed KeyPackage when its
+own consent has been verified, before the coordinator separately approves; the
+coordinator cannot claim, commit, or give access before all signed approvals.
+The new setup generation is bounded to seven days; a published package has a
+server acceptance deadline of up to 24 hours within that generation and its
+actual library lifetime (48 hours). The publishing device signs the absolute
+deadline in the admission request; the relay verifies it at publication and
+stores the bounded deadline without extending it on retry. Older generations
+keep the original short bounds.
+
+Once users have provided the required active-device signatures, foreground
+polling may finish the exact cryptographic setup steps (package publication,
+claim/commit, Welcome processing and confirmation). It never creates a new
+consent or closes ordinary sending, and never retries an ambiguous outbox.
+Final closure remains explicit per selected device. A fresh step-up and an
+explicit signed `approvalWindow: "24h"` permit up to 24 hours instead of five
+minutes, capped at its live session expiry; all retained proofs, active
+memberships, privacy settings and live consent are revalidated at closure.
+Account/room withdrawal and STOP continue to prevent new closure.
+
+After closure, send requires only the sender's live authorized device, not a
+currently connected recipient. The server persists opaque sequenced envelopes;
+the approved recipient can reopen the same device and fetch/decrypt missed
+messages in order. A recipient with no enrolled device cannot yet receive an
+E2EE message. This design does not introduce plaintext fallback, extend an
+expired package by replay, create a durable backup, or remove relay limits.
+
 The pilot is **text-only private two-person DMs**, not every chat. No native
 groups, files, bot messages, linked Spaces/Projects, channels, audio/video, or
 portable encrypted history archive are enabled by this rollout. Browser-local

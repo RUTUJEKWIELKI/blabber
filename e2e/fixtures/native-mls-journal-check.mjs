@@ -110,6 +110,20 @@ export async function verify() {
   await receive(created,1);
   check((await created.messages())[0].text === "private fixture 1", "fresh split generation failed");
 
+  // An asynchronous KeyPackage deadline is an opaque-operation field, only
+  // on V3 publication; no free-form data or deadline on a message is allowed.
+  const asyncScope = {...alice, ownerId:"async-package"};
+  const publishing = await DurableDmJournal.open(restarted,asyncScope,true);
+  const pkgReceipt = await publishing.begin("publishPackage");
+  const pkg = {generation:1,groupId:asyncScope.groupId,rosterHash:asyncScope.rosterHash,bytes:"YQ",signature:"A".repeat(86)};
+  await denied(() => publishing.ready("publishPackage",JSON.stringify({...pkg,packageExpiresAt:"tomorrow"}),pkgReceipt),"invalid async deadline accepted");
+  const datedPackage = JSON.stringify({...pkg,packageExpiresAt:"2026-12-27T00:00:00.000Z"});
+  await publishing.ready("publishPackage",datedPackage,pkgReceipt);
+  const resumedPackage = await DurableDmJournal.open(restarted,asyncScope,false);
+  check(resumedPackage.pendingOutbox?.payload === datedPackage,"signed deadline lost on durable reload");
+  await resumedPackage.acknowledge();
+  const msgReceipt = await resumedPackage.begin("send");
+  await denied(() => resumedPackage.ready("send",JSON.stringify({generation:1,groupId:asyncScope.groupId,rosterHash:asyncScope.rosterHash,receipt:msgReceipt,bytes:"YQ",packageExpiresAt:"2026-12-27T00:00:00.000Z"}),msgReceipt),"package deadline accepted on app message");
   // Duplicate storage keys cannot replace old ciphertext. The transaction
   // that advances the cursor must abort too; reopening must be quarantined.
   await putRow({ ...before, seq:511 });

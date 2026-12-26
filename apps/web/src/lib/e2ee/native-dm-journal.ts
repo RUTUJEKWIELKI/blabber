@@ -304,6 +304,14 @@ function canonicalBase64url(
     (exactBytes === undefined || length === exactBytes)
   );
 }
+// Keep the journal runtime self-contained; the canonical absolute KeyPackage
+// deadline is also validated by the relay. The browser storage fixture loads
+// this exact module directly without the application router or a bundler.
+function canonicalPackageDeadline(value: unknown): value is string {
+  if (typeof value !== "string" || value.length !== 24) return false;
+  try { return new Date(value).toISOString() === value; }
+  catch { return false; }
+}
 function checkedPayload(
   action: OutboundAction,
   payload: string,
@@ -323,6 +331,12 @@ function checkedPayload(
         : ["generation", "receipt", "bytes"];
   const keys =
     scope.protocol ? [...baseKeys, "groupId", "rosterHash"] : baseKeys;
+  if (Object.hasOwn(fields, "packageExpiresAt")) {
+    fail(scope.protocol === 3 && action === "publishPackage" &&
+      canonicalPackageDeadline(fields.packageExpiresAt),
+      "NATIVE_OUTBOX_PACKAGE_DEADLINE_INVALID");
+    keys.push("packageExpiresAt");
+  }
   const attachmentIds = fields.attachmentIds;
   if (Object.hasOwn(fields, "attachmentIds")) {
     fail((scope.protocol === 2 || scope.protocol === 3) && action === "send" && Array.isArray(attachmentIds) && attachmentIds.length === 1 && canonicalBase64url(attachmentIds[0],32,32), "NATIVE_OUTBOX_ATTACHMENT_INVALID");

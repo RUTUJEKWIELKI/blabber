@@ -4,6 +4,8 @@ import { ShieldCheck } from "lucide-react";
 import { Button } from "@blabber/ui/components/button";
 import { useI18n } from "@/lib/i18n";
 import { nativeProductionAdmissionCopy } from "@/lib/i18n/native-production-admission";
+import { nativeDmCopy } from "@/lib/i18n/native-dm";
+import { nativeDmOfflineCopy } from "@/lib/i18n/native-dm-offline";
 import { nativeCutoverCopy } from "@/lib/i18n/native-cutover";
 import { nativePolicyIntroCopy } from "@/lib/i18n/native-policy-intro";
 import { readProductionAdmission, writeProductionConsent, ProductionAdmissionError, type ProductionAdmission } from "@/lib/e2ee/native-production-admission";
@@ -48,6 +50,33 @@ function Panel({ownerId, conversationId}: Props) {
     }).finally(() => { if(current() && !controller.signal.aborted){setBusy(false);operation.current=null;} });
     return () => {alive.current=false;controller.abort();operation.current?.abort();operation.current=null;};
   },[cache,ownerId,conversationId,revision]);
+
+  // Waiting for the other person's opt-in is durable, not a simultaneous
+  // presence requirement. Refresh metadata while this waiting panel is open,
+  // and when returning to the foreground. Never auto-submit consent, step-up
+  // or a previously failed operation; the ordinary page never touches keys.
+  const waitingForPeer = activated && !!conversationId && snapshot?.eligible === true &&
+    snapshot.ownApproved && !snapshot.peerApproved && snapshot.acceptingNew;
+  useEffect(() => {
+    if (!waitingForPeer || problem) return;
+    let last = Date.now();
+    const check = () => {
+      if (!current() || operation.current || document.visibilityState !== "visible" ||
+          navigator.onLine === false || Date.now()-last < 15_000) return;
+      last = Date.now();
+      setRevision(value => value + 1);
+    };
+    const timer = setInterval(check, 15_000);
+    window.addEventListener("focus",check);
+    window.addEventListener("online",check);
+    document.addEventListener("visibilitychange",check);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("focus",check);
+      window.removeEventListener("online",check);
+      document.removeEventListener("visibilitychange",check);
+    };
+  },[waitingForPeer,problem,ownerId,conversationId,cache]);
 
   async function submit(decision:"approve"|"withdraw") {
     if(!current() || operation.current || !snapshot || (decision==="approve" && (!checked || !snapshot.eligible || !snapshot.acceptingNew))) return;
@@ -103,6 +132,7 @@ function Panel({ownerId, conversationId}: Props) {
       <p>{copy.pilotLimits}</p>
       {snapshot?.eligible && !snapshot.acceptingNew&&!ready&&<p role="status">{copy.paused}</p>}
       {waiting&&<p role="status">{copy.waiting}</p>}
+      {snapshot?.eligible && !ready && snapshot.acceptingNew && <p>{nativeDmOfflineCopy(language).delivery}</p>}
       {conversationId&&snapshot?.mode==="ready"&&<p role="status">{copy.ready}</p>}
       {snapshot?.mode==="active"&&<p role="status">{cutover.closed}</p>}
       {canApprove&&<label className="flex gap-2 items-start text-primary-text"><input type="checkbox" className="mt-1 size-4" checked={checked} disabled={busy} onChange={event=>setChecked(event.currentTarget.checked)}/>{snapshot?.accountApproved?copy.room:copy.account}</label>}
@@ -114,6 +144,7 @@ function Panel({ownerId, conversationId}: Props) {
           <p>{conversationId?copy.withdrawRoomWarning:(copy.withdrawAccountWarning+" "+copy.pendingWithdrawal)}</p>
           <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" disabled={busy} onClick={()=>void submit("withdraw")}>{copy.withdraw}</Button><Button type="button" variant="ghost" disabled={busy} onClick={()=>setConfirmWithdrawal(false)}>{t("common.cancel")}</Button></div>
         </div>}
+        {waiting&&snapshot?.eligible&&snapshot.acceptingNew&&<a href={nativeDevicePath} className="inline-flex min-h-11 items-center rounded-lg border border-border px-3 font-medium text-primary-text">{nativeDmCopy(language).setup}</a>}
         {!conversationId&&snapshot?.eligible&&snapshot.mode==="ready"&&<a href={nativeDevicePath} className="inline-flex min-h-11 items-center rounded-lg border border-border px-3 font-medium text-primary-text">{copy.setup}</a>}
         {ready&&conversationId&&snapshot?.eligible&&<a href={nativeThreadPath(conversationId)} className="inline-flex min-h-11 items-center rounded-lg border border-border px-3 font-medium text-primary-text">{copy.setup}</a>}
         {(!ready || problem)&&<Button type="button" variant="ghost" disabled={busy} onClick={()=>{setChecked(false);setRevision(r=>r+1);}}>{t("common.tryAgain")}</Button>}

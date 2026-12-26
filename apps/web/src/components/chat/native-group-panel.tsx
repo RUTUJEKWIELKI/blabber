@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { cachedViewer, subscribeViewer } from "@/lib/viewer-cache";
 import { Button } from "@blabber/ui/components/button";
@@ -11,12 +11,16 @@ import {
   sameNativeRequiredLegacyPolicy,
 } from "@/lib/e2ee/native-legacy-policy";
 import { requestStepUp } from "@/lib/step-up";
+import { NativeOwnFingerprint } from "./native-own-fingerprint";
+import { NativeDmSetupProgress } from "./native-dm-setup-progress";
+import { nativeDmOfflineCopy } from "@/lib/i18n/native-dm-offline";
 import { nativeGroupCopy } from "@/lib/i18n/native-group";
 import { nativeDmCopy, nativeDmRestartCopy } from "@/lib/i18n/native-dm";
 import { nativeDeviceCopy } from "@/lib/i18n/native-device";
 import { secureInboxCopy } from "@/lib/i18n/secure-inbox";
 import {
   nativeDevicePath,
+  nativeProductionDmEnabled,
   nativeGroupMediaEnabled,
   nativeGroupCutoverEnabled,
 } from "@/lib/e2ee/native-dm-config";
@@ -68,12 +72,15 @@ function ScopedNativeGroupPanel({
 }: NativeGroupPanelProps) {
   const cache = useQueryClient();
   const currentOwner = () => cachedViewer(cache) === ownerId;
+  const approvalWindowId = useId();
   const { language, t } = useI18n();
   const group = nativeGroupCopy(language),
     dm = nativeDmCopy(language),
     restart = nativeDmRestartCopy(language),
     device = nativeDeviceCopy(language),
     inbox = secureInboxCopy(language);
+  const productionDm = nativeProductionDmEnabled();
+  const offlineCopy = nativeDmOfflineCopy(language);
   const mediaEnabled = nativeGroupMediaEnabled(),
     mediaCopy = secureRecoveryCopy(language);
   const requiredCopy = nativeRequiredCopy(language);
@@ -549,20 +556,33 @@ function ScopedNativeGroupPanel({
       )}
       {snapshot && !policyWaiting && (
         <>
-          <div className="space-y-1">
-            <label
-              htmlFor="native-group-self-fingerprint"
-              className="text-sm font-semibold"
-            >
-              {dm.fingerprint}
-            </label>
-            <input
-              id="native-group-self-fingerprint"
-              readOnly
-              value={snapshot.fingerprint}
-              className="min-h-11 w-full rounded-lg border border-border bg-muted px-2 font-mono text-sm"
-            />
-          </div>
+          {productionDm ? (
+            !failed && !blocked && !snapshot.locallyBlocked && <NativeOwnFingerprint ownerId={ownerId} fingerprint={snapshot.fingerprint} explainExchange={request || needsConsent}/>
+          ) : (
+            <div className="space-y-1">
+              <label
+                htmlFor="native-group-self-fingerprint"
+                className="text-sm font-semibold"
+              >
+                {dm.fingerprint}
+              </label>
+              <input
+                id="native-group-self-fingerprint"
+                readOnly
+                value={snapshot.fingerprint}
+                className="min-h-11 w-full rounded-lg border border-border bg-muted px-2 font-mono text-sm"
+              />
+            </div>
+          )}
+          {productionDm && !failed && !blocked && !snapshot.locallyBlocked &&
+            ((status?.state === "unrequested" && status.asyncSetupAvailable) ||
+              ((status?.state === "pending" || status?.state === "quarantined") && status.asyncSetup === "async-v1" && !restartOpen) ||
+              (restartOpen && status?.asyncSetupAvailable)) && (
+              <p className="text-sm text-muted-foreground">{offlineCopy.setupWindow}</p>
+          )}
+          {productionDm && status && !restartOpen && !failed && !pending && !blocked && !snapshot.locallyBlocked && (
+            <NativeDmSetupProgress status={status}/>
+          )}
           {pending && (
             <p role="status" className="text-sm text-muted-foreground">
               {restart.restartPending}
@@ -674,6 +694,7 @@ function ScopedNativeGroupPanel({
                               [id]: event.target.value,
                             }))
                           }
+                          dir="ltr" autoCapitalize="none"
                           rows={2}
                           className="w-full rounded-lg border border-border bg-background p-3 font-mono text-sm"
                           autoComplete="off"
@@ -787,9 +808,13 @@ function ScopedNativeGroupPanel({
                     status?.state === "active" &&
                     !blocked && (
                       <>
+                        {productionDm && status.asyncSetup === "async-v1" && (
+                          <p id={approvalWindowId} className="text-sm text-muted-foreground">{offlineCopy.approvalWindow}</p>
+                        )}
                         <label className="flex min-h-11 items-center gap-2 text-sm">
                           <input
                             type="checkbox"
+                            aria-describedby={productionDm && status.asyncSetup === "async-v1" ? approvalWindowId : undefined}
                             checked={cutoverAcknowledged}
                             disabled={!canApprove}
                             onChange={(event) =>
@@ -834,7 +859,9 @@ function ScopedNativeGroupPanel({
           ) : (
             <section className="@container/native-composer space-y-3">
               <p role="status" className="text-sm text-muted-foreground">
-                {mandatoryEncryption ? requiredCopy.ready : inbox.ready}
+                {productionDm && status?.state === "active" && status.plaintextWritesClosed && snapshot.locallyVerified
+                  ? offlineCopy.delivery
+                  : mandatoryEncryption ? requiredCopy.ready : inbox.ready}
               </p>
               {snapshot.hasEarlierMessages &&
                 historyLimit < NATIVE_HISTORY_MAX && (

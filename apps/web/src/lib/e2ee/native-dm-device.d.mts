@@ -34,7 +34,7 @@ export interface DeviceHandle {
     payloadDigest: string,
     protocol?: 1 | 2 | 3,
   ): Promise<string>;
-  signKeyPackage(scope: Scope): Promise<SignedPackage>;
+  signKeyPackage(scope: Scope, asyncSetup?: "async-v1"): Promise<SignedPackage>;
   verifiedPackages(
     entries: { peer: DeviceRecord; signed: SignedPackage }[],
     scope: Scope,
@@ -89,3 +89,4 @@ export function forgetRetiredNativeLocalDevice(
 ): Promise<true>;
 
 export const NATIVE_KEY_PACKAGE_LIFETIME_MS: number;
+export const NATIVE_ASYNC_KEY_PACKAGE_LIFETIME_MS: number;

@@ -15,7 +15,7 @@ type Device={owner:string,deviceId:string,accountUuid:string,bindingPublicKey:st
 
 // Synthetic opaque control-plane messages; this tests real API/database
 // lifecycle and exact signed routing, not MLS cryptography or hosted TLS.
-test("production DM lifecycle: explicit live owners, signed closure, no new cutover after pause, converted recovery and live ACL", {skip:!run},async t=>{
+for(const asyncSetup of [false,true])test(`production DM lifecycle (async=${asyncSetup}): explicit live owners, signed closure, STOP + converted recovery and live ACL`, {skip:!run},async t=>{
   const url=new URL(process.env.DATABASE_URL!);
   assert.equal(process.env.CI,"true");assert.equal(process.env.NODE_ENV,"test");
   assert.ok(["localhost","127.0.0.1"].includes(url.hostname));assert.equal(url.pathname,"/blabber_test");assert.equal(url.username,"blabber");
@@ -34,7 +34,7 @@ test("production DM lifecycle: explicit live owners, signed closure, no new cuto
     await db.$disconnect();
   });
   await db.user.createMany({data:owners.map(id=>({id,name:"Synthetic native DM fixture",email:id+"@example.test"}))});
-  await db.session.createMany({data:actors.map(({userId,sessionId})=>({id:sessionId,userId,token:randomUUID(),createdAt:new Date(),expiresAt:new Date(Date.now()+3600_000)}))});
+  await db.session.createMany({data:actors.map(({userId,sessionId})=>({id:sessionId,userId,token:randomUUID(),createdAt:new Date(),expiresAt:new Date(Date.now()+(asyncSetup?18:1)*3600_000)}))});
   for(const [id,peer] of [[chosen,b],[sibling,c]] as const)await db.conversation.create({data:{
     id,type:"dm",isPublic:false,createdById:a,participants:{create:[{userId:a,role:"owner",status:"active"},{userId:peer,role:"member",status:"active"}]},
   }});
@@ -81,18 +81,57 @@ test("production DM lifecycle: explicit live owners, signed closure, no new cuto
   };
   const op=async(d:Device,action:string,value:object,conversationId=chosen)=>checked(await api(d.owner,"conversation-v3/execute",await signed(d,action,value,conversationId)));
   checked(await api(a,"conversation-v3/challenge",input(alice,"send",{})),409);
-  const start=await op(alice,"request",{selectedDeviceIds:[alice.deviceId,bob.deviceId].sort(),receipt:randomUUID(),previous:null});
+  assert.equal((await op(alice,"status",{})).asyncSetupAvailable,true);
+  const start=await op(alice,"request",{selectedDeviceIds:[alice.deviceId,bob.deviceId].sort(),receipt:randomUUID(),previous:null,...(asyncSetup?{asyncSetup:"async-v1"}:{})});
+  assert.equal(start.asyncSetup,asyncSetup?"async-v1":undefined);
+  const generation=await db.nativeMlsV3Generation.findFirstOrThrow({where:{conversationId:chosen}});
+  assert.equal(generation.expiresAt.getTime()-generation.createdAt.getTime(),asyncSetup?7*86400_000:1800_000);
+  const rejected=async(d:Device,action:string,value:object)=>checked(await api(d.owner,"conversation-v3/execute",await signed(d,action,value)),409);
   const scope={generation:start.generation,groupId:start.groupId,rosterHash:start.rosterHash};
-  await op(alice,"consent",scope);await op(bob,"consent",scope);
+  if(!asyncSetup)await op(alice,"consent",scope);
   const bytes=opaque();
   const pkgSig=await bob.sign(JSON.stringify(["incommon:native-mls-dm-keypackage:v3",origin,b,bob.accountUuid,bob.deviceId,bob.bindingPublicKey,bob.mlsPublicKey,chosen,scope.groupId,scope.generation,scope.rosterHash,bytes]));
-  await op(bob,"publishPackage",{...scope,bytes,signature:pkgSig});await op(alice,"claimPackages",scope);
+  const until=new Date(Date.now()+12*3600_000).toISOString();
+  const pub={...scope,bytes,signature:pkgSig};
+  await rejected(bob,"publishPackage",{...pub,...(asyncSetup?{packageExpiresAt:until}:{})});
+  await op(bob,"consent",scope);
+  await rejected(bob,"publishPackage",{...pub,packageExpiresAt:new Date(Date.now()+48*3600_000).toISOString()});
+  await rejected(bob,"publishPackage",{...pub,packageExpiresAt:new Date(Date.now()-1000).toISOString()});
+  if(!asyncSetup)await rejected(bob,"publishPackage",{...pub,packageExpiresAt:until});
+  const publication={...pub,...(asyncSetup?{packageExpiresAt:until}:{})};
+  await op(bob,"publishPackage",publication);
+  const stored=await db.nativeMlsV3Package.findFirstOrThrow({where:{conversationId:chosen}});
+  if(asyncSetup){
+    assert.equal(stored.expiresAt.toISOString(),until);
+    // Retry never refreshes the package lifetime, even with a valid new
+    // device signature over a different deadline.
+    await rejected(bob,"publishPackage",{...pub,packageExpiresAt:new Date(Date.parse(until)+1000).toISOString()});
+  }else assert.ok(stored.expiresAt.getTime()<=Date.now()+600_000);
+  await op(bob,"publishPackage",publication);
+  if(asyncSetup){
+    await rejected(alice,"claimPackages",scope);await rejected(alice,"read",{...scope,after:0});
+    await rejected(alice,"commit",{...scope,receipt:randomUUID(),bytes:opaque(),welcome:opaque()});
+    // Bob has approved and deposited the package. He does not participate in
+    // Alice's later consent, claim, or commit.
+    await op(alice,"consent",scope);
+  }
+  await op(alice,"claimPackages",scope);
   await op(alice,"commit",{...scope,receipt:randomUUID(),bytes:opaque(),welcome:opaque()});
   const groupStateTag=hash(randomBytes(32));for(const d of [alice,bob])await op(d,"confirm",{...scope,epoch:1,groupStateTag});
   checked(await api(a,"conversation-v3/challenge",input(alice,"send",{})),409);
   const approval=()=>({...scope,epoch:1,groupStateTag,receipt:randomUUID(),expectedPlaintextWritesClosed:false,intent:"close-legacy-plaintext"});
-  const aApproval=approval(), bApproval=approval();
+  const aApproval={...approval(),...(asyncSetup?{approvalWindow:"24h"}:{})}, bApproval=approval();
+  if(!asyncSetup)await rejected(alice,"approveCutover",{...aApproval,approvalWindow:"24h"});
   assert.equal((await op(alice,"approveCutover",aApproval)).plaintextWritesClosed,false);
+  const firstVote=await db.nativeMlsCutoverApproval.findFirstOrThrow({where:{conversationId:chosen,deviceId:alice.deviceId}});
+  if(asyncSetup){
+    // Session expires before the 24h consent window. A participant who has
+    // closed their browser does not need to be online, but revoking this
+    // session before final closure would invalidate their pending vote.
+    const live=await db.session.findUniqueOrThrow({where:{id:actors[0]!.sessionId}});
+    assert.equal(firstVote.expiresAt.getTime(),live.expiresAt.getTime());
+    assert.ok(firstVote.expiresAt.getTime()-firstVote.approvedAt.getTime()>17*3600_000);
+  }else assert.equal(firstVote.expiresAt.getTime()-firstVote.approvedAt.getTime(),300_000);
   const final=await signed(bob,"approveCutover",bApproval);
   await policy(false);
   checked(await api(b,"conversation-v3/execute",final),409);
@@ -100,7 +139,17 @@ test("production DM lifecycle: explicit live owners, signed closure, no new cuto
   assert.equal(checked(await state(a,sibling)).acceptingNew,false);
   checked(await api(a,"conversation-v3/challenge",input(alice,"request",{},sibling)),409);
   await policy(true);
-  assert.equal((await op(bob,"approveCutover",bApproval)).plaintextWritesClosed,true);
+  if(asyncSetup){
+    // Revocation trumps an otherwise valid long vote; a replacement session
+    // must supply fresh step-up, receipt and signature. Logging out the first
+    // participant does not revoke the other participant's pending intent.
+    await db.session.delete({where:{id:actors[0]!.sessionId}});
+    assert.equal((await op(bob,"approveCutover",bApproval)).plaintextWritesClosed,false);
+    const freshId=randomUUID();actors[0]!.sessionId=freshId;
+    await db.session.create({data:{id:freshId,userId:a,token:randomUUID(),createdAt:new Date(),expiresAt:new Date(Date.now()+3600_000)}});
+    await rejected(alice,"approveCutover",aApproval);
+    assert.equal((await op(alice,"approveCutover",{...approval(),approvalWindow:"24h"})).plaintextWritesClosed,true);
+  }else assert.equal((await op(bob,"approveCutover",bApproval)).plaintextWritesClosed,true);
   assert.equal(checked(await state(a,chosen)).mode,"active");
   await assert.rejects(db.message.create({data:{conversationId:chosen,senderId:a,content:"must never become plaintext"}}));
   assert.equal((await db.message.findUniqueOrThrow({where:{id:old.id}})).content,"Synthetic pre-existing history");
