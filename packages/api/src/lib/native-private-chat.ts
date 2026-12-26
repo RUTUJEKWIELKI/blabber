@@ -96,3 +96,17 @@ export async function nativeExistingPhase(
   `;
   return row?.phase ?? null;
 }
+
+/** A write requirement is a UI hint, not an encrypted transport or authority
+ * to view history. Physical SQL fences protect older or disconnected clients.
+ * Only legacy in-process test doubles omit the existing policy delegate. */
+export async function requiredPrivateSendingIds(
+  db: Pick<Database, "$queryRaw"> & Partial<Pick<Database, "nativeMlsExistingPolicy">>,
+  conversationIds: string[],
+): Promise<Set<string>> {
+  if (!conversationIds.length || typeof db.nativeMlsExistingPolicy?.findUnique !== "function") return new Set();
+  const ids = await db.$queryRaw<{ id: string }[]>`
+    SELECT id FROM public.conversation WHERE id=ANY(${conversationIds}::text[]) AND public.incommon_private_sending_required(id)
+  `;
+  return new Set(ids.map(row => row.id));
+}

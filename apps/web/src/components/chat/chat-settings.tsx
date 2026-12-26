@@ -3,7 +3,7 @@ import { Select } from "@blabber/ui/components/select";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Archive, ArchiveRestore, Bell, BellOff, Copy, LogOut, Pin, PinOff, RefreshCw, Trash2, UserPlus } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { toast } from "sonner";
 
 import { GroupInvitePreference } from "@/components/group-invite-preference";
@@ -17,6 +17,8 @@ import { trpc } from "@/utils/trpc";
 
 import { chat, type ConversationDetail } from "./chat-api";
 import { ConversationImageSettings } from "./conversation-image-settings";
+import { GroupFileNotice } from "./group-file-notice";
+import { groupCanRetireEncryptedFiles } from "@/lib/i18n/group-file-notice";
 import { InvitePreviewSetting } from "./invite-preview-setting";
 import { groupInviteInboxCopy } from "@/lib/i18n/group-invite-inbox";
 import type { ConversationImages } from "./conversation-images";
@@ -66,6 +68,8 @@ export function ConversationSettings({
 }) {
   const { t, tError, language, formatNumber } = useI18n();
   const inviteCopy = groupInviteInboxCopy(language);
+  const noticeId = useId();
+  const fileNoticeId = groupCanRetireEncryptedFiles(conversation) ? noticeId : undefined;
   const navigate = useNavigate();
   const cache = useQueryClient();
   const invalidate = useInvalidate();
@@ -383,6 +387,7 @@ export function ConversationSettings({
         <h3 className="text-base font-semibold">
           {t(conversation.type === "channel" ? "chat.subscribers" : "chat.members", { count: conversation.participants.length })}
         </h3>
+        {fileNoticeId && <GroupFileNotice id={fileNoticeId} />}
         <ul className="mt-2 divide-y divide-border">
           {conversation.participants.map((person) => (
             <li key={person.id} className="flex min-w-0 items-center gap-3 py-2">
@@ -403,6 +408,7 @@ export function ConversationSettings({
                   {isOwner && (
                     <button
                       type="button"
+                      aria-describedby={fileNoticeId}
                       disabled={setRole.isPending}
                       onClick={() => setRole.mutate({ conversationId: conversation.id, userId: person.id, role: person.role === "admin" ? "member" : "admin" })}
                       className="min-h-11 cursor-pointer rounded-xl px-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50"
@@ -413,6 +419,7 @@ export function ConversationSettings({
                   <button
                     type="button"
                     aria-label={t("contentUi.removeMember", { name: person.name })}
+                    aria-describedby={fileNoticeId}
                     disabled={removeMember.isPending}
                     onClick={() => removeMember.mutate({ conversationId: conversation.id, userId: person.id })}
                     className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-destructive focus-visible:outline-2 focus-visible:outline-ring"
@@ -447,7 +454,7 @@ export function ConversationSettings({
                     <button
                       type="button"
                       aria-label={`${inviteCopy.invitePeople}: ${person.name}`}
-                      disabled={addMembers.isPending}
+                      aria-describedby={fileNoticeId} disabled={addMembers.isPending}
                       onClick={() => addMembers.mutate({ conversationId: conversation.id, userIds: [person.id] })}
                       className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full text-primary-text hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
                     >
@@ -465,7 +472,7 @@ export function ConversationSettings({
           {confirmLeave ? (
             <div className="flex flex-wrap items-center gap-2">
               <p className="w-full text-sm font-medium">{t("chat.leaveConfirm")}</p>
-              <Button type="button" variant="destructive" className="min-h-11 rounded-full font-semibold" disabled={leave.isPending} onClick={() => leave.mutate({ conversationId: conversation.id })}>
+              <Button type="button" variant="destructive" className="min-h-11 rounded-full font-semibold" disabled={leave.isPending} aria-describedby={fileNoticeId} onClick={() => leave.mutate({ conversationId: conversation.id })}>
                 {t("chat.leave")}
               </Button>
               <Button type="button" variant="outline" className="min-h-11 rounded-full font-semibold" onClick={() => setConfirmLeave(false)}>
@@ -473,7 +480,7 @@ export function ConversationSettings({
               </Button>
             </div>
           ) : (
-            <Button type="button" variant="outline" className="min-h-11 text-destructive rounded-full font-semibold" onClick={() => setConfirmLeave(true)}>
+            <Button type="button" variant="outline" className="min-h-11 text-destructive rounded-full font-semibold" aria-describedby={fileNoticeId} onClick={() => setConfirmLeave(true)}>
               <LogOut className="size-4" aria-hidden="true" /> {t("chat.leave")}
             </Button>
           )}

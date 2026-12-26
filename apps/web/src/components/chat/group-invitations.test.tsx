@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { I18nProvider, SUPPORTED_LANGUAGES } from "@/lib/i18n";
 import { groupInviteInboxCopy } from "@/lib/i18n/group-invite-inbox";
+import { groupCanRetireEncryptedFiles, groupFileNotice } from "@/lib/i18n/group-file-notice";
 import { setCachedViewer } from "@/lib/viewer-cache";
 import { GroupInvitations } from "./group-invitations";
 
@@ -61,6 +62,38 @@ describe("group and channel invitation inbox", () => {
     expect(await screen.findByText("Encryption required")).toBeVisible();
     expect(screen.getByText("Accepting joins the conversation only. Encryption still requires device verification.")).toBeVisible();
     expect(respond).not.toHaveBeenCalled();
+  });
+  it("warns before a private native group is joined without a second confirmation or any automatic action", async () => {
+    fetchInvites.mockResolvedValueOnce([{...row, transport:"native"}]).mockResolvedValue([]);
+    respond.mockResolvedValue({conversationId:"test-room"});
+    mount();
+    const accept = await screen.findByRole("button", {name: "Accept"});
+    const note = screen.getByRole("note");
+    expect(note).toHaveTextContent(groupFileNotice("en").beforeJoin);
+    expect(accept).toHaveAccessibleDescription(groupFileNotice("en").beforeJoin);
+    expect(respond).not.toHaveBeenCalled();
+    fireEvent.click(accept);
+    await vi.waitFor(() => expect(respond.mock.calls[0]?.[0]).toEqual({viewerId:"alex",id:row.id,action:"accept"}));
+    expect(respond).toHaveBeenCalledTimes(1);
+  });
+  it.each([
+    {type:"group",transport:"legacy"},
+    {type:"group",transport:"native-policy-required",nativePolicyConverted:false},
+    {type:"channel",transport:"native"},
+  ])("does not show encrypted file warnings for an unrelated transport: %s", async metadata => {
+    fetchInvites.mockResolvedValue([{...row,...metadata}]);
+    mount();
+    await screen.findByRole("button", {name:"Accept"});
+    expect(screen.queryByRole("note")).not.toBeInTheDocument();
+  });
+  it("uses only the private group transport, without depending on file permission or reading membership", () => {
+    for(const transport of ["native","native-required"])
+      expect(groupCanRetireEncryptedFiles({type:"group",transport})).toBe(true);
+    expect(groupCanRetireEncryptedFiles({type:"group", transport:"native-policy-required", nativePolicyConverted:true})).toBe(true);
+    expect(groupCanRetireEncryptedFiles({type:"dm",transport:"native"})).toBe(false);
+    expect(groupCanRetireEncryptedFiles({type:"group",transport:"native",isPublic:true})).toBe(false);
+    for(const language of SUPPORTED_LANGUAGES)
+      expect(Object.values(groupFileNotice(language)).every(value => value.trim().length > 0)).toBe(true);
   });
   it("does not accept an invitation during the policy freeze but permits an explicit decline", async()=>{
     fetchInvites.mockResolvedValueOnce([{...row,transport:"native-policy-required",nativePolicyConverted:false}]).mockResolvedValue([]);

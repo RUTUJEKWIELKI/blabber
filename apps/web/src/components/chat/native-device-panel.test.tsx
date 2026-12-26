@@ -1,3 +1,5 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { setCachedViewer } from "@/lib/viewer-cache";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -16,7 +18,7 @@ it("loads owner inventory only explicitly, confirms revocation and separately co
   await screen.findByText(local.deviceId);
   expect(mock.inventory).not.toHaveBeenCalled();
   expect(screen.queryByRole("button",{name:"Forget local keys"})).not.toBeInTheDocument();
-  await user.click(screen.getByRole("button",{name:"Load devices"}));
+  await user.click(screen.getByRole("button",{name:"Show my devices"}));
   await user.click(await screen.findByRole("button",{name:"Revoke device"}));
   expect(mock.revoke).not.toHaveBeenCalled();
   await user.click(screen.getByRole("button",{name:"Revoke device"}));
@@ -35,4 +37,45 @@ it("offers the one-time browser-key setup only on deliberate activation",async()
   await screen.findByRole("heading",{name:"Set up my key"});
   expect(screen.getByRole("button",{name:"Set up my key"})).toBeVisible();
   expect(mock.setup).not.toHaveBeenCalled();expect(mock.inventory).not.toHaveBeenCalled();
+});
+
+it("can retry local inspection after an error without enrolling a replacement", async () => {
+  mock.production=true;mock.inspect.mockRejectedValueOnce(new Error("locked")).mockResolvedValue(local);
+  render(<NativeDevicePanel ownerId={owner}/>);
+  await screen.findByRole("alert");
+  await userEvent.click(screen.getByRole("button",{name:"Try again"}));
+  expect(await screen.findByRole("button",{name:"Check device and refresh"})).toBeVisible();
+  expect(screen.queryByText("Browser key checked")).toBeNull();
+  expect(mock.setup).not.toHaveBeenCalled();
+});
+
+it("does not present a missing device as ready after an authoritative inventory refresh", async () => {
+  mock.production=true;mock.inventory.mockResolvedValue({local,devices:[]});
+  render(<NativeDevicePanel ownerId={owner}/>);
+  await screen.findByRole("button",{name:"Check device and refresh"});
+  await userEvent.click(screen.getByRole("button",{name:"Show my devices"}));
+  await screen.findByRole("button",{name:"Forget local keys"});
+  expect(screen.queryByRole("button",{name:"Check device and refresh"})).toBeNull();
+  expect(screen.queryByText("Browser key checked")).toBeNull();
+  expect(mock.forget).not.toHaveBeenCalled();
+  expect(mock.setup).not.toHaveBeenCalled();
+});
+
+it("ties the displayed checked key to its exact browser identity, not merely an active inventory row", async () => {
+  mock.production=true;
+  const next={deviceId:"b".repeat(16),state:"ready" as const};
+  const fingerprint="x".repeat(43);
+  mock.setup.mockResolvedValue({deviceId:local.deviceId, fingerprint});
+  mock.inventory.mockResolvedValue({local:next,devices:[active,{...active,id:next.deviceId}]});
+  const cache=new QueryClient();
+  setCachedViewer(cache,owner);
+  render(<QueryClientProvider client={cache}><NativeDevicePanel ownerId={owner}/></QueryClientProvider>);
+  await userEvent.click(await screen.findByRole("button",{name:"Check device and refresh"}));
+  expect(await screen.findByText("Browser key checked")).toBeVisible();
+  expect(screen.getByLabelText("Your device fingerprint")).toHaveValue(fingerprint);
+  await userEvent.click(screen.getByRole("button",{name:"Show my devices"}));
+  await waitFor(()=>expect(screen.queryByText("Browser key checked")).toBeNull());
+  expect(screen.queryByLabelText("Your device fingerprint")).toBeNull();
+  expect(screen.queryByRole("link",{name:"Back to conversations"})).toBeNull();
+  expect(mock.setup).toHaveBeenCalledTimes(1);
 });

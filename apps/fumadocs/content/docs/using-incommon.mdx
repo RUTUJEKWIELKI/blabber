@@ -297,9 +297,10 @@ those rooms. No member is automatically enrolled or sent an invitation.
 
 ## Messages, groups and calls
 
-**Direct messages are not end-to-end encrypted.** The server stores
-message content. A disappearing-message timer does not prevent someone
-from saving a copy.
+Private human conversations can use [end-to-end encryption](./encrypted-messaging.mdx).
+On hosts that require setup, complete it to send new private messages.
+Ordinary chats and older unencrypted history remain readable by the server;
+a disappearing-message timer does not prevent someone from saving a copy.
 
 1. Choose **Message** on a profile. Open **Messages** (`/messages`) to
    return to your conversations. Check **Requests** to accept or decline
@@ -314,11 +315,12 @@ from saving a copy.
    code and press **Join**. If you manage a conversation, share its
    invite link only with intended participants. A chat invite is not a
    beta registration code.
-4. In a conversation (`/messages/$conversationId`), send text, a file,
+4. In an ordinary conversation (`/messages/$conversationId`), send text, a file,
    voice message, sticker or poll. Use **Schedule sending** for later.
    Under **More options**, choose **Forward** or **Add to favorites**.
    Revisit the message under **Messages → Favorite messages**. For files and links, open
-   **Conversation gallery**.
+   **Conversation gallery**. Encrypted conversations have their own composer
+   and a smaller feature set, described in the [encryption guide](./encrypted-messaging.mdx).
 5. In **Conversation settings**, set a nickname, folder or wallpaper,
    mute alerts, or archive the conversation. Managers have additional
    controls for invitations, roles and announcements. **Messages →

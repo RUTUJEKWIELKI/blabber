@@ -55,6 +55,11 @@ export const uploadRouter = router({
             if (!thread || await effectivePlaintextClosed(tx, conversationId, thread.plaintextWritesClosed) || !canWriteInConversation(thread.type, participant?.role, participant?.status)) {
               throw new TRPCError({ code: "PRECONDITION_FAILED" });
             }
+            if (thread.type === "dm" || thread.type === "group") {
+              const [scope] = await tx.$queryRaw<{ blocked: boolean }[]>`
+                SELECT public.incommon_private_sending_blocked(${conversationId}) AS blocked`;
+              if (scope?.blocked !== false) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "PRIVATE_MESSAGING_REQUIRES_ENCRYPTION" });
+            }
             if (thread.type === "dm") {
               // An opted-in owner cannot upload a clear attachment while the
               // other account is offline or the MLS conversation is pending.

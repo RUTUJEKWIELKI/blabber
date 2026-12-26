@@ -17,6 +17,7 @@ import { useFullscreen } from "@/components/fullscreen-overlay";
 import { RichText } from "@/components/rich-text";
 import { nativeGroupCutoverEnabled, nativeGroupEnabled, nativeGroupPath, nativeDmEnabled, nativeProductionBuild, nativeProductionDmEnabled, nativeDmPath } from "@/lib/e2ee/native-dm-config";
 import { nativeGroupCopy } from "@/lib/i18n/native-group";
+import { privateSetupCopy } from "@/lib/i18n/private-messaging-setup";
 import { nativeDmCopy } from "@/lib/i18n/native-dm";
 import { productionGroupEnabled } from "@/lib/e2ee/native-production-group-admission";
 import { NativeProductionGroupControls } from "./native-production-group-controls";
@@ -195,6 +196,7 @@ function TransportThread(props: ThreadProps & {myId:string}) {
   const {t,language}=useI18n();const queryClient=useQueryClient();const realtimeConnected=useRealtimeConnected();
   const conversationQuery=useQuery({
     ...chat.getConversation.queryOptions({conversationId}),
+    ...(nativeProductionDmEnabled()?{refetchOnMount:"always" as const}:{}),
     refetchInterval:!nativeProductionBuild&&nativeGroupEnabled()?5_000:pollIntervalMs(realtimeConnected,5000,60_000),
   });
   const detail=conversationQuery.data as ConversationDetail|undefined;
@@ -214,7 +216,9 @@ function TransportThread(props: ThreadProps & {myId:string}) {
   const onChanged=()=>{void conversationQuery.refetch();void queryClient.invalidateQueries({queryKey:[["chat"]]});};
   const onNativeClosed=()=>{const persisted=storeClosedThreadTransport(myId,conversationId,"native");setObserved(previous=>retainThreadTransport(previous,persisted));onChanged();};
   useChatEvents(event=>{if(mode!=="legacy"&&mode!=="matrix"&&(event.type==="resync"||(event.conversationId===conversationId&&event.type==="conversation"))){onChanged();void queryClient.invalidateQueries({queryKey:["native-legacy-archive",myId,conversationId]});void queryClient.invalidateQueries({queryKey:["native-held-schedules",myId,conversationId]});}}, myId);
-  if(conversationQuery.isPending)return <div className="space-y-3 p-4" role="status" aria-label={t("chat.loading")}>
+  const waitingForFreshPolicy=conversation && nativeProductionDmEnabled() && (conversation.type==="dm"||conversation.type==="group") && conversation.isPublic!==true && !conversationQuery.isFetchedAfterMount && !conversationQuery.isError;
+  if((waitingForFreshPolicy || conversationQuery.isPending) && conversationQuery.fetchStatus==="paused") return <p role="status" className="p-4 text-sm text-muted-foreground">{t("offline.heading")}</p>;
+  if(conversationQuery.isPending || waitingForFreshPolicy)return <div className="space-y-3 p-4" role="status" aria-label={t("chat.loading")}>
     {showBack&&<Link to="/messages" aria-label={t("chat.backToList")} className="grid min-h-11 min-w-11 place-items-center rounded-lg lg:hidden"><ArrowLeft className="size-5" aria-hidden="true"/></Link>}
     <Skeleton className="h-11 w-48 max-w-full"/><Skeleton className="h-16 w-3/4"/><Skeleton className="ml-auto h-16 w-2/3"/>
   </div>;
@@ -559,7 +563,13 @@ function ScopedThread({
   // This is a local UX guard, never a substitute for the server cutover fence.
   const requiresAdmission=requiresProductionDmAdmission(nativeProductionDmEnabled(),conversation);
   const groupAdmission=conversation.type==="group" && conversation.isPublic!==true && conversation.myStatus==="active" && productionGroupEnabled();
-  const canWriteLegacy=!(requiresAdmission||groupAdmission)||legacyWriterAllowed;
+  // Do not flash the old composer when a stale cache/older server didn't
+  // positively classify this private thread. Public channels stay independent.
+  // The backend separately enforces all submission paths.
+  const possiblePrivate=(conversation.type==="dm"||conversation.type==="group") && conversation.isPublic!==true;
+  const required=conversation.privateMessagingRequired===true;
+  const unknown=possiblePrivate && nativeProductionDmEnabled() && typeof conversation.privateMessagingRequired!=="boolean";
+  const canWriteLegacy=!required && !unknown && (!(requiresAdmission||groupAdmission)||legacyWriterAllowed);
   const nativeCopy = nativeDmCopy(language);
   const subtitle = conversation.type === "dm"
     ? (peer?.username ? `@${peer.username}` : null)
@@ -666,8 +676,10 @@ function ScopedThread({
       </header>
 
       {continuationPanel}
-      {groupAdmission&&<NativeProductionGroupControls ownerId={myId} conversationId={conversationId} participants={conversation.participants} onLegacyWriterChange={setLegacyWriterAllowed}/>}
-      {requiresAdmission&&<NativeProductionAdmissionPanel ownerId={myId} conversationId={conversationId} onLegacyWriterChange={setLegacyWriterAllowed}/>}
+      {unknown && <section className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted px-4 py-2 text-sm"><p role="alert">{t("chat.loadError")}</p><Button type="button" variant="outline" className="min-h-11" disabled={conversationQuery.isFetching} onClick={()=>void conversationQuery.refetch()}>{t("common.tryAgain")}</Button></section>}
+      {required&&!groupAdmission&&!requiresAdmission && <p role="status" className="border-b border-border bg-muted px-4 py-3 text-sm">{privateSetupCopy(language).blocked}</p>}
+      {!unknown&&groupAdmission&&<NativeProductionGroupControls required={required} ownerId={myId} conversationId={conversationId} participants={conversation.participants} onLegacyWriterChange={setLegacyWriterAllowed}/>}
+      {!unknown&&requiresAdmission&&<NativeProductionAdmissionPanel required={required} ownerId={myId} conversationId={conversationId} onLegacyWriterChange={setLegacyWriterAllowed}/>}
       {nativeGroupCutoverEnabled() && !conversationCutoverBuild && !compact && (conversation.type==="dm"||conversation.type==="group") && conversation.isPublic!==true && conversation.myStatus==="active" && <NativeCutoverSetup ownerId={myId} conversationId={conversationId} onNativeClosed={onNativeClosed} onCutoverChanged={onCutoverChanged}/>}
       {!nativeProductionBuild && !nativeGroupCutoverEnabled() && !nativeGroupEnabled() && nativeDmEnabled() && conversation.type === "dm" && conversation.myStatus === "active" && !conversation.plaintextWritesClosed && peer && (
         <aside className="space-y-1 border-b border-border px-3 py-2 text-sm">
@@ -903,7 +915,8 @@ function ScopedThread({
                                           key={optionIndex}
                                           type="button"
                                           aria-pressed={message.myVote === optionIndex}
-                                          onClick={() => vote.mutate({ messageId: message.id, optionIndex })}
+                                          disabled={!canWriteLegacy || vote.isPending}
+                                          onClick={() => { if (canWriteLegacy) vote.mutate({ messageId: message.id, optionIndex }); }}
                                           className="relative block min-h-11 w-full cursor-pointer overflow-hidden rounded-xl border border-current/30 px-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-ring"
                                         >
                                           <span
@@ -1069,7 +1082,7 @@ function ScopedThread({
                                   focusOnMount
                                   onPick={(emoji) => {
                                     closeReactionPicker();
-                                    react.mutate({ messageId: message.id, emoji });
+                                    if (canWriteLegacy) react.mutate({ messageId: message.id, emoji });
                                   }}
                                 />
                               </AnchoredOverlay>
@@ -1086,7 +1099,8 @@ function ScopedThread({
                                   type="button"
                                   aria-pressed={reaction.mine}
                                   aria-label={`${t("contentUi.react", { emoji: reaction.emoji })} · ${formatNumber(reaction.count)}`}
-                                  onClick={() => react.mutate({ messageId: message.id, emoji: reaction.emoji })}
+                                  disabled={!canWriteLegacy || react.isPending}
+                                  onClick={() => { if (canWriteLegacy) react.mutate({ messageId: message.id, emoji: reaction.emoji }); }}
                                   className={cn(
                                     "flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded-full border px-2.5 text-xs focus-visible:outline-2 focus-visible:outline-ring",
                                     reaction.mine ? "border-primary bg-primary/10 font-semibold text-primary-text" : "border-border bg-card",
@@ -1207,7 +1221,7 @@ function ScopedThread({
           )}
         </div>
       )}
-      {requiresAdmission&&!canWriteLegacy&&conversation.myStatus==="request"&&<section aria-label={t("chat.requestFrom")} className="flex flex-wrap items-center gap-2 border-t border-border p-3">
+      {(requiresAdmission||required||unknown)&&!canWriteLegacy&&conversation.myStatus==="request"&&<section aria-label={t("chat.requestFrom")} className="flex flex-wrap items-center gap-2 border-t border-border p-3">
         <p className="me-auto text-sm font-medium">{t("chat.requestFrom")}</p>
         <Button type="button" className="min-h-11" disabled={respondRequest.isPending} onClick={()=>{if(cachedViewer(queryClient)===myId)respondRequest.mutate({conversationId,accept:true});}}>{t("chat.accept")}</Button>
         <Button type="button" variant="outline" className="min-h-11" disabled={respondRequest.isPending} onClick={()=>{if(cachedViewer(queryClient)===myId)respondRequest.mutate({conversationId,accept:false});}}>{t("chat.decline")}</Button>

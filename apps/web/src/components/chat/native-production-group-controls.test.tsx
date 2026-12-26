@@ -15,9 +15,9 @@ const initial:ProductionGroupAdmission={eligible:true,mode:"opt-in",acceptingNew
 const people=[{id:owner,name:"Alice",username:"alice"},{id:"member-b",name:"Ben",username:"ben"}];
 let cache:QueryClient;
 const legacy=vi.fn();
-function mount(group=true){
+function mount(group=true,required=false){
   return render(<QueryClientProvider client={cache}>{group
-    ? <NativeProductionGroupControls ownerId={owner} conversationId={room} participants={people} onLegacyWriterChange={legacy}/>
+    ? <NativeProductionGroupControls required={required} ownerId={owner} conversationId={room} participants={people} onLegacyWriterChange={legacy}/>
     : <NativeProductionFilePreference ownerId={owner}/>}</QueryClientProvider>);
 }
 beforeEach(()=>{vi.resetAllMocks();cache=new QueryClient({defaultOptions:{queries:{retry:false}}});setCachedViewer(cache,owner);mocks.get.mockResolvedValue(initial);});
@@ -58,4 +58,18 @@ it("file permission is separate, one explicitly requested change at a time",asyn
  fireEvent.click(allow);expect(await screen.findByRole("button",{name:"Disable encrypted files"})).toBeVisible();
  fireEvent.click(screen.getByRole("button",{name:"Disable encrypted files"}));await screen.findByRole("button",{name:"Allow encrypted files"});
  expect(mocks.file.mock.calls.filter(args=>args[2]).map(args=>args[2])).toEqual(["approve","withdraw"]);
+});
+
+it("never enables the ordinary writer when required, even before anyone has approved the listed roster",async()=>{
+ mount(true,true);
+ expect(await screen.findByText(/Ordinary messages are disabled/)).toBeVisible();
+ expect(legacy).not.toHaveBeenCalledWith(true);
+ expect(mocks.write).not.toHaveBeenCalled();
+});
+it("keeps a visible explanation without an ordinary writer when a required group is unsupported",async()=>{
+ mocks.get.mockResolvedValue({...initial,eligible:false,acceptingNew:false,mode:"off"});
+ mount(true,true);
+ expect(await screen.findByText(/Sending remains locked/)).toBeVisible();
+ expect(legacy).not.toHaveBeenCalledWith(true);
+ expect(screen.queryByRole("button",{name:"Review members"})).toBeNull();
 });

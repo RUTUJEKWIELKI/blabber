@@ -6,7 +6,7 @@ import { useI18n } from "@/lib/i18n";
 import { nativeDmCopy } from "@/lib/i18n/native-dm";
 import { nativeDmOfflineCopy } from "@/lib/i18n/native-dm-offline";
 
-type Props = { ownerId: string; fingerprint: string; explainExchange?: boolean };
+type Props = { ownerId: string; fingerprint: string; explainExchange?: boolean; publicCodeHint?: string };
 
 /** Only accepts the current browser's public device fingerprint. No peer
  * directory, recovery material, clipboard reads or external sharing API. */
@@ -18,7 +18,7 @@ export function NativeOwnFingerprint(props: Props) {
     : null;
 }
 
-function Field({ fingerprint, explainExchange, isCurrent }: Props & { isCurrent: () => boolean }) {
+function Field({ fingerprint, explainExchange, publicCodeHint, isCurrent }: Props & { isCurrent: () => boolean }) {
   const { language } = useI18n();
   const copy = nativeDmOfflineCopy(language);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -41,7 +41,7 @@ function Field({ fingerprint, explainExchange, isCurrent }: Props & { isCurrent:
 
   return <div className="min-w-0 space-y-1">
     <label htmlFor={fieldId} className="text-sm font-semibold">{nativeDmCopy(language).fingerprint}</label>
-    {explainExchange && <p id={fieldId + "-hint"} className="text-sm leading-5 text-muted-foreground">{copy.exchange}</p>}
+    {explainExchange && <p id={fieldId + "-hint"} className="text-sm leading-5 text-muted-foreground">{publicCodeHint ? <>{publicCodeHint} </> : null}{copy.exchange}</p>}
     <div className="flex flex-wrap items-center gap-2">
       <input id={fieldId} ref={inputRef} value={fingerprint} readOnly dir="ltr"
         aria-describedby={explainExchange ? fieldId + "-hint" : undefined}

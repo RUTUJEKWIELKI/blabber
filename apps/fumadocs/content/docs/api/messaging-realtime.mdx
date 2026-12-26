@@ -14,9 +14,12 @@ The app uses `httpBatchLink` with `credentials: "include"`. **Q** means
 one object; a dash means no input. Times in responses are ISO strings or
 `null` unless noted.
 
-**Privacy:** the server stores and processes message contents. A private
-attachment key, a signed download URL and an authenticated stream do not
-provide end-to-end encryption. Chat pushes open the authenticated inbox without a message preview, sender name or conversation identifier. The worker rechecks audience, blocks, mute state and message availability before delivery and on retry. It cannot recall notifications that a push service or device already received.
+**Privacy:** this legacy messaging API stores and processes ordinary message contents.
+A private attachment key, a signed download URL and an authenticated stream do not
+provide end-to-end encryption. The server rejects ordinary sends when private
+conversation writes are fenced or required encryption is enabled. Use the
+[encrypted messaging workspace](../encrypted-messaging.mdx) for supported
+private conversations; do not retry an encryption-related refusal as plaintext. Chat pushes open the authenticated inbox without a message preview, sender name or conversation identifier. The worker rechecks audience, blocks, mute state and message availability before delivery and on retry. It cannot recall notifications that a push service or device already received.
 
 ## Send one message and recover from a timeout
 

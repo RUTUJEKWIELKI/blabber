@@ -3,7 +3,9 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { useI18n } from "@/lib/i18n";
 import { nativeRequiredCopy } from "@/lib/i18n/native-required";
 import { nativeDmAccountCopy } from "@/lib/i18n/native-dm-account";
-import { nativePolicyIntroCopy } from "@/lib/i18n/native-policy-intro";
+import { nativeDeviceWorkspaceCopy } from "@/lib/i18n/native-device-workspace";
+import { NativeWorkspaceFrame, workspaceCard } from "./native-workspace-frame";
+import { CircleAlert, LoaderCircle } from "lucide-react";
 import { nativeDeviceCopy } from "@/lib/i18n/native-device";
 import { nativeDmEnabled, nativeProductionDmEnabled, nativeGroupRequiredEnabled, nativeHistoryArchiveEnabled, nativeHostedBuild, nativeHostedDocumentAllowed } from "@/lib/e2ee/native-dm-config";
 import { pilotRuntimeAvailable } from "@/lib/e2ee/pilot-config";
@@ -32,11 +34,19 @@ function RuntimeGate({ ownerId }: { ownerId?: string }) {
     void pilotRuntimeAvailable().then(ok => { if (active) setAvailable(ok && !invalidated && !worker.controller && (!nativeHostedBuild || nativeHostedDocumentAllowed())); }, block);
     return () => { active = false; worker.removeEventListener("controllerchange", block); };
   }, [enabled]);
-  return <main className="mx-auto min-h-dvh max-w-2xl space-y-4 p-4 sm:p-6">
-    <a href="/settings?section=account" className="inline-flex min-h-11 items-center rounded-lg px-2 text-sm text-primary-text">{t("nav.settings")}</a>
-    <header className="space-y-2"><h1 className="text-xl font-semibold">{production?nativeDmAccountCopy(language).manage:nativeGroupRequiredEnabled()?nativeRequiredCopy(language).deviceTitle:copy.title}</h1><p className="text-sm leading-relaxed text-muted-foreground">{production?nativePolicyIntroCopy(language).scope:nativeGroupRequiredEnabled()?nativeRequiredCopy(language).onboarding:copy.boundary}</p>{production&&<p className="text-sm text-muted-foreground">{nativePolicyIntroCopy(language).backupUnavailable}</p>}{nativeGroupRequiredEnabled()&&nativeHistoryArchiveEnabled()&&<p className="text-sm text-muted-foreground">{nativeRequiredCopy(language).archiveBoundary}</p>}</header>
-    {enabled && available && (!nativeHostedBuild || nativeHostedDocumentAllowed()) && ownerId && NativeDevicePanel ? <Suspense fallback={<p role="status">{inbox.checking}</p>}><NativeDevicePanel ownerId={ownerId}/></Suspense>
-      : <p role="status" className="text-sm text-muted-foreground">{enabled && available === null ? inbox.checking : inbox.runtimeBlocked}</p>}
+  const guide = nativeDeviceWorkspaceCopy(language);
+  const title = production ? guide.title : nativeGroupRequiredEnabled() ? nativeRequiredCopy(language).deviceTitle : copy.title;
+  const waiting = enabled && available === null;
+  return <NativeWorkspaceFrame backHref="/settings?section=account#settings-account-e2ee" backLabel={t("nav.settings")}
+    kicker={nativeDmAccountCopy(language).title} title={title}
+    description={production ? guide.reason : nativeGroupRequiredEnabled() ? nativeRequiredCopy(language).onboarding : copy.boundary}>
+    {nativeGroupRequiredEnabled() && nativeHistoryArchiveEnabled() && <p className="text-sm text-muted-foreground">{nativeRequiredCopy(language).archiveBoundary}</p>}
+    {enabled && available && (!nativeHostedBuild || nativeHostedDocumentAllowed()) && ownerId && NativeDevicePanel ?
+      <Suspense fallback={<p role="status" className={workspaceCard}>{inbox.checking}</p>}><NativeDevicePanel ownerId={ownerId}/></Suspense>
+      : <section role={waiting ? "status" : "alert"} className={workspaceCard + " flex items-start gap-3 space-y-0 text-sm"}>
+        {waiting ? <LoaderCircle aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-primary-text motion-safe:animate-spin"/> : <CircleAlert aria-hidden="true" className="mt-0.5 size-5 shrink-0"/>}
+        <p>{waiting ? inbox.checking : inbox.runtimeBlocked}</p>
+      </section>}
     {enabled && available === false && <NativeWorkerRetirement />}
-  </main>;
+  </NativeWorkspaceFrame>;
 }

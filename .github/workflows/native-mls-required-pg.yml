@@ -8,6 +8,14 @@ on:
     paths:
       - "apps/server/**"
       - "apps/web/src/lib/e2ee/**"
+      - "apps/web/src/components/chat/**"
+      - "apps/web/src/components/account/**"
+      - "apps/web/src/routes/_auth/secure-messages.tsx"
+      - "apps/web/src/routes/_auth/onboarding.tsx"
+      - "apps/web/src/routes/_auth/home.tsx"
+      - "apps/web/src/routes/_auth/messages.index.tsx"
+      - "apps/web/src/lib/i18n/native-*.ts"
+      - "apps/web/src/lib/i18n/private-messaging-setup.ts"
       - "apps/web/test/native-mls-group-media-*.mjs"
       - "apps/web/native-preview-build.ts"
       - "apps/web/vite.config.ts"
@@ -26,6 +34,14 @@ on:
     paths:
       - "apps/server/**"
       - "apps/web/src/lib/e2ee/**"
+      - "apps/web/src/components/chat/**"
+      - "apps/web/src/components/account/**"
+      - "apps/web/src/routes/_auth/secure-messages.tsx"
+      - "apps/web/src/routes/_auth/onboarding.tsx"
+      - "apps/web/src/routes/_auth/home.tsx"
+      - "apps/web/src/routes/_auth/messages.index.tsx"
+      - "apps/web/src/lib/i18n/native-*.ts"
+      - "apps/web/src/lib/i18n/private-messaging-setup.ts"
       - "apps/web/test/native-mls-group-media-*.mjs"
       - "apps/web/native-preview-build.ts"
       - "apps/web/vite.config.ts"
@@ -91,6 +107,12 @@ jobs:
           - suite: production-group-files-browser
             directory: apps/server
             file: test/native-mls-production-group-media-browser.mjs
+          - suite: production-onboarding-browser
+            directory: apps/server
+            file: test/native-mls-production-onboarding-browser.mjs
+          - suite: private-sending-policy
+            directory: packages/api
+            file: src/routers/chat-private-sending.pg.test.ts
           - suite: existing-api
             directory: packages/api
             file: src/routers/chat-native-existing.pg.test.ts
@@ -137,8 +159,16 @@ jobs:
           pnpm exec playwright install --with-deps chromium
           cd apps/server
           node --import tsx --import ../../packages/db/test/local-postgres.mjs test/native-mls-production-group-media-browser.mjs
+      - name: Exercise required private messaging onboarding in the shipped SPA
+        if: matrix.suite == 'production-onboarding-browser'
+        env:
+          RUN_NATIVE_MLS_PRODUCTION_ONBOARDING_BROWSER: "1"
+        run: |
+          pnpm exec playwright install --with-deps chromium
+          cd apps/server
+          node --import tsx --import ../../packages/db/test/local-postgres.mjs test/native-mls-production-onboarding-browser.mjs
       - name: Exercise irreversible policy and hostile concurrent writers
-        if: matrix.suite != 'production-group-files-browser'
+        if: matrix.suite != 'production-group-files-browser' && matrix.suite != 'production-onboarding-browser'
         working-directory: ${{ matrix.directory }}
         env:
           RUN_NATIVE_MLS_REQUIRED_PG: "1"
@@ -147,5 +177,6 @@ jobs:
           RUN_NATIVE_MLS_CAPACITY_PG: "1"
           RUN_NATIVE_MLS_PREVIEW_PG: "1"
           RUN_NATIVE_MLS_EXISTING_API_PG: "1"
+          RUN_NATIVE_PRIVATE_SENDING_PG: "1"
           TEST_FILE: ${{ matrix.file }}
         run: node --import tsx --import ../../packages/db/test/local-postgres.mjs --test --test-concurrency=1 "$TEST_FILE"

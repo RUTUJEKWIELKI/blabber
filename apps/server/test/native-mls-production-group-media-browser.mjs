@@ -49,6 +49,11 @@ try{
   await db.conversation.create({data:{id:room,type:"group",isPublic:false,createdById:a.userId,
     participants:{create:members.map(x=>({userId:x.userId,role:x===a?"owner":"member",status:"active"}))}}});
   await db.$executeRaw`UPDATE native_mls_production_group_policy SET "acceptingNew"=true WHERE id='ordinary-group-v1'`;
+  // The operator sending requirement is independent of every participant's
+  // group/device/file grants. A real, signed native cutover remains possible.
+  await db.$executeRaw`UPDATE native_mls_production_enrollment_policy SET "acceptingNew"=true WHERE id='ordinary-dm-v1'`;
+  await db.$executeRaw`UPDATE native_mls_private_sending_policy SET enabled=true WHERE id='private-sending-v1'`;
+  await assert.rejects(db.message.create({data:{conversationId:room,senderId:a.userId,content:"Rejected fixture text"}}));
   browser=await chromium.launch({headless:true,...(process.env.NATIVE_MLS_CHROMIUM_PATH?{executablePath:process.env.NATIVE_MLS_CHROMIUM_PATH}:{}),
     args:["--disable-gpu","--disable-dev-shm-usage","--disable-background-networking","--no-sandbox","--host-resolver-rules=MAP * ~NOTFOUND"]});
   async function connect(person,first=false){
@@ -153,5 +158,7 @@ try{
   for(const path of ["production-group-consent","production-media-preference","conversation-v3/execute","media-v3/upload","media-v3/read"])assert.ok(apiCounts.get(base+path)>0,path);
   console.log("PASS production-mode group and files: 3 owners, canonical production app modules and HTTP handlers, explicit grants, unanimous signed close, offline recipient byte-exact download, persisted ciphertext only, withdrawal and roster-change denial. Synthetic session/rate-limit, no hosted request.");
 }finally{
+  await db.$executeRaw`UPDATE native_mls_private_sending_policy SET enabled=false WHERE id='private-sending-v1'`.catch(()=>{});
+
   await browser?.close();await Promise.all(apps.map(app=>app.close()));await db.$disconnect();await rm(tmp,{force:true,recursive:true});
 }

@@ -1,5 +1,6 @@
 import { useId } from "react";
 import { useI18n } from "@/lib/i18n";
+import { nativeDmAccountCopy } from "@/lib/i18n/native-dm-account";
 import { nativeDmOfflineCopy } from "@/lib/i18n/native-dm-offline";
 import type { NativeGroupSnapshot } from "@/lib/e2ee/native-group";
 
@@ -31,13 +32,16 @@ export function NativeDmSetupProgress({ status }: { status: NativeGroupSnapshot[
 
   return <section aria-labelledby={titleId} role="status" className="min-w-0 space-y-3 rounded-xl border border-border p-3">
     <h3 id={titleId} className="text-sm font-semibold">{copy.progress}</h3>
-    <dl className="space-y-2 text-sm">
+    <p className="text-sm text-muted-foreground">{copy.leaveAndReturn}</p>
+    {expiredPackage && <p className="text-sm font-medium">{copy.packageExpired}</p>}
+    <details className="rounded-lg border border-border px-3">
+      <summary className="cursor-pointer py-3 text-sm font-medium">{nativeDmAccountCopy(language).details}</summary>
+    <dl className="space-y-2 pb-3 text-sm">
       {rows.map(([label, total, expected]) => <div key={label} className="flex items-start justify-between gap-3">
         <dt className="min-w-0 break-words text-muted-foreground">{label}</dt>
         <dd className="shrink-0 tabular-nums">{number.format(total)}/{number.format(expected)}</dd>
       </div>)}
     </dl>
-    <p className="text-sm text-muted-foreground">{copy.leaveAndReturn}</p>
-    {expiredPackage && <p className="text-sm font-medium">{copy.packageExpired}</p>}
+    </details>
   </section>;
 }

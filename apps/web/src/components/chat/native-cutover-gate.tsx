@@ -1,3 +1,5 @@
+import { ArrowRight, LockKeyhole } from "lucide-react";
+import { conversationGuide } from "@/lib/i18n/native-conversation-guide";
 import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { useI18n } from "@/lib/i18n";
 import { nativeCutoverCopy } from "@/lib/i18n/native-cutover";
@@ -50,11 +52,21 @@ function RuntimeGate({ownerId,conversationId,productionGroup,participants,closed
     return()=>{live=false;worker.removeEventListener("controllerchange",block);};
   },[mayProbe]);
   const openSecure = enabled && !isolated;
-  const unavailable=<div className="space-y-2 rounded-lg border border-border p-3"><p role="alert" className="text-sm text-muted-foreground">{requiredLegacy?old.unavailable:requiredPending?required.unavailable:closedNative?copy.unavailable:inbox.runtimeBlocked}</p>{openSecure ? <><p className="text-sm text-muted-foreground">{documentCopy.boundary}</p><a href={nativeThreadPath(conversationId)} className="inline-flex min-h-11 items-center rounded-lg border border-border px-3 text-sm font-semibold text-primary-text focus-visible:outline-2 focus-visible:outline-ring">{documentCopy.open}</a></> : enabled && isolated ? <><NativeWorkerRetirement/><Button type="button" variant="outline" className="min-h-11" onClick={()=>window.location.reload()}>{t("common.tryAgain")}</Button></> : null}</div>;
+  // Ordinary navigation intentionally lands outside the crypto document;
+  // this is a normal doorway, not an encryption error.
+  const entrance=<section className="min-w-0 space-y-3 rounded-2xl border border-border bg-card p-4 sm:p-5">
+    <h3 className="flex items-center gap-2 text-base font-semibold"><LockKeyhole aria-hidden="true" className="size-5 shrink-0 text-primary-text"/>{closedNative?copy.list:copy.setup}</h3>
+    <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{documentCopy.boundary}</p>
+    <a href={nativeThreadPath(conversationId)} className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-ring">{documentCopy.open}<ArrowRight aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180"/></a>
+  </section>;
+  const unavailable=<section className="space-y-3 rounded-2xl border border-border bg-card p-4">
+    <p role="alert" className="max-w-prose text-sm leading-relaxed text-muted-foreground">{requiredLegacy?old.unavailable:requiredPending?required.unavailable:closedNative?copy.unavailable:inbox.runtimeBlocked}</p>
+    {enabled && isolated && <><NativeWorkerRetirement/><Button type="button" variant="outline" className="min-h-11" onClick={()=>window.location.reload()}>{t("common.tryAgain")}</Button></>}
+  </section>;
   return <div className="min-w-0 space-y-3">
-    {!closedNative&&<p className="text-xs leading-relaxed text-muted-foreground">{productionGroup?groupReleaseCopy(language).scope:group.boundary}</p>}
+    {!closedNative&&!openSecure&&!(nativeProductionDmEnabled()&&mayProbe)&&<p className="text-xs leading-relaxed text-muted-foreground">{productionGroup?groupReleaseCopy(language).scope:nativeProductionDmEnabled()?conversationGuide(language).why:group.boundary}</p>}
     {mayProbe&&available&&(!nativeHostedBuild||nativeHostedDocumentAllowed())&&NativeGroupPanel?<NativePanelBoundary fallback={unavailable}><Suspense fallback={<p role="status" className="text-sm text-muted-foreground">{inbox.checking}</p>}><NativeGroupPanel ownerId={ownerId} conversationId={conversationId} productionGroup={productionGroup} participants={participants} closedNative={closedNative} requiredPending={requiredPending} requiredLegacy={requiredLegacy} onNativeClosed={onNativeClosed} onCutoverChanged={onCutoverChanged}/></Suspense></NativePanelBoundary>
-      : mayProbe&&available===null?<p role="status" className="text-sm text-muted-foreground">{inbox.checking}</p>:unavailable}
+      : mayProbe&&available===null?<p role="status" className="text-sm text-muted-foreground">{inbox.checking}</p>:openSecure?entrance:unavailable}
   </div>;
 }
 

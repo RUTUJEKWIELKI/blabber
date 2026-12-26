@@ -2595,7 +2595,7 @@ export const de: Record<MessageKey, string> = {
   "beta7.helpQ3": "Wie funktionieren Beiträge, Antworten und Hashtags?",
   "beta7.helpA3": "Schreib einen kurzen Beitrag von Home aus. Antworten, Zitate und Reposts halten das Gespräch am Original. Füge einen Hashtag wie #lesen hinzu, damit der Beitrag findbar ist, und folge Tags, die dich interessieren.",
   "beta7.helpQ4": "Wer sieht meine Beiträge und Nachrichten?",
-  "beta7.helpA4": "Öffentliche Konten sind für alle sichtbar, auch über Teilen-Links. Stelle in den Einstellungen auf privat, dann sehen nur bestätigte Follower deine Beiträge. Direktnachrichten sehen nur die Teilnehmenden; sie sind noch nicht Ende-zu-Ende verschlüsselt.",
+  "beta7.helpA4": "Öffentliche Konten sind für alle sichtbar, auch über Teilen-Links. In den Einstellungen kannst du dein Konto privat machen, damit nur bestätigte Follower deine Beiträge sehen. Unterstützte private Chats schützen neue Nachrichten nach der Einrichtung durch Ende-zu-Ende-Verschlüsselung; gewöhnliche Nachrichten und ältere unverschlüsselte Verläufe bleiben für den Server lesbar.",
   "beta7.helpQ5": "Wie melde ich einen Bug oder schlage etwas vor?",
   "beta7.helpA5": "Nutze den Feedback-Button in der App. Er hängt die Seite an, auf der du bist, was beim Reproduzieren hilft. Schädliche Inhalte meldest du über die Melde-Aktion am Beitrag selbst.",
   "beta7.helpQ6": "Ist incommon down oder nur bei mir?",

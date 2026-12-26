@@ -40,8 +40,10 @@ combine unread notifications with an activity type.
 
 ## Privacy boundaries
 
-- Direct messages are **not end-to-end encrypted**. The server stores their
-  content. Post tokens cannot read chat; a [DM-only bot token](./bot-accounts.mdx) can access only its bot’s eligible conversations.
+- Supported private human chats can use [end-to-end encryption](./encrypted-messaging.mdx)
+  after participants complete setup. Ordinary messages and older unencrypted
+  history remain readable by the server. Post tokens cannot read chat; a
+  [DM-only bot token](./bot-accounts.mdx) can access only its bot’s eligible conversations.
 - Signing in to the app and authorizing an automation are different things.
   Keep session cookies in the browser. Give each integration its own token
   with the narrowest scope it needs.

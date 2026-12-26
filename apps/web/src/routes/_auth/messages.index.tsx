@@ -20,6 +20,7 @@ import { MessagesSkeleton } from "@/components/skeletons";
 import { formatDateTime } from "@/lib/format";
 import { translate, useI18n } from "@/lib/i18n";
 import { getLanguage } from "@/lib/preferences";
+import { PrivateMessagingSetup } from "@/components/chat/private-messaging-setup";
 import { SecureInboxEntry } from "@/components/chat/secure-inbox-entry";
 
 // Index route, sibling of messages.$conversationId — NOT its parent.
@@ -113,6 +114,7 @@ function MessagesPage() {
           </div>
         </header>
         <SecureInboxEntry language={language} />
+        {myId && view==="conversations" && <PrivateMessagingSetup ownerId={myId} placement="inbox"/>}
         {stickerPack && (
           <div className="mt-4">
             <StickerPackShareBanner token={stickerPack} />

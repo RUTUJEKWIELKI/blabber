@@ -54,3 +54,23 @@ it("provides group-only owners device setup only from a separate server authoriz
  group.device.mockResolvedValue(true);mount();expect(await screen.findByTestId("browser-preparation")).toBeVisible();
  expect(group.status).not.toHaveBeenCalled();
 });
+
+it("a first-time device deep link explains the account step without enrolling or preparing", async () => {
+  admission.mockResolvedValue({...base, mode:"opt-in", accountApproved:false});
+  group.enabled=true;group.device.mockResolvedValue(false);
+  mount();
+  expect(await screen.findByText(/Start in your account settings/)).toBeVisible();
+  expect(screen.getByRole("link",{name:"nav.settings"})).toHaveAttribute("href","/settings?section=account#settings-account-e2ee");
+  expect(screen.queryByTestId("browser-preparation")).toBeNull();
+});
+
+it("no false setup prompt when new enrollment is stopped; a failed check can be retried", async () => {
+  admission.mockRejectedValueOnce(Error("offline")).mockResolvedValue({...base,mode:"off",acceptingNew:false,accountApproved:false});
+  mount();
+  const retry=await screen.findByRole("button",{name:"common.tryAgain"});
+  retry.click();
+  await waitFor(()=>expect(admission).toHaveBeenCalledTimes(2));
+  await waitFor(()=>expect(screen.queryByRole("button",{name:"common.tryAgain"})).toBeNull());
+  expect(screen.queryByText(/Start in your account settings/)).toBeNull();
+  expect(screen.queryByTestId("browser-preparation")).toBeNull();
+});

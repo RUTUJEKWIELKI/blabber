@@ -7,6 +7,7 @@ import { useI18n } from "@/lib/i18n";
 import { nativeProductionAdmissionCopy } from "@/lib/i18n/native-production-admission";
 import { groupReleaseCopy } from "@/lib/i18n/native-group-release";
 import { productionFilePreferenceEnabled } from "@/lib/e2ee/native-production-group-admission";
+import { privateSetupCopy } from "@/lib/i18n/private-messaging-setup";
 import { nativeDmAccountCopy } from "@/lib/i18n/native-dm-account";
 import { nativeDmOfflineCopy } from "@/lib/i18n/native-dm-offline";
 import { nativeCutoverCopy } from "@/lib/i18n/native-cutover";
@@ -21,7 +22,7 @@ import { requestStepUp } from "@/lib/step-up";
 import { cachedViewer, subscribeViewer } from "@/lib/viewer-cache";
 
 const defaultChanged="incommon:dm-defaults-changed";
-type Props = {ownerId: string; conversationId?: string; onLegacyWriterChange?:(allowed:boolean)=>void};
+type Props = {ownerId: string; required?: boolean; registeredDevice?: boolean; conversationId?: string; onLegacyWriterChange?:(allowed:boolean)=>void};
 const control = "inline-flex min-h-11 max-w-full items-center justify-center rounded-lg px-2.5 py-1 text-start text-sm font-medium leading-tight text-primary-text [overflow-wrap:anywhere] hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring";
 function pending(s:ProductionAdmission) {return s.eligible && s.acceptingNew && s.mode==="opt-in";}
 
@@ -33,10 +34,11 @@ export function NativeProductionAdmissionPanel(props: Props) {
   return viewer === props.ownerId ? <Panel key={JSON.stringify([props.ownerId,props.conversationId])} {...props}/> : null;
 }
 
-function Panel({ownerId, conversationId, onLegacyWriterChange}: Props) {
+function Panel({ownerId, conversationId, onLegacyWriterChange,required=false,registeredDevice=false}: Props) {
   const cache = useQueryClient();
   const {language,t} = useI18n();
   const copy = nativeProductionAdmissionCopy(language), labels = nativeDmAccountCopy(language);
+  const guide=privateSetupCopy(language);
   const filePreference = productionFilePreferenceEnabled() ? groupReleaseCopy(language) : null;
   const [snapshot,setSnapshot] = useState<ProductionAdmission|null>(null);
   const [busy,setBusy] = useState(false);
@@ -70,7 +72,7 @@ function Panel({ownerId, conversationId, onLegacyWriterChange}: Props) {
         const account=conversationId && onLegacyWriterChange && !next.eligible?
           await readProductionAdmission(ownerId,undefined,controller.signal):next;
         if(!valid())return;
-        onLegacyWriterChange?.(account.eligible && !account.accountWideDm && !next.accountWideDm && next.mode!=="active");
+        onLegacyWriterChange?.(!required && account.eligible && !account.accountWideDm && !next.accountWideDm && next.mode!=="active");
         setSnapshot(next);
       } catch {
         if(valid()){onLegacyWriterChange?.(false);setSnapshot(null);setProblem("unavailable");}
@@ -80,7 +82,7 @@ function Panel({ownerId, conversationId, onLegacyWriterChange}: Props) {
       }
     })();
     return () => {alive.current=false;controller.abort();operation.current?.abort();operation.current=null;};
-  },[cache,ownerId,conversationId,revision,onLegacyWriterChange]);
+  },[cache,ownerId,conversationId,revision,onLegacyWriterChange,required]);
 
   // Other tabs may enable the default while a legacy draft is open. The
   // signal carries no preference and grants nothing: stop composing until a
@@ -124,6 +126,7 @@ function Panel({ownerId, conversationId, onLegacyWriterChange}: Props) {
       if(current()&&!controller.signal.aborted){
         setSnapshot(updated);setConfirmWithdrawal(false);
         if(!conversationId){
+          void cache.invalidateQueries({queryKey:["private-setup-account",ownerId]});
           window.dispatchEvent(new Event(defaultChanged));
           try{localStorage.setItem(defaultChanged,crypto.randomUUID());}catch{/* metadata invalidation only */}
         } else if(!updated.eligible || updated.accountWideDm)onLegacyWriterChange?.(false);
@@ -160,16 +163,31 @@ function Panel({ownerId, conversationId, onLegacyWriterChange}: Props) {
       accepting&&!snapshot?.accountWideDm&&!snapshot?.ownApproved?settingsLink:
       waitingForPeer&&deviceAllowed?<a href={nativeDevicePath} className={control}>{labels.manage}</a>:null:
     canEnable?<Button type="button" aria-describedby={disclosureId} className="min-h-11 max-w-full whitespace-normal" disabled={busy} onClick={()=>void submit("enable")}>{labels.enable}</Button>:
-    deviceAllowed?<a href={nativeDevicePath} className={control}>{labels.manage}</a>:null;
+    deviceAllowed?<a href={nativeDevicePath} className={control}>{required&&!registeredDevice?labels.setup:required?guide.check:labels.manage}</a>:null;
+  // The server reports whether this account has *a* registered device.
+  // It cannot prove this browser owns a key, or that a chat is active.
+  const setupSteps=[guide.account,guide.browser,guide.compare];
+  const scopeText=required?nativePolicyIntroCopy(language).scope+" "+nativePolicyIntroCopy(language).backupUnavailable:labels.scope;
+  const accountSetup=required&&!conversationId;
   const Icon=conversationId?(active?ShieldCheck:LockKeyholeOpen):KeyRound;
-  return <section aria-label={labels.title} className={conversationId?"min-w-0 shrink-0 border-b border-border bg-card px-3":"min-w-0 rounded-xl border border-border bg-card px-4 py-2"} aria-busy={busy}>
+  return <section data-private-setup={accountSetup?"settings":undefined} aria-label={accountSetup?guide.title:labels.title} className={conversationId?"min-w-0 shrink-0 border-b border-border bg-card px-3":"min-w-0 rounded-2xl border border-border bg-card p-4 shadow-(--shadow-card) sm:p-5"} aria-busy={busy}>
+    {accountSetup&&<header className="mb-3 space-y-2 border-b border-border pb-3">
+      <h2 id="settings-account-e2ee" tabIndex={-1} className="flex items-center gap-2 text-lg font-semibold"><KeyRound className="size-5 shrink-0 text-primary-text" aria-hidden="true"/>{guide.title}</h2>
+      <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{guide.why}</p>
+      <ol className="space-y-2 pt-1 text-sm">
+        {setupSteps.map((step,i)=><li key={i} aria-current={snapshot?.eligible && i===(snapshot.accountApproved && snapshot.accountWideDm?1:0)?"step":undefined} className="flex items-baseline gap-2 aria-[current=step]:font-semibold">
+          <b aria-hidden="true" className="grid size-6 shrink-0 place-items-center rounded-full bg-muted text-xs text-primary-text">{new Intl.NumberFormat(language).format(i+1)}</b>{step}
+        </li>)}
+      </ol>
+    </header>}
     <div className={conversationId?"grid min-h-12 grid-cols-[1rem_minmax(0,1fr)_minmax(0,auto)_2.75rem] items-center gap-x-1 sm:gap-x-2 [&>a]:max-w-[8rem] sm:[&>a]:max-w-none":"flex min-h-12 flex-wrap items-center gap-x-2 gap-y-1"}>
-      <Icon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground"/>
+      {!accountSetup&&<Icon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground"/>}
       <div className="min-w-0 flex-1 py-1 text-sm leading-tight [overflow-wrap:anywhere]">
-        {conversationId?<span className="font-medium">{active?labels.title:labels.plain}</span>:<h3 id="settings-account-e2ee" tabIndex={-1} className="font-semibold">{labels.title}</h3>}
+        {conversationId?<span className="font-medium">{active?labels.title:labels.plain}</span>:!accountSetup?<h3 id="settings-account-e2ee" tabIndex={-1} className="font-semibold">{labels.title}</h3>:null}
+        {required&&conversationId&&snapshot&&!active&&<p role="status" className="mt-1 text-sm font-medium">{guide.blocked}</p>}
         {status&&problem!=="unavailable"&&<p role="status" className="mt-1 text-xs text-muted-foreground">{status}</p>}
       </div>
-      {!conversationId&&canEnable&&<p id={disclosureId} className="w-full pb-1 text-sm leading-relaxed text-muted-foreground">{labels.scope}{filePreference&&<> <a href="#settings-account-encrypted-files" className="text-primary-text underline">{filePreference.files}</a></>}</p>}
+      {!conversationId&&canEnable&&<p id={disclosureId} className="w-full pb-1 text-sm leading-relaxed text-muted-foreground">{scopeText}{filePreference&&<> <a href="#settings-account-encrypted-files" className="text-primary-text underline">{filePreference.files}</a></>}</p>}
       {primary}
       <button type="button" aria-expanded={expanded} aria-controls={detailsId} aria-label={labels.details} title={labels.details}
         onClick={()=>{setExpanded(!expanded);setConfirmWithdrawal(false);}}

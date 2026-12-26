@@ -23,7 +23,7 @@ const copy = {
       "incommon": {
         "feed": "Following shows the newest posts first. For You can reorder a page using interests and followed tags.",
         "people": "Spaces bring channels together under shared rules.",
-        "messages": "Direct and group chats. Messages are not end-to-end encrypted.",
+        "messages": "Direct and group chats; supported private chats use end-to-end encryption after setup. Older ordinary messages do not.",
         "formats": "Posts can include images or a poll.",
         "controls": "Private accounts receive follow requests."
       },
@@ -64,7 +64,7 @@ const copy = {
       "incommon": {
         "feed": "W Obserwowanych najnowsze wpisy są na górze. W sekcji Dla Ciebie kolejność wpisów na stronie może zależeć od zainteresowań i obserwowanych tagów.",
         "people": "Przestrzenie łączą kanały, dla których można ustalić wspólne zasady.",
-        "messages": "Rozmowy indywidualne i grupowe. Wiadomości nie są szyfrowane metodą end-to-end.",
+        "messages": "Rozmowy indywidualne i grupowe; obsługiwane prywatne rozmowy są szyfrowane end-to-end po konfiguracji. Starsze zwykłe wiadomości nie są.",
         "formats": "Wpis może zawierać zdjęcia lub ankietę.",
         "controls": "Na koncie prywatnym otrzymujesz prośby o obserwowanie."
       },
@@ -105,7 +105,7 @@ const copy = {
       "incommon": {
         "feed": "Im Folge-Feed stehen die neuesten Beiträge oben. Für dich kann Beiträge einer Seite nach Interessen und abonnierten Tags sortieren.",
         "people": "Spaces bündeln Kanäle unter gemeinsamen Regeln.",
-        "messages": "Einzel- und Gruppenchats. Nachrichten sind nicht Ende-zu-Ende-verschlüsselt.",
+        "messages": "Einzel- und Gruppenchats; unterstützte private Chats sind nach Einrichtung Ende-zu-Ende-verschlüsselt. Ältere gewöhnliche Nachrichten sind es nicht.",
         "formats": "Beiträge können Bilder oder eine Umfrage enthalten.",
         "controls": "Private Konten erhalten Folgeanfragen."
       },
@@ -146,7 +146,7 @@ const copy = {
       "incommon": {
         "feed": "Siguiendo muestra las publicaciones más recientes primero. Para ti puede reordenar una página según tus intereses y las etiquetas que sigues.",
         "people": "Los espacios agrupan canales bajo reglas comunes.",
-        "messages": "Chats individuales y grupales. Los mensajes no tienen cifrado de extremo a extremo.",
+        "messages": "Chats individuales y grupales; los chats privados compatibles se cifran de extremo a extremo tras configurarlos. Los mensajes ordinarios anteriores no.",
         "formats": "Las publicaciones pueden incluir imágenes o una encuesta.",
         "controls": "Las cuentas privadas reciben solicitudes de seguimiento."
       },
@@ -187,7 +187,7 @@ const copy = {
       "incommon": {
         "feed": "Le fil des abonnements affiche les publications récentes en premier. Pour vous peut réordonner une page selon vos centres d’intérêt et les mots-clés suivis.",
         "people": "Les espaces réunissent des canaux autour de règles communes.",
-        "messages": "Conversations individuelles ou de groupe. Les messages ne sont pas chiffrés de bout en bout.",
+        "messages": "Discussions individuelles et de groupe ; les discussions privées compatibles sont chiffrées de bout en bout après configuration. Les anciens messages ordinaires ne le sont pas.",
         "formats": "Une publication peut inclure des images ou un sondage.",
         "controls": "Les comptes privés reçoivent des demandes d’abonnement."
       },
@@ -228,7 +228,7 @@ const copy = {
       "incommon": {
         "feed": "У стрічці підписок нові дописи показуються першими. Стрічка «Для вас» може змінювати порядок дописів на сторінці за інтересами та відстежуваними тегами.",
         "people": "Простори об’єднують канали зі спільними правилами.",
-        "messages": "Особисті та групові чати. Повідомлення не захищені наскрізним шифруванням.",
+        "messages": "Особисті та групові чати; підтримувані приватні чати отримують наскрізне шифрування після налаштування. Старі звичайні повідомлення не шифруються наскрізно.",
         "formats": "Допис може містити зображення або опитування.",
         "controls": "Приватні акаунти отримують запити на підписку."
       },
@@ -269,7 +269,7 @@ const copy = {
       "incommon": {
         "feed": "Il feed dei seguiti mostra prima i post recenti. Per te può riordinare i post di una pagina in base a interessi e tag seguiti.",
         "people": "Gli spazi raccolgono canali con regole comuni.",
-        "messages": "Chat individuali e di gruppo. I messaggi non sono crittografati end-to-end.",
+        "messages": "Chat individuali e di gruppo; le chat private compatibili sono crittografate end-to-end dopo la configurazione. I vecchi messaggi ordinari non lo sono.",
         "formats": "I post possono includere immagini o un sondaggio.",
         "controls": "Gli account privati ricevono richieste di seguirli."
       },
@@ -310,7 +310,7 @@ const copy = {
       "incommon": {
         "feed": "Seguindo exibe as publicações mais recentes primeiro. Para você pode reordenar uma página com base nos interesses e nas tags seguidas.",
         "people": "Espaços reúnem canais com regras em comum.",
-        "messages": "Conversas individuais e em grupo. As mensagens não têm criptografia de ponta a ponta.",
+        "messages": "Conversas individuais e em grupo; conversas privadas compatíveis têm criptografia de ponta a ponta após a configuração. Mensagens comuns antigas não têm.",
         "formats": "As publicações podem incluir imagens ou uma enquete.",
         "controls": "Contas privadas recebem solicitações para seguir."
       },
@@ -351,7 +351,7 @@ const copy = {
       "incommon": {
         "feed": "Volgend toont de nieuwste berichten eerst. Voor jou kan de berichten op een pagina ordenen op basis van interesses en gevolgde tags.",
         "people": "Spaces brengen kanalen samen onder gedeelde regels.",
-        "messages": "Privé- en groepsgesprekken. Berichten zijn niet end-to-end versleuteld.",
+        "messages": "Individuele en groepschats; ondersteunde privéchats zijn na installatie end-to-end versleuteld. Oudere gewone berichten niet.",
         "formats": "Berichten kunnen afbeeldingen of een peiling bevatten.",
         "controls": "Privéaccounts ontvangen volgverzoeken."
       },
@@ -392,7 +392,7 @@ const copy = {
       "incommon": {
         "feed": "U sledovaných se zobrazují nejnovější příspěvky jako první. Sekce Pro vás může řadit příspěvky na stránce podle zájmů a sledovaných štítků.",
         "people": "Prostory sdružují kanály se společnými pravidly.",
-        "messages": "Osobní a skupinové chaty. Zprávy nejsou šifrovány mezi koncovými zařízeními.",
+        "messages": "Individuální a skupinové chaty; podporované soukromé chaty mají po nastavení koncové šifrování. Starší běžné zprávy ho nemají.",
         "formats": "Příspěvky mohou obsahovat obrázky nebo anketu.",
         "controls": "Soukromé účty dostávají žádosti o sledování."
       },
@@ -433,7 +433,7 @@ const copy = {
       "incommon": {
         "feed": "Följer visar de senaste inläggen först. För dig kan ordna om en sida utifrån intressen och taggar du följer.",
         "people": "Spaces samlar kanaler med gemensamma regler.",
-        "messages": "Enskilda chattar och gruppchattar. Meddelanden är inte totalsträckskrypterade.",
+        "messages": "Enskilda chattar och gruppchattar; privata chattar som stöds är totalsträckskrypterade efter konfigurering. Äldre vanliga meddelanden är inte det.",
         "formats": "Inlägg kan innehålla bilder eller en omröstning.",
         "controls": "Privata konton tar emot följförfrågningar."
       },
@@ -474,7 +474,7 @@ const copy = {
       "incommon": {
         "feed": "Takip edilenler akışında en yeni gönderiler önce gösterilir. Sana özel, bir sayfadaki gönderileri ilgi alanlarına ve takip edilen etiketlere göre sıralayabilir.",
         "people": "Alanlar, kanalları ortak kurallar altında bir araya getirir.",
-        "messages": "Bire bir ve grup sohbetleri. Mesajlar uçtan uca şifrelenmez.",
+        "messages": "Bire bir ve grup sohbetleri; desteklenen özel sohbetler kurulumdan sonra uçtan uca şifrelenir. Eski normal mesajlar bu kapsama girmez.",
         "formats": "Gönderilere görsel veya anket eklenebilir.",
         "controls": "Gizli hesaplara takip isteği gönderilir."
       },
@@ -515,7 +515,7 @@ const copy = {
       "incommon": {
         "feed": "フォロー中では新しい投稿が先に表示されます。おすすめでは、興味やフォロー中のタグに応じてページ内の投稿順が変わることがあります。",
         "people": "スペースでは、共通のルールの下に複数のチャンネルをまとめられます。",
-        "messages": "個別チャットとグループチャットがあります。メッセージはエンドツーエンド暗号化されていません。",
+        "messages": "個人・グループチャット。対応するプライベートチャットは設定後にエンドツーエンド暗号化されます。以前の通常メッセージは対象外です。",
         "formats": "画像やアンケート付きの投稿ができます。",
         "controls": "非公開アカウントにはフォローリクエストが届きます。"
       },
@@ -556,7 +556,7 @@ const copy = {
       "incommon": {
         "feed": "팔로잉은 최신 게시물을 먼저 보여 줍니다. 추천 피드에서는 관심사와 팔로우한 태그에 따라 한 페이지 안의 순서가 달라질 수 있습니다.",
         "people": "스페이스에서는 여러 채널을 공통 규칙 아래 묶을 수 있습니다.",
-        "messages": "개인 및 그룹 채팅을 지원합니다. 메시지는 종단 간 암호화되지 않습니다.",
+        "messages": "개인 및 그룹 채팅. 지원되는 비공개 채팅은 설정 후 종단 간 암호화됩니다. 이전의 일반 메시지는 적용되지 않습니다.",
         "formats": "이미지 또는 설문을 포함한 게시물을 올릴 수 있습니다.",
         "controls": "비공개 계정은 팔로우 요청을 받습니다."
       },
@@ -597,7 +597,7 @@ const copy = {
       "incommon": {
         "feed": "Linimasa Mengikuti menampilkan kiriman terbaru lebih dulu. Untuk Anda dapat mengurutkan ulang kiriman dalam satu halaman berdasarkan minat dan tag yang diikuti.",
         "people": "Ruang menghimpun kanal dengan aturan bersama.",
-        "messages": "Percakapan pribadi dan grup. Pesan tidak dienkripsi secara menyeluruh dari ujung ke ujung.",
+        "messages": "Percakapan pribadi dan grup; chat privat yang didukung dienkripsi ujung ke ujung setelah pengaturan. Pesan biasa sebelumnya tidak.",
         "formats": "Kiriman dapat memuat gambar atau jajak pendapat.",
         "controls": "Akun privat menerima permintaan mengikuti."
       },
@@ -638,7 +638,7 @@ const copy = {
       "incommon": {
         "feed": "Mục Đang theo dõi hiển thị bài mới nhất trước. Mục Dành cho bạn có thể sắp xếp lại bài trên từng trang dựa theo sở thích và thẻ bạn theo dõi.",
         "people": "Không gian tập hợp các kênh dùng chung nội quy.",
-        "messages": "Trò chuyện riêng và theo nhóm. Tin nhắn không được mã hóa đầu cuối.",
+        "messages": "Trò chuyện cá nhân và nhóm; cuộc trò chuyện riêng tư được hỗ trợ sẽ mã hóa đầu cuối sau khi thiết lập. Tin nhắn thông thường trước đó không được mã hóa đầu cuối.",
         "formats": "Bài đăng có thể chứa ảnh hoặc cuộc thăm dò.",
         "controls": "Tài khoản riêng tư nhận yêu cầu theo dõi."
       },
@@ -679,7 +679,7 @@ const copy = {
       "incommon": {
         "feed": "ฟีดที่กำลังติดตามแสดงโพสต์ใหม่ก่อน ส่วนฟีดสำหรับคุณอาจเรียงโพสต์ในแต่ละหน้าใหม่ตามความสนใจและแท็กที่ติดตาม",
         "people": "พื้นที่รวบรวมช่องที่ใช้กฎร่วมกัน",
-        "messages": "รองรับแชทส่วนตัวและแชทกลุ่ม ข้อความไม่ได้เข้ารหัสแบบต้นทางถึงปลายทาง",
+        "messages": "แชตรายบุคคลและกลุ่ม แชตส่วนตัวที่รองรับจะเข้ารหัสแบบต้นทางถึงปลายทางหลังตั้งค่า ข้อความปกติก่อนหน้านี้ไม่เข้ารหัสแบบนี้",
         "formats": "โพสต์ใส่รูปภาพหรือแบบสำรวจได้",
         "controls": "บัญชีส่วนตัวจะได้รับคำขอติดตาม"
       },
@@ -720,7 +720,7 @@ const copy = {
       "incommon": {
         "feed": "फ़ॉलोइंग में नई पोस्ट पहले आती हैं। आपके लिए फ़ीड आपकी रुचियों और फ़ॉलो किए गए टैग के आधार पर एक पेज की पोस्ट का क्रम बदल सकता है।",
         "people": "स्पेस में एक जैसे नियमों वाले चैनल एक साथ रखे जा सकते हैं।",
-        "messages": "निजी और समूह चैट उपलब्ध हैं। संदेश एंड-टू-एंड एन्क्रिप्टेड नहीं हैं।",
+        "messages": "व्यक्तिगत और समूह चैट; समर्थित निजी चैट सेटअप के बाद एंड-टू-एंड एन्क्रिप्ट होती हैं। पुराने सामान्य संदेश नहीं।",
         "formats": "पोस्ट में चित्र या मतदान जोड़ा जा सकता है।",
         "controls": "निजी खातों को फ़ॉलो करने के अनुरोध मिलते हैं।"
       },
@@ -761,7 +761,7 @@ const copy = {
       "incommon": {
         "feed": "Fluxul conturilor urmărite afișează mai întâi postările noi. Pentru tine poate reordona o pagină după interese și etichetele urmărite.",
         "people": "Spațiile reunesc canale cu reguli comune.",
-        "messages": "Conversații individuale și de grup. Mesajele nu au criptare integrală între participanți.",
+        "messages": "Conversații individuale și de grup; conversațiile private compatibile sunt criptate de la un capăt la altul după configurare. Mesajele obișnuite anterioare nu.",
         "formats": "Postările pot include imagini sau un sondaj.",
         "controls": "Conturile private primesc solicitări de urmărire."
       },
@@ -802,7 +802,7 @@ const copy = {
       "incommon": {
         "feed": "Η ροή των λογαριασμών που ακολουθείς εμφανίζει πρώτα τις νεότερες αναρτήσεις. Η ροή Για εσένα μπορεί να αλλάζει τη σειρά μιας σελίδας με βάση τα ενδιαφέροντα και τις ετικέτες που ακολουθείς.",
         "people": "Οι χώροι συγκεντρώνουν κανάλια με κοινούς κανόνες.",
-        "messages": "Ατομικές και ομαδικές συνομιλίες. Τα μηνύματα δεν κρυπτογραφούνται από άκρο σε άκρο.",
+        "messages": "Ατομικές και ομαδικές συνομιλίες· οι υποστηριζόμενες ιδιωτικές συνομιλίες κρυπτογραφούνται από άκρο σε άκρο μετά τη ρύθμιση. Τα παλαιότερα απλά μηνύματα όχι.",
         "formats": "Μια ανάρτηση μπορεί να περιλαμβάνει εικόνες ή δημοσκόπηση.",
         "controls": "Οι ιδιωτικοί λογαριασμοί λαμβάνουν αιτήματα παρακολούθησης."
       },
@@ -843,7 +843,7 @@ const copy = {
       "incommon": {
         "feed": "A követett fiókok hírfolyamában a legújabb bejegyzések vannak elöl. A Neked az érdeklődési körök és követett címkék alapján átrendezheti az oldal bejegyzéseit.",
         "people": "A terek közös szabályok alá rendezik a csatornákat.",
-        "messages": "Egyéni és csoportos beszélgetések. Az üzenetek nincsenek végpontok között titkosítva.",
+        "messages": "Egyéni és csoportos csevegések; a támogatott privát csevegések beállítás után végpontok közötti titkosítást használnak. A korábbi hagyományos üzenetek nem.",
         "formats": "A bejegyzés képeket vagy szavazást tartalmazhat.",
         "controls": "A privát fiókok követési kérelmeket kapnak."
       },
@@ -884,7 +884,7 @@ const copy = {
       "incommon": {
         "feed": "Feedet med fulgte konti viser de nyeste opslag først. Til dig kan ændre rækkefølgen på en side ud fra interesser og fulgte tags.",
         "people": "Rum samler kanaler med fælles regler.",
-        "messages": "Private samtaler og gruppechats. Beskederne er ikke ende-til-ende-krypterede.",
+        "messages": "Enkelt- og gruppechats; understøttede private chats er ende-til-ende-krypteret efter opsætning. Ældre almindelige beskeder er ikke.",
         "formats": "Opslag kan indeholde billeder eller en afstemning.",
         "controls": "Private konti modtager følgeanmodninger."
       },
@@ -925,7 +925,7 @@ const copy = {
       "incommon": {
         "feed": "Seurattujen syöte näyttää uusimmat julkaisut ensin. Sinulle-syöte voi järjestää sivun julkaisuja kiinnostuksen kohteiden ja seurattujen tunnisteiden perusteella.",
         "people": "Tilat kokoavat kanavia yhteisten sääntöjen alle.",
-        "messages": "Kahdenkeskiset ja ryhmäkeskustelut. Viestejä ei salata päästä päähän.",
+        "messages": "Kahdenväliset keskustelut ja ryhmäkeskustelut; tuetut yksityiset keskustelut ovat päästä päähän salattuja käyttöönoton jälkeen. Aiemmat tavalliset viestit eivät ole.",
         "formats": "Julkaisuun voi lisätä kuvia tai kyselyn.",
         "controls": "Yksityiset tilit saavat seuraamispyyntöjä."
       },
@@ -966,7 +966,7 @@ const copy = {
       "incommon": {
         "feed": "Strømmen for kontoer du følger, viser de nyeste innleggene først. For deg kan sortere innlegg på en side ut fra interesser og emneknagger du følger.",
         "people": "Rom samler kanaler med felles regler.",
-        "messages": "Samtaler med en person eller en gruppe. Meldingene er ikke ende-til-ende-kryptert.",
+        "messages": "Enkelt- og gruppechatter; støttede private chatter er ende-til-ende-kryptert etter oppsett. Eldre vanlige meldinger er ikke det.",
         "formats": "Innlegg kan inneholde bilder eller en avstemning.",
         "controls": "Private kontoer mottar følgeforespørsler."
       },
@@ -1007,7 +1007,7 @@ const copy = {
       "incommon": {
         "feed": "关注动态优先显示最新帖子。为你推荐可根据兴趣和关注的标签调整一页内帖子的顺序。",
         "people": "空间可以把多个频道组织在一起，并设定共同规则。",
-        "messages": "支持单聊和群聊。消息不采用端到端加密。",
+        "messages": "一对一和群聊；受支持的私密聊天完成设置后采用端到端加密。之前的普通消息不受此加密保护。",
         "formats": "帖子可包含图片或投票。",
         "controls": "不公开的账号会收到关注请求。"
       },
@@ -1048,7 +1048,7 @@ const copy = {
       "incommon": {
         "feed": "追蹤動態優先顯示最新貼文。「為你推薦」可依興趣與追蹤的標籤調整單頁內貼文的順序。",
         "people": "空間可將多個頻道組織在一起，並設定共同規則。",
-        "messages": "支援一對一和群組聊天。訊息未採用端對端加密。",
+        "messages": "一對一和群組聊天；支援的私人聊天完成設定後採用端對端加密。之前的一般訊息不受此加密保護。",
         "formats": "貼文可包含圖片或投票。",
         "controls": "不公開帳號會收到追蹤要求。"
       },

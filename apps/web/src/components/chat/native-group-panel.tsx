@@ -1,4 +1,7 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { Check, Fingerprint, LockKeyhole, Paperclip, RefreshCw, Send, ShieldCheck } from "lucide-react";
+import { conversationGuide } from "@/lib/i18n/native-conversation-guide";
+import { groupFileNotice } from "@/lib/i18n/group-file-notice";
 import { useQueryClient } from "@tanstack/react-query";
 import { cachedViewer, subscribeViewer } from "@/lib/viewer-cache";
 import { Button } from "@blabber/ui/components/button";
@@ -85,6 +88,7 @@ function ScopedNativeGroupPanel({
     device = nativeDeviceCopy(language),
     inbox = secureInboxCopy(language);
   const productionDm = nativeProductionDmEnabled();
+  const guide = conversationGuide(language);
   const offlineCopy = nativeDmOfflineCopy(language);
   const accountCopy = nativeDmAccountCopy(language);
   const mediaBuild = nativeGroupMediaEnabled(),
@@ -100,7 +104,9 @@ function ScopedNativeGroupPanel({
   const mediaEnabled=mediaBuild && !!snapshot?.locallyVerified && (!productionDm || nativeGroupMediaStatusAllowed(snapshot.status));
   const memberLabel=(id:string)=>{
     const user=participants.find(person=>person.id===id);
-    return user?.name ? <><bdi>{user.name}</bdi> <small dir="ltr">({user.username?"@"+user.username:id})</small></> : <bdi>{id}</bdi>;
+    // Display a familiar name, but keep same-name or missing-handle accounts
+    // distinguishable when deciding exactly whose device to trust.
+    return user?.name ? <><bdi>{user.name}</bdi> <small dir="ltr">({user.username?"@"+user.username:id})</small></> : <><bdi>{group.member}</bdi> <small dir="ltr" className="break-all">({id})</small></>;
   };
   const [busy, setBusy] = useState(false),
     [failed, setFailed] = useState(false);
@@ -432,6 +438,17 @@ function ScopedNativeGroupPanel({
     ? allCandidates.find(record => record.deviceId !== self)?.deviceId : undefined;
   const singleGroupRoster=productionGroup && eligible.length>=2 && eligible.length<=4 && eligible.every(m=>m.devices.length===1) && allCandidates.some(d=>d.deviceId===self);
   const pinned = new Set(productionDm ? snapshot?.pinnedDeviceIds ?? [] : []);
+  // Use account names for the common single-device flow; if device names
+  // aren't known, identify the exact device, never another person's key.
+  const accessibleCodeLabel=(id:string)=>{
+    if(!productionDm)return group.verify+": "+id;
+    const record=allCandidates.find(r=>r.deviceId===id) ?? status?.roster.find(r=>r.deviceId===id);
+    const person=participants.find(p=>p.id===record?.expectedOwnerId);
+    if(!person?.name)return guide.code+": "+id;
+    const label=person.name+" ("+(person.username?"@"+person.username:person.id)+")";
+    const multiple=(eligible.find(m=>m.ownerId===person.id)?.devices.length??0)>1;
+    return guide.code+": "+label+(multiple?" · "+id:"");
+  };
   const selectedIds = allCandidates
     .filter(
       (record) =>
@@ -567,13 +584,35 @@ function ScopedNativeGroupPanel({
       : { kind: "consent", fingerprints: {}, expectedHead: head });
   }, [accountDefault, productionDm, closedNative, busy, failed, blocked, pending, restartOpen,
     singlePeer, snapshot, request, head, validRequest, needsConsent, validConsent]);
+  // A saved approval or a roster returned by the server is not local proof
+  // of key ownership. Do not mark the conversation ready on those alone.
+  const interrupted = failed || policyWaiting || blocked || !!snapshot?.locallyBlocked || status?.state === "invalidated";
+  const locallyReady = !interrupted && !pending && !restartOpen && snapshot?.locallyVerified === true &&
+    status?.state === "active" && snapshot.canSend && status.plaintextWritesClosed === true;
+  const stage = !snapshot ? 0 : status?.state === "active" && snapshot.locallyVerified && !restartOpen ? 2 : 1;
   return (
     <section
-      aria-label={productionGroup?groupReleaseCopy(language).group:group.title}
-      className="space-y-4 rounded-xl border border-border bg-card p-4"
+      aria-label={productionGroup?groupReleaseCopy(language).group:productionDm?accountCopy.title:group.title}
+      className="min-w-0 space-y-4 rounded-2xl border border-border bg-card p-3 text-card-foreground sm:p-5 [overflow-wrap:anywhere]"
       aria-busy={busy}
     >
-      <div className="flex flex-wrap gap-2">
+      {productionDm && <header className="space-y-3">
+        <h2 className="flex min-w-0 items-center gap-3 text-lg font-semibold leading-tight">
+          {locallyReady ? <ShieldCheck className="size-6 shrink-0 text-primary-text" aria-hidden="true"/> : <LockKeyhole className="size-6 shrink-0 text-primary-text" aria-hidden="true"/>}
+          {locallyReady ? cutoverCopy.list : guide.title}
+        </h2>
+        {!locallyReady && <>
+          <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{guide.why}</p>
+          {!interrupted && <ol aria-label={offlineCopy.progress} className="grid gap-1 rounded-xl bg-muted/50 p-1 sm:grid-cols-3">
+            {[guide.browser,guide.people,guide.activate].map((label,index) => <li key={label} aria-current={index===stage?"step":undefined}
+              className={`flex min-w-0 items-center gap-2 rounded-lg px-2 py-2 text-sm ${index===stage?"bg-card font-semibold text-foreground shadow-sm":"text-muted-foreground"}`}>
+              {index<stage ? <Check className="size-4 shrink-0 text-primary-text" aria-hidden="true"/> : <b aria-hidden="true" className="grid size-5 shrink-0 place-items-center rounded-full border border-current text-xs tabular-nums">{new Intl.NumberFormat(language).format(index+1)}</b>}
+              {label}
+            </li>)}
+          </ol>}
+        </>}
+      </header>}
+      <div className="flex flex-wrap items-center gap-2">
         {!snapshot && !policyWaiting && (
           <Button
             type="button"
@@ -591,7 +630,7 @@ function ScopedNativeGroupPanel({
           disabled={busy}
           onClick={() => void run({ kind: "refresh" })}
         >
-          {dm.refresh}
+          <RefreshCw className="size-4 shrink-0" aria-hidden="true"/>{dm.refresh}
         </Button>
         <a
           href={nativeDevicePath}
@@ -677,7 +716,7 @@ function ScopedNativeGroupPanel({
                 setFingerprints({});
               }}
             >
-              {restart.restart}
+              {productionDm ? guide.reverify : restart.restart}
             </Button>
           )}
           {(request || needsConsent) &&
@@ -685,16 +724,16 @@ function ScopedNativeGroupPanel({
             !blocked &&
             !approvalPending &&
             (!request || snapshot.restartAllowed) && (
-              <section className="space-y-4">
+              <section className="min-w-0 space-y-4 rounded-xl border border-border p-3 sm:p-4">
+                {productionDm && <h3 className="flex items-center gap-2 text-base font-semibold"><Fingerprint className="size-5 shrink-0 text-primary-text" aria-hidden="true"/>{guide.people}</h3>}
                 {request && head && (
                   <p className="rounded-lg border border-border p-3 text-sm">
-                    {mandatoryEncryption
-                      ? requiredCopy.restartBoundary
-                      : restart.restartBoundary}
+                    {mandatoryEncryption || productionDm ? requiredCopy.restartBoundary : restart.restartBoundary}
+                    {productionGroup && <> {groupFileNotice(language).beforeChange}</>}
                   </p>
                 )}
                 <p className="text-sm text-muted-foreground">
-                  {request && !singlePeer && !singleGroupRoster ? group.select : unverifiedIds.length > 0 ? group.verify : ""}
+                  {request && !singlePeer && !singleGroupRoster ? group.select : unverifiedIds.length > 0 && productionDm ? guide.verify : ""}
                 </p>
                 {request && !singlePeer && !singleGroupRoster &&
                   eligible.map((member, index) => (
@@ -747,14 +786,14 @@ function ScopedNativeGroupPanel({
                 {unverifiedIds.length > 0 && (
                   <fieldset className="min-w-0 space-y-3" disabled={busy}>
                     <legend className="mb-1 text-sm leading-5 text-muted-foreground">
-                      {group.verify}
+                      {productionDm ? guide.code : group.verify}
                     </legend>
                     {unverifiedIds.map((id) => (
                       <label key={id} className="block space-y-1 text-sm">
-                        {productionGroup && <bdi className="block font-semibold">{memberLabel((allCandidates.find(r=>r.deviceId===id) ?? status?.roster.find(r=>r.deviceId===id))?.expectedOwnerId ?? id)}</bdi>}
-                        {(!productionDm || unverifiedIds.length > 1 || productionGroup) && <code className="block break-all font-medium">{id}</code>}
+                        {productionDm && <span className="block font-semibold">{memberLabel((allCandidates.find(r=>r.deviceId===id) ?? status?.roster.find(r=>r.deviceId===id))?.expectedOwnerId ?? id)}</span>}
+                        {(!productionDm || allCandidates.filter(r=>r.expectedOwnerId===allCandidates.find(d=>d.deviceId===id)?.expectedOwnerId).length>1) && <code className="block break-all text-xs text-muted-foreground" dir="ltr">{id}</code>}
                         <textarea
-                          aria-label={`${group.verify}: ${id}`}
+                          aria-label={accessibleCodeLabel(id)}
                           value={fingerprints[id] ?? ""}
                           onChange={(event) =>
                             setFingerprints((previous) => ({
@@ -781,13 +820,9 @@ function ScopedNativeGroupPanel({
                   >
                     {request
                       ? head
-                        ? restart.restart
-                        : mandatoryEncryption
-                          ? requiredCopy.request
-                          : dm.request
-                      : mandatoryEncryption
-                        ? requiredCopy.agree
-                        : dm.agree}
+                        ? productionDm ? guide.reverify : restart.restart
+                        : productionDm ? guide.start : mandatoryEncryption ? requiredCopy.request : dm.request
+                      : productionDm ? guide.approve : mandatoryEncryption ? requiredCopy.agree : dm.agree}
                   </Button>
                   {restartOpen && (
                     <Button
@@ -914,7 +949,8 @@ function ScopedNativeGroupPanel({
           )}
           {status?.state === "invalidated" ? (
             <p role="status" className="text-sm text-muted-foreground">
-              {mandatoryEncryption ? requiredCopy.invalidated : dm.invalidated}
+              {productionDm ? groupReleaseCopy(language).rekey : mandatoryEncryption ? requiredCopy.invalidated : dm.invalidated}
+              {productionGroup && closedNative && <> {groupFileNotice(language).afterChange}</>}
             </p>
           ) : !snapshot.canSend || (productionGroup && !nativeClosed) ||
             restartOpen ||
@@ -926,7 +962,7 @@ function ScopedNativeGroupPanel({
               {mandatoryEncryption ? requiredCopy.pending : inbox.waiting}
             </p>
           ) : (
-            <section className="@container/native-composer space-y-3">
+            <section className="@container/native-composer min-w-0 space-y-4 border-t border-border pt-4">
               <p role="status" className="text-sm text-muted-foreground">
                 {productionDm && !productionGroup && status?.state === "active" && status.plaintextWritesClosed && snapshot.locallyVerified
                   ? offlineCopy.delivery
@@ -968,7 +1004,7 @@ function ScopedNativeGroupPanel({
                     key={message.seq}
                     className={`flex ${message.deviceId === self ? "justify-end" : "justify-start"}`}
                   >
-                    <div className="min-w-0 max-w-[85%] space-y-1 rounded-xl bg-muted p-3">
+                    <div className={`min-w-0 max-w-[88%] space-y-1 rounded-2xl px-3 py-2.5 ${message.deviceId===self ? "rounded-ee-sm border border-primary/20 bg-primary/10" : "rounded-es-sm border border-border bg-muted"}`}>
                       {productionGroup && <bdi className="block text-xs font-medium">{memberLabel(status?.roster.find(r=>r.deviceId===message.deviceId)?.expectedOwnerId ?? message.deviceId)}</bdi>}
                       {!productionDm && <code className="block break-all text-xs text-muted-foreground">{message.deviceId}</code>}
                       {message.attachment ? (
@@ -1062,7 +1098,7 @@ function ScopedNativeGroupPanel({
                   />
                 )}
               <form
-                className="flex flex-wrap items-end justify-end gap-2 @lg/native-composer:flex-nowrap"
+                className="flex flex-wrap items-end justify-end gap-2 rounded-2xl border border-border bg-background p-2 focus-within:border-primary/60 @lg/native-composer:flex-nowrap"
                 onSubmit={(event) => {
                   event.preventDefault();
                   if (!busy && text.trim())
@@ -1076,7 +1112,7 @@ function ScopedNativeGroupPanel({
                   onChange={(event) => setText(event.target.value)}
                   rows={2}
                   maxLength={2000}
-                  className="w-full min-w-0 flex-none resize-none rounded-lg border border-border bg-background p-3 text-sm @lg/native-composer:w-auto @lg/native-composer:flex-1"
+                  className="w-full min-w-0 flex-none resize-y rounded-xl bg-background p-2 text-sm leading-relaxed focus-visible:outline-2 focus-visible:outline-ring @lg/native-composer:w-auto @lg/native-composer:flex-1"
                 />
                 {mediaEnabled && (
                   <>
@@ -1106,7 +1142,7 @@ function ScopedNativeGroupPanel({
                       disabled={busy || uploadDraining}
                       onClick={() => fileInput.current?.click()}
                     >
-                      {t("chat.attach")}
+                      <Paperclip aria-hidden="true" className="size-4"/>{t("chat.attach")}
                     </Button>
                   </>
                 )}
@@ -1115,7 +1151,7 @@ function ScopedNativeGroupPanel({
                   className="min-h-11"
                   disabled={busy || !text.trim()}
                 >
-                  {inbox.send}
+                  <Send aria-hidden="true" className="size-4"/>{inbox.send}
                 </Button>
               </form>
               {selectedFile && <div role="group" aria-label={groupReleaseCopy(language).files} className="flex min-w-0 flex-wrap items-center gap-2 rounded-lg border p-2 text-sm">

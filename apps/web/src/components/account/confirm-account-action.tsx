@@ -3,8 +3,8 @@ import { useId, useLayoutEffect, useRef, useState } from "react";
 import { useI18n } from "@/lib/i18n";
 
 /** Inline, keyboard-reachable confirmation. Focusing Cancel makes Enter safe. */
-export function ConfirmAccountAction({ label, question, disabled, onConfirm }: {
-  label: string; question: string; disabled?: boolean; onConfirm: () => void;
+export function ConfirmAccountAction({ label, question, disabled, descriptionId, onConfirm }: {
+  label: string; question: string; disabled?: boolean; descriptionId?: string; onConfirm: () => void;
 }) {
   const { t } = useI18n();
   const id = useId();
@@ -21,8 +21,8 @@ export function ConfirmAccountAction({ label, question, disabled, onConfirm }: {
   }, [armed]);
   const dismiss = () => { returnFocus.current = true; setArmed(false); };
   if (!armed) return <Button ref={trigger} type="button" size="sm" variant="outline" className="min-h-11"
-    disabled={disabled} onClick={() => setArmed(true)}>{label}</Button>;
-  return <div className="account-confirmation" role="group" aria-labelledby={id}
+    aria-describedby={descriptionId} disabled={disabled} onClick={() => setArmed(true)}>{label}</Button>;
+  return <div className="account-confirmation" role="group" aria-labelledby={id} aria-describedby={descriptionId}
     onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); dismiss(); } }}>
     <p id={id}>{question}</p>
     <div><Button ref={cancel} type="button" size="sm" variant="outline" className="min-h-11"
