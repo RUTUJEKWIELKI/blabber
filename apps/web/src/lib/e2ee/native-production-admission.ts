@@ -61,8 +61,34 @@ async function request(
   }
   return admissionSchema.parse(await response.json());
 }
-export function readProductionAdmission(ownerId: string, conversationId?: string, signal?: AbortSignal) {
-  return request("production-admission", ownerId, conversationId, undefined, signal);
+// An authoritative redacted denial is also returned while a concurrent
+// admission transaction holds a SKIP LOCKED owner/room row. Re-read only
+// this read-only operation with bounded backoff; never turn a denial into
+// a success ourselves, retry a mutation, or ignore an abort.
+const admissionRetryDelays = [125, 300, 750] as const;
+function waitForAdmissionRetry(delay: number, signal: AbortSignal): Promise<void> {
+  signal.throwIfAborted();
+  return new Promise((resolve, reject) => {
+    const abort = () => { clearTimeout(timer); signal.removeEventListener("abort", abort); reject(signal.reason); };
+    const timer = setTimeout(() => { signal.removeEventListener("abort", abort); resolve(); }, delay);
+    signal.addEventListener("abort", abort, { once: true });
+  });
+}
+export async function readProductionAdmission(ownerId: string, conversationId?: string, signal?: AbortSignal) {
+  const operationSignal = AbortSignal.any([AbortSignal.timeout(15_000), ...(signal ? [signal] : [])]);
+  const read = async () => {
+    operationSignal.throwIfAborted();
+    const status = await request("production-admission", ownerId, conversationId, undefined, operationSignal);
+    operationSignal.throwIfAborted();
+    return status;
+  };
+  let status = await read();
+  for (const delay of admissionRetryDelays) {
+    if (status.eligible) return status;
+    await waitForAdmissionRetry(delay, operationSignal);
+    status = await read();
+  }
+  return status; // A persistent denial remains denied; the UI offers a manual retry.
 }
 export function writeProductionConsent(ownerId: string, conversationId: string | undefined, decision: "approve" | "withdraw", signal?: AbortSignal) {
   return request("production-consent", ownerId, conversationId, decision, signal);

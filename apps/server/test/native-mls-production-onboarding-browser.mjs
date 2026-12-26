@@ -32,6 +32,8 @@ const actors=["Alice","Ben"].map(name=>{const userId=randomUUID();return {user:{
 const [alice,ben]=actors;
 const types={".js":"application/javascript",".css":"text/css",".wasm":"application/wasm",".svg":"image/svg+xml",".png":"image/png",".json":"application/json",".woff2":"font/woff2",".webmanifest":"application/manifest+json",".ico":"image/x-icon"};
 let browser,page;
+let contendForSettings=false, observedContendedDenial=false, observedRecoveredAdmission=false;
+let checkExpiredBen=false, persistentDenials=0;
 try{
   assert.equal(await db.user.count(),0,"Use a fresh disposable database");assert.equal(await db.conversation.count(),0);
   const csp=JSON.parse(await readFile(join(root,"vercel.json"))).headers.find(h=>h.source==="/(secure-messages/?)").headers.find(h=>h.key==="Content-Security-Policy").value;
@@ -84,7 +86,41 @@ try{
           return route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:await response.text()});
         }
         if(u.pathname.startsWith("/api/secure-messages/mls/")){
-          const h=await req.allHeaders(),r=await p.api.inject({method:req.method(),url:u.pathname+u.search,headers:{...h,host:u.host},payload:req.postDataBuffer()??undefined});
+          const h=await req.allHeaders();
+          const send=()=>p.api.inject({method:req.method(),url:u.pathname+u.search,headers:{...h,host:u.host},payload:req.postDataBuffer()??undefined});
+          // Real concurrent owner lock. Reading account admission may race the
+          // file preference or other account reads and return eligible=false
+          // (SKIP LOCKED). The client must re-read after release; it cannot
+          // interpret a temporary denial as consent or render an enabled CTA.
+          const settingsAccountAdmission=u.pathname.endsWith("/production-admission") &&
+            page===tab && new URL(tab.url()).pathname==="/settings" &&
+            !req.postDataJSON()?.conversationId;
+          let r;
+          if(contendForSettings && settingsAccountAdmission && p===alice){
+            contendForSettings=false;
+            let unlock,locked;
+            const held=new Promise(resolve=>{locked=resolve;});
+            const release=new Promise(resolve=>{unlock=resolve;});
+            const lockTask=db.$transaction(async tx=>{
+              await tx.$queryRaw`SELECT id FROM public."user" WHERE id=${alice.user.id} FOR NO KEY UPDATE`;
+              locked();
+              await release;
+            },{maxWait:3000,timeout:5000});
+            try{
+              await Promise.race([held,lockTask.then(()=>{throw Error("owner lock released prematurely");})]);
+              r=await send();
+              assert.equal(r.statusCode,200);assert.equal(r.json().eligible,false);
+              observedContendedDenial=true;
+            }finally{unlock();await lockTask;}
+          }else{
+            r=await send();
+            if(settingsAccountAdmission && observedContendedDenial && p===alice && r.statusCode===200 && r.json().eligible===true)
+              observedRecoveredAdmission=true;
+            if(settingsAccountAdmission && checkExpiredBen && p===ben){
+              assert.equal(r.statusCode,200);assert.equal(r.json().eligible,false);
+              persistentDenials++;
+            }
+          }
           return route.fulfill({status:r.statusCode,headers:Object.fromEntries(Object.entries(r.headers).filter(([,v])=>typeof v==="string")),body:r.rawPayload});
         }
         if(u.pathname.startsWith("/api/"))return route.fulfill({status:404,json:{error:"unmounted_fixture_route"}});
@@ -109,9 +145,11 @@ try{
   await checkLayout(page);
   await page.goto(origin+"/messages");const inbox=page.locator('[data-private-setup="inbox"]');
   await inbox.getByRole("link").waitFor();await checkLayout(page);
-  await inbox.getByRole("link").click();
+  contendForSettings=true;await inbox.getByRole("link").click();
   const settings=page.locator('[data-private-setup="settings"]');
   await settings.getByRole("button",{name:"Enable for private chats"}).waitFor();
+  assert.equal(observedContendedDenial,true,"exercise the real database contention denial");
+  assert.equal(observedRecoveredAdmission,true,"account admission rechecked after releasing the owner lock");
   assert.equal(await settings.locator("ol > li").count(),3);await checkLayout(page);await snap(page,"en-account-setup");
   assert.equal(await db.nativeMlsDevice.count(),0,"reading setup cannot enroll a device");
   await settings.getByRole("button",{name:"Enable for private chats"}).click();
@@ -135,8 +173,19 @@ try{
   assert.ok(await page.locator("html").evaluate(el=>el.classList.contains("dark")));
   await checkLayout(page);await snap(page,"pl-account-setup");
   assert.equal(await db.nativeMlsDevice.count({where:{ownerId:ben.user.id}}),0);
+  // A genuinely expired database session is not a transient owner lock.
+  // Leave our synthetic signed-in adapter's stale session in place to
+  // exercise the independent MLS lifetime check. Client retries must
+  // exhaust and keep permission/device actions inaccessible.
+  checkExpiredBen=true;
+  await db.session.update({where:{id:ben.session.id},data:{expiresAt:new Date(Date.now()-1000)}});
+  await page.reload();
+  await mobSet.getByRole("button",{name:"Spróbuj ponownie",exact:true}).waitFor();
+  assert.equal(persistentDenials,4,"permanent denial is retried finitely");
+  assert.equal(await mobSet.getByRole("button",{name:"Włącz dla prywatnych rozmów",exact:true}).count(),0);
+  assert.equal(await db.nativeMlsDevice.count({where:{ownerId:ben.user.id}}),0);
   assert.deepEqual(outside,[]);assert.deepEqual(errors,[]);
-  console.log("PASS: built SPA, required inbox → account consent → clean secure document → real browser key → checked account; owner switch and 320px Polish device/settings. Real PostgreSQL, fixture session/rate-limit, no hosted traffic.");
+  console.log("PASS: built SPA, required inbox → account consent → clean secure document → real browser key → checked account; owner switch and 320px Polish device/settings; real owner lock recovery and persistent expired-session denial. Real PostgreSQL, fixture session/rate-limit, no hosted traffic.");
 }catch(e){
   if(page)console.error("Setup state at failure:",(await page.locator("[data-private-setup]").allInnerTexts().catch(()=>[])).join(" ").slice(0,2000));
   if(page)console.error("Page at failure:",page.url().split("?")[0],(await page.locator("body").innerText().catch(()=>"")).slice(0,2800));
