@@ -3,10 +3,26 @@ import { useEffect, useRef } from "react";
 
 import { authClient } from "@/lib/auth-client";
 import { ClientErrorDeduper } from "@/lib/beta7";
+import { nativeDmBuild } from "@/lib/e2ee/native-dm-config";
 import { trpcClient } from "@/utils/trpc";
 
 import { PwaUpdatePrompt } from "./pwa-update";
 import { BetaTour } from "./tour";
+
+export function isCriticalFlowPath(pathname: string) {
+  const path = pathname.replace(/\/$/, "");
+  return ["/login", "/register", "/onboarding", "/forgot-password", "/reset-password", "/identity", "/secure-messages", "/messages"].some(
+    prefix => path === prefix || path.startsWith(prefix + "/"),
+  );
+}
+
+/** Never report arbitrary error strings from private message UI. In a native
+ * candidate build, asynchronous crypto errors can arrive after navigation, so
+ * disable this generic reporter for the whole candidate document. */
+export function shouldCaptureClientErrors(pathname: string, nativeCandidate = nativeDmBuild) {
+  const path = pathname.replace(/\/$/, "");
+  return !nativeCandidate && !["/messages", "/secure-messages"].some(prefix => path === prefix || path.startsWith(prefix + "/"));
+}
 
 /**
  * Beta launch chrome mounted once in the root route (Etap Beta 7):
@@ -21,6 +37,8 @@ export function Beta7Chrome() {
   useEffect(() => {
     const report = (message: string, stack?: string) => {
       const path = window.location.pathname;
+      // Encrypted message and recovery flows must not send error details to the server.
+      if (!shouldCaptureClientErrors(path)) return;
       if (!deduper.current.shouldReport(message, path)) return;
       void trpcClient.beta.reportClientError
         .mutate({ message: message.slice(0, 2000), stack: stack?.slice(0, 12000), path })
@@ -44,7 +62,9 @@ export function Beta7Chrome() {
     };
   }, []);
 
+  const criticalFlow = isCriticalFlowPath(pathname);
   const quietPath =
+    criticalFlow ||
     pathname === "/" ||
     ["/terms", "/privacy", "/community-guidelines", "/cookies", "/compare"].includes(pathname.replace(/\/$/, "")) ||
     pathname.startsWith("/login") ||
@@ -54,7 +74,7 @@ export function Beta7Chrome() {
 
   return (
     <>
-      <PwaUpdatePrompt />
+      <PwaUpdatePrompt deferred={criticalFlow} />
       {session && !quietPath ? (
         <BetaTour />
       ) : null}

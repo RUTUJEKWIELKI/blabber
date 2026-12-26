@@ -16,11 +16,11 @@ import { enqueueEmail } from "@blabber/api/lib/email";
 import { createBetterAuthRateLimitStorage } from "@blabber/api/lib/rate-limit";
 import { createPrismaClient } from "@blabber/db";
 
-import { authOrigin, ENV, webOrigins } from "./env.server";
+import { authOrigin, ENV, webOrigins, nativeMlsPreviewDatabase, nativeMlsPreviewAuthSecret } from "./env.server";
 import { translateServer } from "./i18n";
 import { safeErrorSummary } from "@blabber/api/lib/error-sanitize";
 
-export const db = createPrismaClient(ENV);
+export const db = nativeMlsPreviewDatabase ?? createPrismaClient(ENV);
 
 /**
  * Optional Etap 5 env (OAuth providers, SMTP) is read straight from
@@ -58,13 +58,13 @@ export const proxyTrust = parseProxyTrust(process.env);
 const authConfig: AuthConfig = {
   BETTER_AUTH_URL: authOrigin,
   INCOMMON_IDENTITY_ENABLED: process.env.INCOMMON_IDENTITY_ENABLED,
-  BETTER_AUTH_SECRET: ENV.BETTER_AUTH_SECRET,
+  BETTER_AUTH_SECRET: nativeMlsPreviewAuthSecret ?? ENV.BETTER_AUTH_SECRET,
   CORS_ORIGIN: webOrigins,
   TRUSTED_PROXIES: proxyTrust.trustedProxies.join(","),
   NODE_ENV: ENV.NODE_ENV,
   // Breached-password check on by default; HIBP_CHECK_ENABLED=false
   // opts out (e.g. no-egress self-host). Fail-open on API errors.
-  HIBP_CHECK_ENABLED: process.env.HIBP_CHECK_ENABLED ?? "true",
+  HIBP_CHECK_ENABLED: nativeMlsPreviewDatabase ? "false" : process.env.HIBP_CHECK_ENABLED ?? "true",
 };
 
 /**
@@ -82,7 +82,7 @@ for (const key of OPTIONAL_AUTH_ENV) {
   const value = process.env[key]?.trim();
   if (value) authConfig[key] = value;
 }
-if (authOrigin !== ENV.BETTER_AUTH_URL) {
+if (!nativeMlsPreviewDatabase && authOrigin !== ENV.BETTER_AUTH_URL) {
   authConfig.PASSKEY_RP_ID ??= new URL(ENV.BETTER_AUTH_URL).hostname;
 }
 
@@ -131,7 +131,7 @@ async function onSessionCreated(session: {
   const user = await anyDb.user
     .findUnique({ where: { id: session.userId }, select: { email: true, name: true } })
     .catch(() => null);
-  if (!user?.email) return;
+  if (!user?.email || nativeMlsPreviewDatabase) return;
   // In-app notice = unseen LoginEvent in account settings; this email is
   // the second channel and only goes out with real SMTP configured.
   // Copy lives in the server dictionary (newDevice* keys, all six
@@ -213,6 +213,7 @@ export async function releaseBetaSignup(reservationId: string | undefined): Prom
 }
 
 async function onUserCreateBefore(user: { email: string }): Promise<void> {
+  if (nativeMlsPreviewDatabase && !/^[^@]+@example\.test$/i.test(user.email)) throw new Error("NATIVE_PREVIEW_FIXTURE_EMAIL_REQUIRED");
   if (!isBetaInviteOnly()) return;
   const reservation = await findActiveReservation(db as never, user.email).catch(() => null);
   if (reservation) return;
@@ -241,6 +242,7 @@ async function enqueueAuthMail(mail: {
   text: string;
   kind: "auth-verify" | "auth-reset";
 }): Promise<boolean> {
+  if (nativeMlsPreviewDatabase) return true; // Synthetic preview: suppress even queued external auth mail.
   await enqueueEmail(db as never, mail);
   return true;
 }

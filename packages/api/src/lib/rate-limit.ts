@@ -11,8 +11,10 @@ import { readRedisUrl, redisTlsOptions } from "./redis";
  * enforces the same budget. Without Redis — or while Redis is down —
  * each limiter falls back to its in-memory fixed window: limits become
  * per-instance (the pre-RC1 behavior) but the app keeps serving. A Redis
- * failure can never fail the request: the call is bounded by a short
- * timeout and a circuit breaker skips Redis entirely while it is sick.
+ * failure keeps ordinary requests on that bounded fallback; the call is
+ * bounded by a short timeout and a circuit breaker skips Redis while it is
+ * sick. A narrowly opted-in strict limiter instead denies when it cannot
+ * obtain a distributed decision.
  *
  * Keys are hashed before they reach Redis, so emails / invite codes /
  * user ids never sit in the keyspace in plain text.
@@ -46,6 +48,9 @@ export function createSharedRateLimiter(options: {
   windowMs: number;
   /** Injectable client for tests; `null` forces memory, undefined = env. */
   redis?: RedisEvalClient | null;
+  /** Opt-in only: require a distributed decision for this limiter. Fail closed
+   * if Redis is missing or unavailable; ordinary limits retain their fallback. */
+  requireRedis?: boolean;
   env?: Record<string, string | undefined>;
   timeoutMs?: number;
   now?: () => number;
@@ -86,7 +91,7 @@ export function createSharedRateLimiter(options: {
     async allow(key) {
       const client =
         options.redis === undefined ? getSharedRedisClient(options.env) : options.redis;
-      if (!client) return allowMemory(key);
+      if (!client) return options.requireRedis ? false : allowMemory(key);
       try {
         const count = await breaker.run(() =>
           withTimeout(
@@ -101,11 +106,12 @@ export function createSharedRateLimiter(options: {
           ),
         );
         lastBackend = "redis";
-        return Number(count) <= options.limit;
+        const numeric = Number(count);
+        return (!options.requireRedis || (Number.isSafeInteger(numeric) && numeric >= 1)) && numeric <= options.limit;
       } catch {
         // Redis down/slow/circuit open: degrade to the per-instance
         // window instead of failing (or waving through) the request.
-        return allowMemory(key);
+        return options.requireRedis ? false : allowMemory(key);
       }
     },
   };

@@ -13,6 +13,12 @@ import { authClient, leaveViewerSession } from "@/lib/auth-client";
 import { formatDate, formatDateTime, formatDeviceName } from "@/lib/format";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 import { qrSvg } from "@/lib/qr";
+import { nativeDmEnabled, nativeProductionBuild, nativeProductionDmEnabled, nativeDevicePath, nativeGroupRequiredEnabled, nativeHistoryArchiveEnabled } from "@/lib/e2ee/native-dm-config";
+import { nativeRequiredCopy } from "@/lib/i18n/native-required";
+import { nativeDeviceCopy } from "@/lib/i18n/native-device";
+import { NativeProductionFilePreference } from "@/components/chat/native-production-group-controls";
+import { productionFilePreferenceEnabled } from "@/lib/e2ee/native-production-group-admission";
+import { NativeProductionAdmissionPanel } from "@/components/chat/native-production-admission-panel";
 import { requestStepUp } from "@/lib/step-up";
 import { trpc, trpcClient } from "@/utils/trpc";
 
@@ -551,6 +557,15 @@ export function AccountSecuritySection({ user }: { user: any }) {
         <Block id="settings-security-step-up" icon={<LockKeyhole className="size-4" aria-hidden="true" />} title={t("stepUp.confirmIdentity")} body={t("stepUp.sectionBody")}>
           <StepUpButton />
         </Block>
+
+        {nativeProductionDmEnabled() && user?.id && <NativeProductionAdmissionPanel key={user.id} ownerId={user.id}/>}
+
+        {user?.id && productionFilePreferenceEnabled() && <NativeProductionFilePreference ownerId={user.id}/>}
+
+        {!nativeProductionBuild && nativeDmEnabled() && <Block id="settings-native-encrypted-devices" icon={<KeyRound className="size-4" aria-hidden="true" />} title={nativeGroupRequiredEnabled()?nativeRequiredCopy(language).deviceTitle:nativeDeviceCopy(language).title} body={nativeGroupRequiredEnabled()?nativeRequiredCopy(language).onboarding:nativeDeviceCopy(language).boundary}>
+          {nativeGroupRequiredEnabled()&&nativeHistoryArchiveEnabled()&&<p className="text-sm text-muted-foreground">{nativeRequiredCopy(language).archiveBoundary}</p>}
+          <a href={nativeDevicePath} className="inline-flex min-h-11 items-center rounded-control border border-border px-3 text-sm font-semibold text-primary-text">{nativeGroupRequiredEnabled()?nativeRequiredCopy(language).deviceTitle:nativeDeviceCopy(language).title}</a>
+        </Block>}
 
         <Block id="settings-account-export" icon={<Download className="size-4" aria-hidden="true" />} title={t("settings.exportTitle")} body={t("account.exportBody")}>
           <p className="mb-3 text-sm text-muted-foreground">{t("account.exportManifestNote")}</p>

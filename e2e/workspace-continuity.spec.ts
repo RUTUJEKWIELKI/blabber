@@ -116,6 +116,32 @@ test("a real mini conversation and both rails survive workspace navigation, but 
     await expect(draft).toHaveValue("");
     await expect(mini.getByText(text, { exact: true })).toHaveCount(0);
     expect(hardNavigations).toBe(0);
+
+    // Exercise the router's history listener, NOT page.goto(): only its
+    // security guard can turn this same-document event into a real reload.
+    const popTo = async (path: string) => {
+      await page.evaluate((path) => {
+        const current = history.state ?? {};
+        history.pushState({ ...current, __TSR_index: (current.__TSR_index ?? 0) + 1 }, "", path);
+        window.dispatchEvent(new PopStateEvent("popstate", { state: history.state }));
+      }, path);
+    };
+    await draft.fill("Private draft before opening the encryption settings");
+    const ordinaryDoc = await page.evaluate(() => performance.timeOrigin);
+    await popTo("/secure-messages");
+    await expect.poll(() => hardNavigations).toBe(1);
+    await page.waitForLoadState("domcontentloaded");
+    await expect(page).toHaveURL(/\/secure-messages$/);
+    await expect(nav).toHaveCount(0);
+    await expect(mini).toHaveCount(0);
+    await expect(rail).toHaveCount(0);
+    const secureDoc = await page.evaluate(() => performance.timeOrigin);
+    expect(secureDoc).not.toBe(ordinaryDoc);
+    await popTo("/messages");
+    await expect.poll(() => hardNavigations).toBe(2);
+    await expect(nav).toBeVisible();
+    await expect(mini).toHaveCount(0);
+    expect(await page.evaluate(() => performance.timeOrigin)).not.toBe(secureDoc);
   } finally {
     await closeAccounts(alice, bob);
   }

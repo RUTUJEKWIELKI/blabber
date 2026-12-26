@@ -42,7 +42,7 @@ test("group cutover preserves the original archive ACL when the roster changes",
   const context=(id:string)=>({db,session:{user:{id,username:username(id)}}}) as never;
   const alice=chatRouter.createCaller(context(a)), bob=chatRouter.createCaller(context(b)), newcomer=chatRouter.createCaller(context(late));
   const upload=uploadRouter.createCaller(context(a));
-  const group=await alice.createGroup({name:"Synthetic private group",memberIds:[]});
+  const group = { conversationId: (await alice.createGroup({name:"Synthetic private group",memberIds:[]})).conversationId };
   const {token}=await alice.createInvite(group);
   await bob.joinByInvite({token});
   await db.conversationParticipant.updateMany({where:group,data:{mutedUntil:new Date("2100-01-01")}});

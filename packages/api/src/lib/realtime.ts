@@ -40,6 +40,12 @@ const record = (value: unknown) => value && typeof value === "object" ? value as
  * Signaling and LiveKit controls are separate protocols, not text messages.
  */
 export function realtimeWireEvent(event: RealtimeEvent): RealtimeEvent {
+  // Native MLS wakeups must remain account-level, content-free hints even
+  // when a stale Redis producer supplies extra fields. A browser obtains
+  // ciphertext only through its independently authorized signed read.
+  if (event.type === "native-mls-hint") {
+    return { type: "native-mls-hint", ...(typeof event.id === "string" && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(event.id) && { id: event.id }) };
+  }
   const payload = record(event.payload);
   const liveText = event.type === "live" && payload && ("message" in payload || "reaction" in payload || "messageId" in payload);
   if (!messageHints.has(event.type) && !liveText) {
@@ -125,7 +131,7 @@ export function publish(userIds: Iterable<string>, event: RealtimeEvent): void {
   const ids = [...new Set(userIds)];
   if (!ids.length) return;
   const safe = realtimeWireEvent(event);
-  const withId: RealtimeEvent = { ...safe, id: event.id ?? randomUUID() };
+  const withId: RealtimeEvent = { ...safe, id: safe.type === "native-mls-hint" ? safe.id ?? randomUUID() : event.id ?? randomUUID() };
   deduper.check(withId.id!);
   deliverLocal(ids, withId);
   redisBus?.publish(ids, withId, withId.id);

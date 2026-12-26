@@ -55,6 +55,23 @@ describe("group and channel invitation inbox", () => {
     expect(fetchInvites).toHaveBeenCalledWith({ viewerId: "alex" });
     expect(respond).not.toHaveBeenCalled();
   });
+  it("explains required encryption without implying that invitation acceptance verifies devices", async () => {
+    fetchInvites.mockResolvedValue([{...row,transport:"native-required"}]);
+    mount();
+    expect(await screen.findByText("Encryption required")).toBeVisible();
+    expect(screen.getByText("Accepting joins the conversation only. Encryption still requires device verification.")).toBeVisible();
+    expect(respond).not.toHaveBeenCalled();
+  });
+  it("does not accept an invitation during the policy freeze but permits an explicit decline", async()=>{
+    fetchInvites.mockResolvedValueOnce([{...row,transport:"native-policy-required",nativePolicyConverted:false}]).mockResolvedValue([]);
+    respond.mockResolvedValue({conversationId:null});
+    mount();
+    expect(await screen.findByText("Encryption transition pending")).toBeVisible();
+    expect(screen.getByRole("button",{name:"Accept"})).toBeDisabled();
+    expect(respond).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button",{name:"Decline"}));
+    await vi.waitFor(()=>expect(respond.mock.calls[0]?.[0]).toEqual({viewerId:"alex",id:row.id,action:"decline"}));
+  });
   it.each(["accept", "decline"] as const)("sends %s only on explicit action and removes a resolved invitation", async action => {
     fetchInvites.mockResolvedValueOnce([row]).mockResolvedValue([]);
     respond.mockResolvedValue({ conversationId: action === "accept" ? "room-id" : null });

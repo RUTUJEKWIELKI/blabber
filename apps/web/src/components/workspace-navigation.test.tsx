@@ -138,7 +138,9 @@ describe("authenticated workspace continuity", () => {
     await waitFor(() => expect(requested.filter(key => key === "user.suggestions").length).toBeGreaterThan(calls));
   });
 
-  it.each(["/secure-messages", "/onboarding", "/terms"] as const)("never retains the legacy conversation on %s or after returning from it", async to => {
+  // Cross-document E2EE navigation is covered in workspace-continuity.spec.ts;
+  // jsdom deliberately cannot follow a real document reload.
+  it.each(["/onboarding", "/terms"] as const)("never retains the legacy conversation on %s or after returning from it", async to => {
     const { router } = mount();
     const editor = await openDraft();
     const original = mini();

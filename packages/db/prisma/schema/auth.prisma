@@ -52,6 +52,16 @@ model User {
   invitationsSent CommunityInvite[] @relation("CommunityInviteIssuer")
   invitationAccepted CommunityInvite? @relation("CommunityInviteRecipient")
   secureInboxIdentities SecureInboxIdentity[]
+  nativeMlsIdentity NativeMlsIdentity?
+  nativeMlsProductionCohortsFirst NativeMlsProductionTextCohort[] @relation("NativeMlsProductionCohortFirstOwner")
+  nativeMlsProductionCohortsSecond NativeMlsProductionTextCohort[] @relation("NativeMlsProductionCohortSecondOwner")
+  nativeMlsProductionAccountConsent NativeMlsProductionAccountConsent?
+  nativeMlsProductionGroupVotes NativeMlsProductionGroupVote[]
+  nativeMlsAccountDefaultFence NativeMlsAccountDefaultFenceV1?
+  nativeMlsProductionFileGrant NativeMlsProductionFileGrantV1?
+  nativeMlsProductionDmFirst NativeMlsProductionDmConsent[] @relation("NativeProductionDmFirstOwner")
+  nativeMlsProductionDmSecond NativeMlsProductionDmConsent[] @relation("NativeProductionDmSecondOwner")
+  nativeMlsHistoryArchive NativeMlsHistoryArchive?
   sessions      Session[]
   accounts      Account[]
   posts         Post[]   @relation("PostAuthor")
@@ -121,6 +131,10 @@ model User {
 }
 
 model Session {
+  nativeMlsChallenges NativeMlsDeviceChallenge[]
+  nativeMlsOperationChallenges NativeMlsOperationChallenge[]
+  nativeMlsDmV2Challenges NativeMlsDmV2Challenge[]
+  nativeMlsV3Challenges NativeMlsV3Challenge[]
   oauthRefreshTokens OauthRefreshToken[]
   oauthAccessTokens OauthAccessToken[]
   id        String   @id

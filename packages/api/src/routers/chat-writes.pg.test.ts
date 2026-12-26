@@ -52,9 +52,22 @@ test("chat writes and call catch-up on real PostgreSQL", {
     } }), 1);
   });
 
+  await t.test("removed DM membership cannot be revived by ordinary conversation creation", async () => {
+    const thread = await alice.createDm({ userId: c });
+    await alice.removeMember({ conversationId: thread.conversationId, userId: c });
+    const removed = caller(c);
+    await assert.rejects(removed.createDm({ userId: a }), { code: "FORBIDDEN" });
+    await assert.rejects(removed.messages({ conversationId: thread.conversationId }), { code: "FORBIDDEN" });
+    assert.equal((await db.conversationParticipant.findUniqueOrThrow({
+      where: { conversationId_userId: { conversationId: thread.conversationId, userId: c } },
+    })).status, "removed");
+    // This dedicated fixture is no longer needed by later DM tests.
+    await db.conversation.delete({ where: { id: thread.conversationId } });
+  });
+
   const { conversationId, requestPending } = await alice.createDm({ userId: b });
   assert.equal(requestPending, true);
-  const group = await alice.createGroup({ name: "Synthetic group", memberIds: [b, c] });
+  const group = { conversationId: (await alice.createGroup({ name: "Synthetic group", memberIds: [b, c] })).conversationId };
   await t.test("creating a group or requesting members never enrolls anyone; a voluntary join still works", async () => {
     const activeCount = () => db.conversationParticipant.count({ where: { ...group, status: "active" } });
     assert.equal(await activeCount(), 1);

@@ -30,6 +30,7 @@ function fixture() {
   let accesses = 0;
   const readKinds: Array<string | undefined> = [];
   const db = {
+    nativeMlsRequired: { findUnique: async () => null },
     $transaction: async (run: (tx: unknown) => Promise<unknown>, options: { isolationLevel: string }) => {
       assert.ok(["ReadCommitted", "RepeatableRead", "Serializable"].includes(options.isolationLevel));
       beforeTransaction?.();

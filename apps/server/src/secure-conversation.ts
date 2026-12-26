@@ -35,8 +35,15 @@ const paused=(g:{status:string;pendingSendAt:Date|null;pendingSendId:string|null
  * The current recipient roster is never supplied by a client.
  */
 export async function eligibleRoster(tx:Tx,conversationId:string,callerUserId:string) {
-  const locked=await tx.$queryRaw<{id:string}[]>`SELECT id FROM "conversation" WHERE id=${conversationId} FOR UPDATE`;
+  const locked=await tx.$queryRaw<{id:string}[]>`SELECT c.id FROM "conversation" c WHERE c.id=${conversationId}
+    AND EXISTS (SELECT 1 FROM "conversation_participant" p WHERE p."conversationId"=c.id AND p."userId"=${callerUserId} AND p.status='active') FOR UPDATE OF c`;
   if(!locked.length) return rejectInbox(404,"not_found");
+  const [{frozen}]=await tx.$queryRaw<[{frozen:boolean}]>`SELECT incommon_native_existing_frozen_locked(${conversationId}) AS frozen`;
+  if(frozen) return rejectInbox(409,"unsupported_conversation");
+  // Native closure is immutable; never start a competing Matrix relay for it.
+  // The participant predicate above avoids leaking marker existence to outsiders.
+  if(await tx.nativeMlsCutover.findUnique({where:{conversationId},select:{conversationId:true}})||
+    await tx.nativeMlsRequired.findUnique({where:{conversationId},select:{conversationId:true}})) return rejectInbox(409,"unsupported_conversation");
   const conversation=await tx.conversation.findUnique({where:{id:conversationId},select:{
     id:true,type:true,plaintextWritesClosed:true,isPublic:true,spaceId:true,legacyChatUploadUntil:true,
     participants:{select:{userId:true,status:true,role:true,user:{select:{

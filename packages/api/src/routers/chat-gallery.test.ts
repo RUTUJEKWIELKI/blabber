@@ -85,8 +85,12 @@ describe("chat gallery visibility", () => {
       assert.ok(predicates[0].OR[1].expiresAt.gt instanceof Date);
       assert.ok(predicates[1].OR[1].scheduledAt.lte instanceof Date);
       assert.equal(predicates[1].OR[2].senderId, viewerId);
-      assert.deepEqual(predicates[2].OR[0], {conversation:{plaintextWritesClosed:false}});
-      assert.deepEqual(predicates[2].OR[1], {conversation:{plaintextWritesClosed:true,secureConversation:{is:{archiveClosedAt:{not:null},archiveMemberIds:{has:viewerId}}},participants:{some:{userId:viewerId,status:"active"}}}});
+      assert.deepEqual(predicates[2].OR[0], {conversation:{plaintextWritesClosed:false,nativeMlsCutover:{is:null},nativeMlsRequired:{is:null},nativeMlsExistingRequired:{is:null},OR:[
+        {participants:{some:{userId:viewerId,status:"active"}}},
+        {type:"dm",participants:{some:{userId:viewerId,status:"request"}}},
+        {type:"channel",isPublic:true},
+      ]}});
+      assert.deepEqual(predicates[2].OR[1], {conversation:{plaintextWritesClosed:true,nativeMlsCutover:{is:null},nativeMlsRequired:{is:null},nativeMlsExistingRequired:{is:null},secureConversation:{is:{archiveClosedAt:{not:null},archiveMemberIds:{has:viewerId}}},participants:{some:{userId:viewerId,status:"active"}}}});
     });
   }
 

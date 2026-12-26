@@ -5,6 +5,7 @@ import { protectedProcedure, router } from "../index";
 import { assertPublicMediaOwner } from "../lib/publish-post-meta";
 import { enqueueObjectDeletion } from "../lib/jobs";
 import { canWriteInConversation } from "../lib/chat";
+import { effectivePlaintextClosed } from "../lib/native-private-chat";
 import { createImageUpload, isOwnUploadKey, uploadDeleteRateLimiter, UploadError } from "../lib/s3";
 
 // Error messages are a contract with the web UI, which maps them to i18n
@@ -51,8 +52,15 @@ export const uploadRouter = router({
             await tx.$queryRaw`SELECT id FROM "conversation" WHERE id=${conversationId} FOR UPDATE`;
             const thread = await tx.conversation.findUnique({ where: { id: conversationId }, select: { type: true, plaintextWritesClosed: true, legacyChatUploadUntil: true } });
             const participant = await tx.conversationParticipant.findUnique({ where: { conversationId_userId: { conversationId, userId } }, select: { role: true, status: true } });
-            if (!thread || thread.plaintextWritesClosed || !canWriteInConversation(thread.type, participant?.role, participant?.status)) {
+            if (!thread || await effectivePlaintextClosed(tx, conversationId, thread.plaintextWritesClosed) || !canWriteInConversation(thread.type, participant?.role, participant?.status)) {
               throw new TRPCError({ code: "PRECONDITION_FAILED" });
+            }
+            if (thread.type === "dm") {
+              // An opted-in owner cannot upload a clear attachment while the
+              // other account is offline or the MLS conversation is pending.
+              const [scope] = await tx.$queryRaw<{ blocked: boolean }[]>`
+                SELECT public.incommon_native_account_default_blocks_plaintext_v1(${conversationId},${userId}) AS blocked`;
+              if (scope?.blocked !== false) throw new TRPCError({ code: "PRECONDITION_FAILED" });
             }
             const result = await createImageUpload({ userId, contentType: input.contentType, size: input.size, sha256: input.sha256, purpose: "chat" });
             // The lock is also the cutover lock. Keep the legacy thread open

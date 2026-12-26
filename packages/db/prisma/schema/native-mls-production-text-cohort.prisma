@@ -1,0 +1,17 @@
+/// Empty-by-default, operator-provisioned two-owner ordinary DM text pilot.
+/// The timestamps record prior explicit approvals, not inferred user consent.
+model NativeMlsProductionTextCohort {
+  id String @id
+  conversationId String @unique
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "native_mls_production_cohort_conversation_fkey")
+  firstOwnerId String
+  firstOwner User @relation("NativeMlsProductionCohortFirstOwner", fields: [firstOwnerId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "native_mls_production_cohort_first_owner_fkey")
+  secondOwnerId String
+  secondOwner User @relation("NativeMlsProductionCohortSecondOwner", fields: [secondOwnerId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "native_mls_production_cohort_second_owner_fkey")
+  firstOwnerApprovedAt DateTime
+  secondOwnerApprovedAt DateTime
+  operatorApprovedAt DateTime
+  active Boolean @default(false)
+
+  @@map("native_mls_production_text_cohort")
+}

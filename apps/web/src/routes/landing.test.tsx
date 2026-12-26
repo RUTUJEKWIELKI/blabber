@@ -101,7 +101,11 @@ describe("public landing page", () => {
   it("declares the landing language separately from the English app shell", async () => {
     renderLanding();
 
-    expect(await screen.findByRole("main")).toHaveAttribute("lang", "pl");
+    // The router's pending screen has its own main landmark before the page mounts.
+    const heading = await screen.findByRole("heading", { level: 1 });
+    const main = screen.getByRole("main");
+    expect(main).toContainElement(heading);
+    expect(main).toHaveAttribute("lang", "pl");
   });
 
   it("create-account CTA opens registration", async () => {
@@ -255,8 +259,9 @@ describe("public landing page", () => {
     signIn();
     renderLanding("invite");
 
-    await screen.findByRole("main");
-    const section = within(document.getElementById("jak-to-dziala")!);
+    const cta = await screen.findByRole("region", { name: t("beta7.landingTitleMember") });
+    expect(cta).toHaveAttribute("id", "jak-to-dziala");
+    const section = within(cta);
     expect(section.getByRole("link", { name: t("landing.openHome") })).toHaveAttribute("href", "/home");
     expect(screen.queryByRole("textbox", { name: t("beta7.waitlistEmail") })).not.toBeInTheDocument();
     expect(document.querySelector('a[href="/register"], a[href="/login"]')).toBeNull();

@@ -2,8 +2,9 @@ import { Button } from "@blabber/ui/components/button";
 import { Select } from "@blabber/ui/components/select";
 import { OverlayPortal } from "@blabber/ui/components/overlay";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Archive, BookmarkPlus, ChevronLeft, ChevronRight, Eye, Plus, Send, Trash2, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
+import { Archive, BookmarkPlus, ChevronLeft, ChevronRight, Eye, MessageCircle, Plus, Trash2, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 
 import { SimpleDialog } from "@/components/post-extras";
@@ -11,24 +12,66 @@ import { StoryEditorDialog } from "@/components/social/story-editor";
 import { StoryElements } from "@/components/social/story-elements";
 import { STORY_BACKGROUND_CLASSES, type SocialStory } from "@/components/social/types";
 import { UserAvatar } from "@/components/user-avatar";
+import { beginPrivateConversation, nativeRequiredCreationInput } from "@/lib/e2ee/private-entry";
 import { formatDate, formatRelativeTime } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
+import { storyMessageEntryCopy } from "@/lib/i18n/story-message-entry";
 import { useModal } from "@/lib/use-modal";
+import { cachedViewer, subscribeViewer } from "@/lib/viewer-cache";
 import { trpc } from "@/utils/trpc";
 
 import { inputCls, labelCls, useInvalidate, type PersonUser } from "./shared";
 
 type StoryGroup = { user: PersonUser; stories: SocialStory[] };
 
-const REACTIONS = ["❤️", "🔥", "😂", "👏", "😮", "😢"];
+/** A Story reply and an emoji reaction both used to send a DM through the
+ * ordinary Story RPC. Do not collect either payload here: even a fresh
+ * disabled policy cannot establish the transport of an existing thread.
+ * The ordinary Messages entry point creates/opens only conversation metadata
+ * and lets the actual thread enforce its current transport before composing. */
+function StoryMessageEntry({ ownerId, userId, onClose }: {
+  ownerId: string; userId: string; onClose: () => void;
+}) {
+  const { t, tError, language } = useI18n();
+  const copy = storyMessageEntryCopy(language);
+  const navigate = useNavigate();
+  const cache = useQueryClient();
+  const viewer = useSyncExternalStore(subscribeViewer, () => cachedViewer(cache));
+  const createDm = useMutation(trpc.chat.createDm.mutationOptions());
+  function openConversation() {
+    if (cachedViewer(cache) !== ownerId || ownerId === userId || createDm.isPending) return;
+    beginPrivateConversation(() => createDm.mutate({ userId, ...nativeRequiredCreationInput() }, {
+      // Invocation callbacks are scoped to this mounted story; a late response
+      // after closing/switching stories must not navigate to the former author.
+      onSuccess: (result) => {
+        if (cachedViewer(cache) !== ownerId) return;
+        if (result.requestPending) toast.info(t("chat.requestPending"));
+        onClose();
+        void navigate({ to: "/messages/$conversationId", params: { conversationId: result.conversationId } });
+      },
+      onError: (error) => {
+        if (cachedViewer(cache) === ownerId) toast.error(tError(error));
+      },
+    }));
+  }
+  return <div className="space-y-2 px-4 py-3">
+    <p className="text-sm text-muted-foreground">{copy.hint}</p>
+    <Button type="button" className="min-h-11 w-full rounded-control font-semibold" onClick={openConversation}
+      disabled={viewer !== ownerId || ownerId === userId || createDm.isPending}>
+      <MessageCircle className="size-4" aria-hidden="true" /> {copy.button}
+    </Button>
+  </div>;
+}
 
 function StoryViewer({
   groups,
   initialStoryId,
+  ownerId,
   onClose,
 }: {
   groups: StoryGroup[];
   initialStoryId: string;
+  ownerId: string;
   onClose: () => void;
 }) {
   const { t, tError, language } = useI18n();
@@ -46,9 +89,7 @@ function StoryViewer({
   const authorStories = group?.stories.filter((item) => sessionOrder.has(item.id)) ?? [];
   const storyIndex = authorStories.findIndex((item) => item.id === storyId);
   const story = authorStories[storyIndex];
-  const [replies, setReplies] = useState<Record<string, string>>({});
   const [titles, setTitles] = useState<Record<string, string>>({});
-  const reply = replies[storyId] ?? "";
   const highlightTitle = titles[storyId] ?? "";
   const [viewersFor, setViewersFor] = useState<string | null>(null);
   // Choosing "custom" opens a picker first; nothing is saved until at
@@ -67,25 +108,6 @@ function StoryViewer({
       onSuccess: async () => {
         toast.success(t("extras.storyDeleted"));
         onClose();
-        await invalidate();
-      },
-      onError: (error) => toast.error(tError(error)),
-    }),
-  );
-  const react = useMutation(
-    trpc.social.reactStory.mutationOptions({
-      onSuccess: async () => {
-        toast.success(t("social.storyReactionSent"));
-        await invalidate();
-      },
-      onError: (error) => toast.error(tError(error)),
-    }),
-  );
-  const replyMutation = useMutation(
-    trpc.social.replyStory.mutationOptions({
-      onSuccess: async (_, sent) => {
-        toast.success(t("social.storyReplySent"));
-        setReplies((current) => current[sent.storyId]?.trim() === sent.text ? { ...current, [sent.storyId]: "" } : current);
         await invalidate();
       },
       onError: (error) => toast.error(tError(error)),
@@ -300,46 +322,8 @@ function StoryViewer({
           <p className="px-4 py-3 text-sm break-words whitespace-pre-wrap">{story.text}</p>
         )}
 
-        {!story.mine && (
-          <div className="space-y-2 px-4 py-3">
-            <div className="flex flex-wrap gap-1" role="group" aria-label={t("social.storyReact")}>
-              {REACTIONS.map((emoji) => (
-                <button
-                  key={emoji}
-                  type="button"
-                  aria-label={t("contentUi.react", { emoji })}
-                  disabled={react.isPending}
-                  className="min-h-11 min-w-11 cursor-pointer rounded-full text-2xl hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50"
-                  onClick={() => react.mutate({ storyId: story.id, emoji })}
-                >
-                  {emoji}
-                </button>
-              ))}
-            </div>
-            <form
-              className="flex gap-2"
-              onSubmit={(event) => {
-                event.preventDefault();
-                if (reply.trim()) replyMutation.mutate({ storyId: story.id, text: reply.trim() });
-              }}
-            >
-              <label className="sr-only" htmlFor="story-reply">
-                {t("social.storyReplyPlaceholder", { name: group.user.name })}
-              </label>
-              <input
-                id="story-reply"
-                value={reply}
-                maxLength={1000}
-                onChange={(event) => setReplies({ ...replies, [storyId]: event.target.value })}
-                placeholder={t("social.storyReplyPlaceholder", { name: group.user.name })}
-                className="min-h-11 min-w-0 flex-1 rounded-xl border border-border bg-card px-3 text-base"
-              />
-              <Button type="submit" size="sm" className="min-h-11 rounded-full font-semibold" disabled={!reply.trim() || replyMutation.isPending}>
-                <Send className="size-4" aria-hidden="true" /> {t("social.storySendAnswer")}
-              </Button>
-            </form>
-          </div>
-        )}
+        {!story.mine && <StoryMessageEntry key={JSON.stringify([ownerId, story.id])}
+          ownerId={ownerId} userId={group.user.id} onClose={onClose} />}
 
         {story.mine && (
           <div className="space-y-3 px-4 py-3">
@@ -671,6 +655,7 @@ export function StoriesBar({ currentUser }: { currentUser: { id: string; name: s
         <StoryViewer
           groups={groups}
           initialStoryId={viewerStory}
+          ownerId={currentUser.id}
           onClose={() => setViewerStory(null)}
         />
       )}

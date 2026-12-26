@@ -51,6 +51,12 @@ export function openLocalMedia(file: File, ready: (src: string) => void, fail: (
   const reader = new FileReader();
   let active = true;
   let owned: string | null = null;
+  const release = () => {
+    if (owned === null) return;
+    const url = owned;
+    owned = null;
+    URL.revokeObjectURL(url);
+  };
   reader.onload = () => {
     if (!active) return;
     if (!(reader.result instanceof ArrayBuffer) || !matchesHeader(file.type, new Uint8Array(reader.result))) {
@@ -59,8 +65,14 @@ export function openLocalMedia(file: File, ready: (src: string) => void, fail: (
     try {
       owned = URL.createObjectURL(file);
       const src = localObjectSource(owned);
-      if (src) ready(src); else fail();
-    } catch { fail(); }
+      if (src) {
+        ready(src);
+        return;
+      }
+    } catch { /* No usable preview source. */ }
+    // Rejection ends ownership now, not on a later UI effect cleanup.
+    release();
+    fail();
   };
   reader.onerror = () => { if (active) fail(); };
   try { reader.readAsArrayBuffer(file.slice(0, 256)); } catch { fail(); }
@@ -69,6 +81,6 @@ export function openLocalMedia(file: File, ready: (src: string) => void, fail: (
     reader.onload = null;
     reader.onerror = null;
     if (reader.readyState === FileReader.LOADING) reader.abort();
-    if (owned !== null) URL.revokeObjectURL(owned);
+    release();
   };
 }

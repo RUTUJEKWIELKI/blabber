@@ -1,0 +1,143 @@
+/// Local-only generalized native MLS head, monotonic across paired and group candidates.
+model NativeMlsV3Head {
+  conversationId String @id
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  generation Int
+  createdAt DateTime @default(now())
+  @@map("native_mls_v3_head")
+}
+
+/// One immutable exact selected roster per generation; old device IDs survive retirement.
+model NativeMlsV3Generation {
+  conversationId String
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  generation Int
+  groupId String @unique
+  previousGeneration Int?
+  previousGroupId String?
+  previousRosterHash String?
+  coordinatorOwnerId String
+  coordinatorDeviceId String
+  capacityTier String @default("base8")
+  ownerCount Int
+  leafCount Int
+  rosterHash String
+  transitionReceipt String
+  requestPayload String
+  requestPayloadDigest String
+  requestTranscript String
+  requestSignature String
+  state String @default("pending")
+  epoch Int @default(0)
+  seq Int @default(0)
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+  members NativeMlsV3Member[]
+  @@id([conversationId, generation])
+  @@unique([conversationId, transitionReceipt], map: "native_mls_v3_generation_transition_key")
+  @@map("native_mls_v3_generation")
+}
+
+/// Member snapshot, not an authentication-service trust certificate. Every selected leaf consents independently.
+model NativeMlsV3Member {
+  conversationId String
+  generation Int
+  group NativeMlsV3Generation @relation(fields: [conversationId, generation], references: [conversationId, generation], onDelete: Cascade, onUpdate: Restrict)
+  deviceId String
+  ownerId String
+  accountUuid String @db.Uuid
+  bindingPublicKey String
+  mlsPublicKey String
+  approvals NativeMlsV3Approval[]
+  cutoverApproval NativeMlsCutoverApproval?
+  cutoverReceipts NativeMlsCutoverReceipt[]
+  packages NativeMlsV3Package[]
+  envelopes NativeMlsV3Envelope[]
+  @@id([conversationId, generation, deviceId])
+  @@unique([conversationId, generation, bindingPublicKey], map: "native_mls_v3_member_binding_key")
+  @@unique([conversationId, generation, mlsPublicKey], map: "native_mls_v3_member_mls_key")
+  @@index([deviceId])
+  @@index([ownerId])
+  @@map("native_mls_v3_member")
+}
+
+model NativeMlsV3Approval {
+  conversationId String
+  generation Int
+  deviceId String
+  member NativeMlsV3Member @relation(fields: [conversationId, generation, deviceId], references: [conversationId, generation, deviceId], onDelete: Cascade, onUpdate: Restrict)
+  action String
+  payload String
+  transcript String
+  signature String
+  @@id([conversationId, generation, deviceId, action])
+  @@map("native_mls_v3_approval")
+}
+
+model NativeMlsV3Package {
+  digest String @id
+  conversationId String
+  generation Int
+  deviceId String
+  member NativeMlsV3Member @relation(fields: [conversationId, generation, deviceId], references: [conversationId, generation, deviceId], onDelete: Cascade, onUpdate: Restrict)
+  bytes String
+  signature String
+  expiresAt DateTime
+  claimedAt DateTime?
+  @@unique([conversationId, generation, deviceId], map: "native_mls_v3_package_member_key")
+  @@map("native_mls_v3_package")
+}
+
+model NativeMlsV3Envelope {
+  conversationId String
+  generation Int
+  seq Int
+  deviceId String
+  member NativeMlsV3Member @relation(fields: [conversationId, generation, deviceId], references: [conversationId, generation, deviceId], onDelete: Cascade, onUpdate: Restrict)
+  receipt String
+  kind String
+  bytes String
+  welcome String?
+  attachmentIds String[] @default([])
+  createdAt DateTime @default(now())
+  @@id([conversationId, generation, seq])
+  @@unique([conversationId, deviceId, receipt], map: "native_mls_v3_envelope_receipt_key")
+  @@index([conversationId, generation, deviceId], map: "native_mls_v3_envelope_member_idx")
+  @@map("native_mls_v3_envelope")
+}
+
+model NativeMlsV3Challenge {
+  id String @id
+  deviceId String
+  device NativeMlsDevice @relation(fields: [deviceId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  sessionId String
+  session Session @relation(fields: [sessionId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  conversationId String
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  action String
+  origin String
+  payloadDigest String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  @@index([deviceId, expiresAt])
+  @@index([sessionId])
+  @@index([conversationId])
+  @@map("native_mls_v3_challenge")
+}
+
+/// Explicit operator-controlled admission of wider already-converted groups.
+model NativeMlsV3CapacityPolicy {
+  id String @id
+  enabled Boolean @default(false)
+
+  @@map("native_mls_v3_capacity_policy")
+}
+
+/// Operator-installed, empty-by-default fixture marker. Not an application entitlement.
+model NativeMlsPreviewIsolation {
+  id String @id
+  webOrigin String
+  createdAt DateTime @default(now())
+
+  @@map("native_mls_preview_isolation")
+}

@@ -14,6 +14,7 @@ import { MESSAGE_SHARE_RESUME, readMessageShare, rememberMessageShare } from "@/
 import { getLanguage } from "@/lib/preferences";
 import { playReturnPath } from "@/lib/play-hub";
 import { secureReturnPath } from "@/lib/e2ee/continuation-path";
+import { isolateWorkspaceForDocument } from "@/lib/e2ee/document-boundary";
 import { authPageMode, isPathTransition, titleKeyForPath } from "@/lib/route-transition";
 
 export const Route = createFileRoute("/_auth")({
@@ -133,11 +134,11 @@ function AuthLayout() {
   }, [router]);
 
   if (changedViewer) return <AuthPendingComponent />;
-  // Only the center changes between ordinary routes. A separate boundary is
-  // essential for private chat drafts and calls: persist across workspace/admin
-  // navigation, but discard them on session changes, setup and isolated routes.
+  // Keep same-owner private overlays through ordinary workspace navigation,
+  // never through setup, account changes, or the secure document boundary.
   const navigationPath = pending?.to ?? pathname;
-  const modeFor = (path: string) => authPageMode(path, router.getMatchedRoutes(path)[0].some(route => route.id === "/_auth"));
+  const modeFor = (path: string) => isolateWorkspaceForDocument(path) ? "isolated" :
+    authPageMode(path, router.getMatchedRoutes(path)[0].some(route => route.id === "/_auth"));
   const mode = modeFor(navigationPath);
   const crossing = pending && modeFor(pending.from) !== mode;
   const fallback = <Loader embedded={mode === "workspace"} />;
