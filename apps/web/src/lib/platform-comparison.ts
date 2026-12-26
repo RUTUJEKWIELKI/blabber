@@ -7,7 +7,7 @@ export const PLATFORMS = {
     name: "incommon",
     feed: incommon + "/packages/api/src/routers/post.ts#L299-L389",
     people: incommon + "/apps/web/src/routes/_auth/spaces.tsx#L86-L189",
-    messages: incommon + "/apps/fumadocs/content/docs/using-incommon.mdx#L282-L309",
+    messages: "https://github.com/RUTUJEKWIELKI/blabber/blob/6f88d89ee143b1cbad319aa694d93da2aa18b078/docs/native-mls-production-groups-media.md",
     formats: incommon + "/packages/api/src/routers/post.ts#L546-L579",
     controls: incommon + "/packages/api/src/routers/user.ts#L602-L632",
   },

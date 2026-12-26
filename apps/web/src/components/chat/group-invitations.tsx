@@ -1,19 +1,22 @@
 import { Button } from "@blabber/ui/components/button";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Mail } from "lucide-react";
-import { useSyncExternalStore } from "react";
+import { useId, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 
 import { useI18n } from "@/lib/i18n";
 import { nativeRequiredLegacyCopy } from "@/lib/i18n/native-required-legacy";
 import { nativeRequiredCopy } from "@/lib/i18n/native-required";
 import { groupInviteInboxCopy } from "@/lib/i18n/group-invite-inbox";
+import { groupCanRetireEncryptedFiles } from "@/lib/i18n/group-file-notice";
+import { GroupFileNotice } from "./group-file-notice";
 import { cachedViewer, subscribeViewer } from "@/lib/viewer-cache";
 import { trpc } from "@/utils/trpc";
 
 // A request is not a conversation. Do not fetch a thread, avatar, latest
 // message or roster here; only render text intentionally sent to this viewer.
 export function GroupInvitations({ viewerId }: { viewerId: string }) {
+  const noticePrefix = useId();
   const cache = useQueryClient();
   const activeViewer = useSyncExternalStore(subscribeViewer, () => cachedViewer(cache));
   const owner = activeViewer === viewerId;
@@ -76,8 +79,9 @@ export function GroupInvitations({ viewerId }: { viewerId: string }) {
               <p className="mt-0.5 text-xs text-muted-foreground [overflow-wrap:anywhere]">
                 {copy.inviter}: <bdi>{item.inviterName}</bdi>{item.inviterUsername && <> (<bdi>@{item.inviterUsername}</bdi>)</>}
               </p>
+              {groupCanRetireEncryptedFiles(item) && <GroupFileNotice id={noticePrefix + item.id} kind="beforeJoin" />}
               <div className="mt-2 flex flex-wrap gap-2">
-                <Button type="button" className="min-h-11" disabled={reply.isPending||(item.transport==="native-policy-required"&&item.nativePolicyConverted!==true)} onClick={() => respond(item.id, "accept")}>{t("chat.accept")}</Button>
+                <Button type="button" className="min-h-11" aria-describedby={groupCanRetireEncryptedFiles(item) ? noticePrefix + item.id : undefined} disabled={reply.isPending||(item.transport==="native-policy-required"&&item.nativePolicyConverted!==true)} onClick={() => respond(item.id, "accept")}>{t("chat.accept")}</Button>
                 <Button type="button" variant="outline" className="min-h-11" disabled={reply.isPending} onClick={() => respond(item.id, "decline")}>{t("chat.decline")}</Button>
               </div>
             </li>

@@ -2595,7 +2595,7 @@ export const pl: Record<MessageKey, string> = {
   "beta7.helpQ3": "Jak działają wpisy, odpowiedzi i hashtagi?",
   "beta7.helpA3": "Napisz krótki wpis ze strony głównej. Odpowiedzi, cytaty i reposty trzymają rozmowę przy oryginale. Dodaj hashtag, np. #czytanie, żeby wpis dało się znaleźć, i obserwuj tagi, które Cię interesują.",
   "beta7.helpQ4": "Kto widzi moje wpisy i wiadomości?",
-  "beta7.helpA4": "Konta publiczne widzi każdy, także przez linki udostępniania. Przełącz konto na prywatne w Ustawieniach, a wpisy zobaczą tylko zatwierdzeni obserwujący. Wiadomości prywatne widzą tylko uczestnicy; nie są jeszcze szyfrowane end-to-end.",
+  "beta7.helpA4": "Konta publiczne widzi każdy, także przez linki udostępniania. W ustawieniach zmień konto na prywatne, aby wpisy widzieli tylko zatwierdzeni obserwujący. Obsługiwane prywatne rozmowy po konfiguracji chronią nowe wiadomości szyfrowaniem end-to-end; zwykłe wiadomości i starszą nieszyfrowaną historię nadal może odczytać serwer.",
   "beta7.helpQ5": "Jak zgłosić błąd albo coś zaproponować?",
   "beta7.helpA5": "Użyj przycisku Opinia w aplikacji. Dołącza on stronę, na której jesteś, co pomaga odtworzyć problem. Szkodliwe treści zgłaszaj akcją zgłoszenia przy samym wpisie.",
   "beta7.helpQ6": "Czy incommon nie działa, czy tylko u mnie?",

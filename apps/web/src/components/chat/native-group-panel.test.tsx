@@ -11,6 +11,7 @@ import { setCachedViewer } from "@/lib/viewer-cache";
 import { secureRecoveryCopy } from "@/lib/i18n/secure-recovery";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { conversationGuide } from "@/lib/i18n/native-conversation-guide";
 import { nativeGroupCopy } from "@/lib/i18n/native-group";
 import { NativeGroupPanel, NATIVE_GROUP_POLL_MS } from "./native-group-panel";
 const mock = vi.hoisted(() => ({
@@ -726,9 +727,9 @@ it("never suggests a directory fingerprint as independent proof in a production 
   fireEvent.click(screen.getByRole("button", { name: "Check device and refresh" }));
   expect(await screen.findByRole("button", { name: "Copy fingerprint" })).toBeVisible();
   expect(screen.getByLabelText("Your device fingerprint")).toHaveValue(base.fingerprint);
-  expect(screen.getByRole("textbox", { name: nativeGroupCopy("en").verify + ": " + peer.deviceId })).toHaveValue("");
+  expect(screen.getByRole("textbox", { name: conversationGuide("en").code + ": " + peer.deviceId })).toHaveValue("");
   expect(screen.queryByDisplayValue(fp)).not.toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Agree to this encrypted test conversation" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: conversationGuide("en").approve })).toBeDisabled();
   expect(mock.nativeGroup.mock.calls.every(([, , a]) => a.kind === "refresh")).toBe(true);
 });
 
@@ -852,7 +853,7 @@ describe("account-wide encryption setup", () => {
     accountConfigured();
     mock.nativeGroup.mockResolvedValue(pair("unrequested", false));
     render(<NativeGroupPanel ownerId={owner} conversationId={conversation}/>);
-    expect(await screen.findByRole("textbox",{name:nativeGroupCopy("en").verify+": "+peer.deviceId})).toHaveValue("");
+    expect(await screen.findByRole("textbox",{name:conversationGuide("en").code+": "+peer.deviceId})).toHaveValue("");
     expect(screen.queryByRole("checkbox")).toBeNull();
     expect(mock.nativeGroup.mock.calls.every(([, , a])=>a.kind==="poll")).toBe(true);
   });
@@ -891,7 +892,7 @@ describe("account-wide encryption setup", () => {
     fireEvent.click(screen.getByRole("button",{name:"Check device and refresh"}));
     await waitFor(()=>expect(mock.nativeGroup).toHaveBeenCalled());
     expect(mock.nativeGroup.mock.calls.every(([, , a])=>a.kind==="refresh")).toBe(true);
-    expect(screen.queryByRole("textbox",{name:nativeGroupCopy("en").verify+": "+peer.deviceId})).toBeNull();
+    expect(screen.queryByRole("textbox",{name:conversationGuide("en").code+": "+peer.deviceId})).toBeNull();
   });
 });
 
@@ -943,13 +944,24 @@ it("uses exact local peer verification for a private group without DM autostart 
  mock.nativeGroup.mockResolvedValue({...fixture,status:{...fixture.status,eligibleMembers:list.map(r=>({ownerId:r.expectedOwnerId,devices:[r]}))},pinnedDeviceIds:[peer.deviceId]});
  render(<NativeGroupPanel ownerId={owner} conversationId={conversation} productionGroup participants={[
    {id:owner,name:"Same",username:"owner"},{id:peer.expectedOwnerId,name:"Same",username:null},{id:third.expectedOwnerId,name:"Same",username:null}]}/>);
- const request=await screen.findByRole("button",{name:"Request an encrypted test conversation"});
+ const request=await screen.findByRole("button",{name:conversationGuide("en").start});
  expect(mock.accountAdmission).not.toHaveBeenCalled();
  expect(request).toBeDisabled();
- expect(screen.queryByLabelText(nativeGroupCopy("en").verify+": "+peer.deviceId)).toBeNull();
- fireEvent.change(screen.getByLabelText(nativeGroupCopy("en").verify+": "+third.deviceId),{target:{value:fp}});
+ expect(screen.queryByLabelText(conversationGuide("en").code+": Same ("+peer.expectedOwnerId+")")).toBeNull();
+ fireEvent.change(screen.getByLabelText(conversationGuide("en").code+": Same ("+third.expectedOwnerId+")"),{target:{value:fp}});
  expect(request).toBeEnabled();
  expect(screen.getByText("("+third.expectedOwnerId+")")).toBeVisible();
  fireEvent.click(request);
  await waitFor(()=>expect(mock.nativeGroup).toHaveBeenCalledWith(owner,conversation,expect.objectContaining({kind:"request",selectedDeviceIds:list.map(d=>d.deviceId).sort(),fingerprints:{[third.deviceId]:fp}})));
+});
+
+it("guides setup from verified local state rather than a server approval alone",async()=>{
+ mock.productionDm.mockReturnValue(true);
+ mock.nativeGroup.mockResolvedValue(activeSnapshot({locallyVerified:false,canSend:false},{plaintextWritesClosed:true}));
+ render(<NativeGroupPanel ownerId={owner} conversationId={conversation} closedNative/>);
+ expect(screen.getByText("Your browser").closest("li")).toHaveAttribute("aria-current","step");
+ fireEvent.click(screen.getByRole("button",{name:"Check device and refresh"}));
+ await waitFor(()=>expect(screen.getByText("Check devices",{selector:"li"})).toHaveAttribute("aria-current","step"));
+ expect(screen.queryByRole("heading",{name:"Encrypted-only conversation"})).toBeNull();
+ expect(screen.queryByRole("textbox",{name:"Write a message…"})).toBeNull();
 });

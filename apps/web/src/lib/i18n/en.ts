@@ -2592,7 +2592,7 @@ export const en = {
   "beta7.helpQ3": "How do posts, replies and hashtags work?",
   "beta7.helpA3": "Write a short post from Home. Replies, quotes and reposts keep the conversation attached to the original. Add a hashtag like #reading to make a post findable, and follow tags you care about.",
   "beta7.helpQ4": "Who can see my posts and messages?",
-  "beta7.helpA4": "Public accounts are visible to everyone, including through share links. Switch to a private account in Settings and only approved followers see your posts. Direct messages are visible only to their participants; they are not end-to-end encrypted yet.",
+  "beta7.helpA4": "Public accounts can be seen by everyone, including using share links. Switch to a private account in Settings to limit posts to approved followers. Supported private chats protect new messages with end-to-end encryption after setup; ordinary messages and older unencrypted history are still readable by the server.",
   "beta7.helpQ5": "How do I report a bug or suggest something?",
   "beta7.helpA5": "Use the Feedback button inside the app. It attaches the page you are on, which helps us reproduce problems. For harmful content, use the report action on the post itself.",
   "beta7.helpQ6": "Is incommon down, or is it just me?",

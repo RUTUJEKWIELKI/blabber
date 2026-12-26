@@ -387,7 +387,7 @@ async function withNativeDeviceInternal(
     dbName + ":" + ownerId,
     { ifAvailable: true },
     async (lock) => {
-      requireThat(lock, "Device is open in another tab");
+      requireThat(lock, "NATIVE_DEVICE_OTHER_TAB");
       requireThat(!nativeHostedBuild || nativeHostedDocumentAllowed(), "Native hosted document unavailable");
       const vault = await openVault();
       let handle;
@@ -725,7 +725,7 @@ async function withLocalDeviceVault(ownerId, action) {
   requireThat(globalThis.isSecureContext && navigator.locks?.request && globalThis.indexedDB &&
     navigator.serviceWorker && !navigator.serviceWorker.controller, "Native device storage unavailable");
   return navigator.locks.request(dbName + ":" + ownerId, { ifAvailable: true }, async (lock) => {
-    requireThat(lock, "Device is open in another tab");
+    requireThat(lock, "NATIVE_DEVICE_OTHER_TAB");
     requireThat(!nativeHostedBuild || nativeHostedDocumentAllowed(), "Native hosted document unavailable");
     const vault = await openVault();
     try {

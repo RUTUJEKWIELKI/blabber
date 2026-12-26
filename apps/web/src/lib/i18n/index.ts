@@ -17,6 +17,7 @@ import {
 import { staticTitleKeyForPath, titleKeyForPath as routeTitleKey } from "../route-transition";
 import { en, type MessageKey } from "./en";
 import { pl } from "./pl";
+import { privateSendingBlocked } from "./private-sending-blocked";
 
 export type { MessageKey } from "./en";
 export { SUPPORTED_LANGUAGES, LANGUAGE_NAMES, type LanguagePreference } from "../preferences";
@@ -213,6 +214,7 @@ export function localizeMessage(
   fallbackKey: MessageKey = "error.generic",
 ): string {
   if (!message) return translate(language, fallbackKey);
+  if (message === "PRIVATE_MESSAGING_REQUIRES_ENCRYPTION") return privateSendingBlocked(language);
   if (Object.hasOwn(en, message)) return translate(language, message as MessageKey);
   const mapped = Object.hasOwn(API_MESSAGE_KEYS, message) ? API_MESSAGE_KEYS[message] : undefined;
   if (mapped) return translate(language, mapped);

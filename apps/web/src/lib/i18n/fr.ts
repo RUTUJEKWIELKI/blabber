@@ -2595,7 +2595,7 @@ export const fr: Record<MessageKey, string> = {
   "beta7.helpQ3": "Comment fonctionnent les posts, réponses et hashtags ?",
   "beta7.helpA3": "Écris un post court depuis l'accueil. Réponses, citations et reposts gardent la conversation attachée à l'original. Ajoute un hashtag comme #lecture pour le rendre trouvable et suis les tags qui t'intéressent.",
   "beta7.helpQ4": "Qui peut voir mes posts et messages ?",
-  "beta7.helpA4": "Les comptes publics sont visibles par tous, y compris via les liens de partage. Passe en compte privé dans les réglages et seuls les abonnés approuvés verront tes posts. Les messages directs ne sont visibles que par leurs participants ; ils ne sont pas encore chiffrés de bout en bout.",
+  "beta7.helpA4": "Les comptes publics sont visibles par tous, même via les liens partagés. Passe en compte privé dans les réglages pour limiter les publications aux abonnés approuvés. Après configuration, les discussions privées compatibles protègent les nouveaux messages par un chiffrement de bout en bout ; le serveur peut toujours lire les messages ordinaires et les anciens historiques non chiffrés.",
   "beta7.helpQ5": "Comment signaler un bug ou suggérer quelque chose ?",
   "beta7.helpA5": "Utilise le bouton Avis dans l'app. Il joint la page où tu es, ce qui aide à reproduire les problèmes. Pour un contenu nuisible, utilise l'action de signalement sur le post lui-même.",
   "beta7.helpQ6": "incommon est-il en panne, ou seulement chez moi ?",

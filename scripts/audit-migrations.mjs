@@ -96,8 +96,13 @@ function parseMigrations() {
     const sql = readFileSync(join(migrationsDir, dir, "migration.sql"), "utf8")
       .replace(/--.*$/gm, "");
     const summary = { name: dir, tables: [], columns: 0, indexes: 0, fks: 0, drops: 0 };
-    for (const match of sql.matchAll(/CREATE TABLE(?:\s+IF NOT EXISTS)?\s+"([^"]+)"\s*\(/g)) {
-      const table = match[1];
+    // Prisma normally quotes identifiers, but hand-written migrations may
+    // use public-qualified, unquoted PostgreSQL names. Never count tables
+    // in another schema as satisfying a public Prisma model.
+    for (const match of sql.matchAll(/CREATE\s+TABLE(?:\s+IF NOT EXISTS)?\s+(?:(?:"([^"]+)"|([a-z_][a-z0-9_]*))\s*\.\s*)?(?:"([^"]+)"|([a-z_][a-z0-9_]*))\s*\(/gi)) {
+      const schema = match[1] ?? match[2]?.toLowerCase();
+      if (schema !== undefined && schema !== "public") continue;
+      const table = match[3] ?? match[4].toLowerCase();
       // Balanced-paren scan: bodies contain TIMESTAMP(3), PRIMARY KEY (...)
       // and some migrations write the whole CREATE TABLE on one line.
       let depth = 1;
@@ -111,9 +116,29 @@ function parseMigrations() {
       const body = sql.slice(start, i - 1);
       summary.tables.push(table);
       if (!createdTables.has(table)) createdTables.set(table, dir);
-      for (const part of body.split(/,\s*(?=\")/)) {
-        const column = part.trim().match(/^"([^"]+)"\s+/);
-        if (column) addColumn(table, column[1]);
+      // Split only top-level column definitions, not commas inside CHECK,
+      // types, tuple keys or quoted SQL strings. Unquoted names fold to
+      // lower case. Table constraints are not columns.
+      const definitions = [];
+      let level = 0, quote = null, offset = 0;
+      for (let j = 0; j < body.length; j += 1) {
+        const c = body[j];
+        if (quote) {
+          if (c === quote && body[j + 1] === quote) j += 1;
+          else if (c === quote) quote = null;
+        } else if (c === "'" || c === '"') quote = c;
+        else if (c === "(") level += 1;
+        else if (c === ")") level -= 1;
+        else if (c === "," && level === 0) {
+          definitions.push(body.slice(offset, j));
+          offset = j + 1;
+        }
+      }
+      definitions.push(body.slice(offset));
+      for (const part of definitions) {
+        const column = part.trim().match(/^(?:"([^"]+)"|([a-z_][a-z0-9_]*))\s+/i);
+        if (!column || (column[2] && /^(?:constraint|primary|unique|check|foreign|exclude|like)$/i.test(column[2]))) continue;
+        addColumn(table, column[1] ?? column[2].toLowerCase());
       }
     }
     for (const match of sql.matchAll(/ALTER TABLE\s+"([^"]+)"\s+ADD COLUMN(?:\s+IF NOT EXISTS)?\s+"([^"]+)"/g)) {

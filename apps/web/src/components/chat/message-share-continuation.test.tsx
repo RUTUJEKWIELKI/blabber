@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 
+import { groupFileNotice } from "@/lib/i18n/group-file-notice";
 import { MESSAGE_SHARE_RESUME } from "@/lib/message-share";
 import { routeTree } from "@/routeTree.gen";
 import { trpc } from "@/utils/trpc";
@@ -75,7 +76,10 @@ it.each(["?", "#"])("retains a %s chat link after sign-in but does not join befo
   await waitFor(() => expect(router.state.location.href).toBe("/messages"));
   expect(calls.some(call => call.method === "chat.joinByInvite")).toBe(false);
 
-  await user.click(screen.getByRole("button", { name: /^Join$/ }));
+  const join = screen.getByRole("button", { name: /^Join$/ });
+  // The token is opaque. Explain the conditional risk without looking up private group metadata.
+  expect(join).toHaveAccessibleDescription(groupFileNotice("en").beforeJoin);
+  await user.click(join);
   await waitFor(() => expect(router.state.location.pathname).toBe("/messages/test-conversation"));
   // A pathname changes before the destination has fetched its first thread.
   // Finish the signed-in read in THIS fixture, rather than letting its queued

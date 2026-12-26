@@ -1,0 +1,98 @@
+---
+title: Encrypted private messages
+description: Set up your browser, verify the people you message, and understand when messages and files are protected.
+---
+
+End-to-end encryption (E2EE) keeps the content of new, activated private
+messages readable only on the participating devices, rather than in the
+messaging server's ordinary message store. It is not the same as signing
+in, HTTPS, or making a group private. The server still needs routing and
+membership information to deliver messages.
+
+When a host requires private messaging encryption, setup is necessary
+before sending new ordinary private human messages. There is deliberately
+no button that sends such a message without encryption. You can still
+read posts, use your profile, manage your account and use community
+features that are not private encrypted chats.
+
+## Set up your browser
+
+1. Open **Messages** and follow the encryption setup prompt, or open
+   **Settings → Account → Private message encryption**.
+2. Review why the private messaging protection is needed and explicitly
+   enable it for your account. This is your choice to use private
+   messaging; it does not approve any other person's device.
+3. Open the protected device workspace and set up this browser. The
+   browser creates its own cryptographic identity. Other browsers and
+   devices must be enrolled separately. You do not need to type a new
+   secret key for every conversation.
+4. Keep this browser's site data. A public fingerprint is an identifier
+   for comparison, **not** a recovery key. Signing back in after deleting
+   site data does not restore lost private encryption keys.
+
+## Verify the other person
+
+Open the conversation and follow its setup steps. The recipient also
+needs to set up their browser. Compare the public verification
+fingerprints through a trusted channel independent of the conversation
+being verified, for example in person or over an established contact
+method. Compare the entire fingerprint; only confirm a match you have
+actually checked. If a key has changed unexpectedly, stop and check it
+with the person before approving.
+
+Once the required approvals and signed activation finish, the private
+conversation uses its own encrypted traffic keys. The same verified
+browser identity can be reused for another eligible conversation. The
+two users need not be online at the same time for ordinary private
+two-person DM setup and delivery; setup steps can expire and may need
+to be repeated. After a conversation is activated, the recipient can
+receive encrypted messages when they come back online.
+
+An account setup, a verified fingerprint, or a pending conversation
+by itself does **not** mean that a message is encrypted. Check the
+conversation's active encryption status before sharing something private.
+
+## Private groups and files
+
+Supported private human groups currently have two to four members and
+up to eight verified devices. Everyone approves the exact membership
+and verifies the necessary devices. If membership changes, sending
+pauses until the new membership is verified. Public channels, bot
+conversations, linked Spaces/Projects and audio/video calls are outside
+this encrypted messaging feature.
+
+Files are a separate option in account settings. Everyone in the
+activated conversation must allow them. Encrypted files are currently
+limited to 3 MiB. The sender encrypts the original content and file
+name locally; the recipient explicitly downloads the verified file.
+
+**Download important files before changing the membership of a private
+group.** Earlier encrypted attachments can become unavailable even to
+members who stay in the group. They are not restored by the text
+archive. Turning off file permission pauses downloads and future file
+delivery; re-enabling it may restore downloads only if the same
+generation is still valid. Previously downloaded copies cannot be
+recalled.
+
+## If you lose your keys or cannot send
+
+- Check your signed-in account and open the device workspace on the
+  canonical website, not a Preview URL or embedded frame.
+- If the browser is waiting for someone else's setup or verification,
+  return later. Never approve a different person's fingerprint just to
+  clear the step.
+- A lost browser key or cleared device storage can mean that earlier
+  encrypted history is unrecoverable. Do not treat the currently
+  supported browser history or encrypted file delivery as an archive
+  or a backup service.
+- Older messages sent before encryption was activated are not
+  retroactively end-to-end encrypted. They may be read separately as
+  legacy history, subject to access rules.
+- The current service has finite device, conversation, generation,
+  message and file limits. If sending stops, do not move sensitive
+  content into a public channel or an ordinary bot conversation.
+
+The feature uses a maintained MLS implementation but is not a guarantee
+against compromised devices, malicious recipients, screenshots, or all
+security threats. Availability depends on the host's rollout settings
+and the conversation type.

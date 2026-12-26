@@ -1,4 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { MonitorCheck, LoaderCircle } from "lucide-react";
+import { NativeWorkspaceFrame, workspaceCard } from "./native-workspace-frame";
+import { nativeDmAccountCopy } from "@/lib/i18n/native-dm-account";
+import { nativeDeviceCopy } from "@/lib/i18n/native-device";
 import { Button } from "@blabber/ui/components/button";
 import { useI18n } from "@/lib/i18n";
 import { nativeBrowserPreparationCopy } from "@/lib/i18n/native-browser-preparation";
@@ -31,10 +35,16 @@ export function NativeBrowserPreparation({children,reload=()=>window.location.re
     else{working.current=false;setBusy(false);setFailed(true);}
   }
   if(allowed&&nativeProductionBrowserDocumentAllowed())return children;
-  if(allowed===null)return <p role="status" className="p-4 text-sm text-muted-foreground">{t("common.loading")}</p>;
-  return <section className="mx-auto max-w-lg space-y-3 rounded-xl border border-border bg-card p-4">
-    <p className="text-sm leading-6 text-muted-foreground">{copy.notice}</p>
-    {failed&&<p role="alert" className="text-sm text-destructive">{nativeWorkerRetirementCopy(language).failed}</p>}
-    <Button type="button" className="min-h-11 max-w-full whitespace-normal text-start" disabled={busy} onClick={()=>void prepare()}>{busy?t("common.loading"):copy.button}</Button>
-  </section>;
+  return <NativeWorkspaceFrame backHref="/messages" backLabel={t("chat.backToList")}
+    kicker={nativeDmAccountCopy(language).title} title={nativeDeviceCopy(language).thisBrowser} icon={MonitorCheck}>
+    <section className={workspaceCard} aria-busy={busy || allowed === null}>
+      {allowed === null ? <p role="status" className="flex items-center gap-2 text-sm">
+        <LoaderCircle aria-hidden="true" className="size-4 shrink-0 motion-safe:animate-spin"/>{t("common.loading")}
+      </p> : <>
+        <p id="secure-browser-prepare-explanation" className="max-w-prose text-sm leading-relaxed">{copy.notice}</p>
+        {failed && <p role="alert" className="text-sm text-destructive">{nativeWorkerRetirementCopy(language).failed}</p>}
+        <Button type="button" aria-describedby="secure-browser-prepare-explanation" className="min-h-11 max-w-full whitespace-normal text-start" disabled={busy} onClick={()=>void prepare()}>{busy?t("common.loading"):copy.button}</Button>
+      </>}
+    </section>
+  </NativeWorkspaceFrame>;
 }

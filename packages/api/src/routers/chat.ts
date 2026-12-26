@@ -21,7 +21,7 @@ import {
 import { conversationImagesReadSchema, conversationImageWriteSchema, readConversationImages, setConversationImage } from "../lib/conversation-images";
 import { publicInvitePreviewInput, rotateChatInvite, setPublicInvitePreview } from "../lib/public-invite-preview";
 import { queueGroupInvitations } from "../lib/group-invitations";
-import { effectivePlaintextClosed, nativeExistingPhase, privateChatBirth, type ChatTransport } from "../lib/native-private-chat";
+import { effectivePlaintextClosed, requiredPrivateSendingIds, nativeExistingPhase, privateChatBirth, type ChatTransport } from "../lib/native-private-chat";
 import { Prisma } from "@blabber/db/sql";
 import { createSharedRateLimiter } from "../lib/rate-limit";
 import { isValidSignalPayload } from "../lib/signal-payload";
@@ -69,7 +69,9 @@ const forbidden = (message: string) => new TRPCError({ code: "FORBIDDEN", messag
 async function getConversation(ctx: Ctx, conversationId: string) {
   const conversation = await ctx.db.conversation.findUnique({ where: { id: conversationId } });
   if (!conversation) throw notFound("conversation");
-  return { ...conversation, plaintextWritesClosed: await effectivePlaintextClosed(ctx.db, conversationId, conversation.plaintextWritesClosed) };
+  const [closed, required] = await Promise.all([effectivePlaintextClosed(ctx.db, conversationId, conversation.plaintextWritesClosed),
+    requiredPrivateSendingIds(ctx.db, [conversationId])]);
+  return { ...conversation, plaintextWritesClosed: closed, privateMessagingRequired: required.has(conversationId) };
 }
 
 /**
@@ -253,7 +255,8 @@ function legacyHistoryWhere(viewerId: string, nativeAccess: NativeArchiveAccess[
   };
 }
 
-function requireLegacyWrite(conversation: { plaintextWritesClosed?: boolean }) {
+function requireLegacyWrite(conversation: { plaintextWritesClosed?: boolean; privateMessagingRequired?: boolean }) {
+  if (conversation.privateMessagingRequired) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "PRIVATE_MESSAGING_REQUIRES_ENCRYPTION" });
   if (conversation.plaintextWritesClosed) throw new TRPCError({ code: "PRECONDITION_FAILED" });
 }
 
@@ -403,7 +406,7 @@ function summarize(
   myParticipant: any,
   participants: any[],
   viewerId: string,
-  extras: { unreadCount: number; lastMessage: any; legacyArchiveVisible: boolean; transport: ChatTransport; nativePolicyConverted?: boolean },
+  extras: { unreadCount: number; lastMessage: any; legacyArchiveVisible: boolean; transport: ChatTransport; privateMessagingRequired: boolean; nativePolicyConverted?: boolean },
 ) {
   const other =
     conversation.type === "dm"
@@ -420,6 +423,7 @@ function summarize(
     spaceId: conversation.spaceId ?? null,
     plaintextWritesClosed: conversation.plaintextWritesClosed === true || extras.transport === "native" || extras.transport === "native-required" || extras.transport === "native-policy-required",
     transport: extras.transport,
+    privateMessagingRequired: extras.privateMessagingRequired,
     nativePolicyConverted: extras.nativePolicyConverted === true,
     legacyArchiveVisible: extras.legacyArchiveVisible,
     unreadCount: extras.unreadCount,
@@ -563,7 +567,7 @@ async function summariesFor(
       transport(row) === "matrix" && visibleArchives.has(row.conversation.id)));
   const readableIds = rows.filter(visibleLegacy).map(row => row.conversation.id);
   const lastSelect = { id: true, conversationId: true, content: true, mediaType: true, senderId: true, createdAt: true, scheduledAt: true, deletedAt: true } as const;
-  const [participantRows, lastMessageRows, unread, policyLastRows] = await Promise.all([
+  const [participantRows, lastMessageRows, unread, policyLastRows, requiredPrivate] = await Promise.all([
     ctx.db.conversationParticipant.findMany({
       where: { conversationId: { in: ids }, status: { in: ["active", "request", "invited"] } },
       include: participantInclude,
@@ -593,6 +597,7 @@ async function summariesFor(
       const rowIds = await policyArchiveMessageIds(ctx, nativeIds, Prisma.sql`TRUE`, 0, "last");
       return rowIds.length ? ctx.db.message.findMany({ where: { id: { in: rowIds } }, select: lastSelect }) : [];
     })(),
+    requiredPrivateSendingIds(ctx.db, ids),
   ]);
   const publishedPolicyLast = await currentPublishedPolicyRows(ctx, policyLastRows, knownNative);
   // A marker can appear while parallel summary reads are running. Never
@@ -625,6 +630,7 @@ async function summariesFor(
       {
         legacyArchiveVisible: visibleLegacy(row),
         transport: transport(row),
+        privateMessagingRequired: requiredPrivate.has(row.conversation.id),
         nativePolicyConverted: finalNative.get(row.conversation.id)?.nativePolicyConverted === true,
         unreadCount: visibleLegacy(row) ? unread.get(row.conversation.id) ?? 0 : 0,
         lastMessage: visibleLegacy(row) ? lastMessageByConversation.get(row.conversation.id) ?? null : null,
@@ -741,7 +747,9 @@ async function requireMessage(ctx: Ctx, messageId: string) {
   });
   if (!message) throw notFound("message");
   const participant = await requireParticipant(ctx, message.conversationId);
-  const conversation = { ...message.conversation, plaintextWritesClosed: await effectivePlaintextClosed(ctx.db, message.conversationId, message.conversation.plaintextWritesClosed) };
+  const [closed, required] = await Promise.all([effectivePlaintextClosed(ctx.db, message.conversationId, message.conversation.plaintextWritesClosed),
+    requiredPrivateSendingIds(ctx.db, [message.conversationId])]);
+  const conversation = { ...message.conversation, plaintextWritesClosed: closed, privateMessagingRequired: required.has(message.conversationId) };
   if (!(await legacyArchiveVisible(ctx, conversation)) ||
       !(await revalidateNativeArchiveRows(ctx, [message])).length) throw forbidden("You are not a member of this conversation");
   return { message, conversation, participant };
@@ -821,11 +829,10 @@ async function writeChatMessage(
     const parents = [...new Set([conversationId, ...(input.forwardedConversationId ? [input.forwardedConversationId] : [])])].sort();
     await tx.$queryRaw`SELECT id FROM "conversation" WHERE id=ANY(${parents}::text[]) ORDER BY id FOR UPDATE`;
     const live = await getConversation(current, conversationId);
-    requireLegacyWrite(live);
     if (forwardedFromId && input.forwardedConversationId) {
       const source = await getConversation(current, input.forwardedConversationId);
-      requireLegacyWrite(source);
       await requireParticipant(current, source.id);
+      requireLegacyWrite(source);
       const row = await tx.message.findUnique({ where: { id: forwardedFromId }, select: { conversationId: true, deletedAt: true } });
       if (!row || row.deletedAt || row.conversationId !== source.id) throw notFound("message");
     }
@@ -833,6 +840,7 @@ async function writeChatMessage(
     const membership = () => requireParticipant(current, conversationId, { allowRequest: dm && !forwardedFromId });
     const peerStatus = () => requireDmWriteAccess(current, conversationId, forwardedFromId ? "forward" : "send");
     let member = await membership();
+    requireLegacyWrite(live);
     // The parent lock and live fence guarantee an old receipt cannot reopen legacy sending.
     let pending = dm && await peerStatus() === "request";
     if (pending || member.status === "request") {
@@ -939,14 +947,18 @@ export const chatRouter = router({
   /** Durable policy state only. It never grants access to a conversation or
    * confirms device readiness; the client still applies its local build gate. */
   nativeEncryptionPolicyStatus: protectedProcedure.query(async ({ ctx }) => {
-    const [row] = await ctx.db.$queryRaw<{ birthRequired: boolean; existing: string }[]>`
-      SELECT birth.enabled AS "birthRequired", existing.state AS existing
+    const setupOwnerId = me(ctx);
+    const [row] = await ctx.db.$queryRaw<{ birthRequired: boolean; existing: string; privateMessagingRequired: boolean; registeredPrivateDevice: boolean }[]>`
+      SELECT birth.enabled AS "birthRequired", existing.state AS existing, sending.enabled AS "privateMessagingRequired",
+        EXISTS (SELECT 1 FROM public.native_mls_device d WHERE d."ownerId"=${setupOwnerId} AND d."revokedAt" IS NULL) AS "registeredPrivateDevice"
       FROM "native_mls_creation_policy" birth CROSS JOIN "native_mls_existing_policy" existing
-      WHERE birth.id='private-human' AND existing.id='private-human-v1'
+      CROSS JOIN public.native_mls_private_sending_policy sending
+      WHERE birth.id='private-human' AND existing.id='private-human-v1' AND sending.id='private-sending-v1'
     `;
-    if (!row || typeof row.birthRequired !== "boolean" ||
+    if (!row || typeof row.birthRequired !== "boolean" || typeof row.privateMessagingRequired !== "boolean" || typeof row.registeredPrivateDevice !== "boolean" ||
         !["disabled", "frozen", "complete"].includes(row.existing)) throw new TRPCError({ code: "PRECONDITION_FAILED" });
-    return { birthRequired: row.birthRequired, existing: row.existing as "disabled" | "frozen" | "complete" };
+    return { birthRequired: row.birthRequired, existing: row.existing as "disabled" | "frozen" | "complete",
+      setupOwnerId, privateMessagingRequired: row.privateMessagingRequired, registeredPrivateDevice: row.registeredPrivateDevice };
   }),
 
   listConversations: protectedProcedure
@@ -1062,14 +1074,15 @@ export const chatRouter = router({
           const live = await getConversation(current, existing.id);
           const [marker] = await nativeArchiveAccess(current, [existing.id]);
           const transport: ChatTransport = marker?.transport ?? (live.plaintextWritesClosed ? "matrix" : "legacy");
+          const explicitRequest = live.privateMessagingRequired || transport === "native-required" || transport === "native-policy-required";
           const mine = await getParticipant(current, existing.id, me(ctx));
           if (!mine || !["active", "left", "request"].includes(mine.status) ||
-              ((transport === "native-required" || transport === "native-policy-required") && mine.status === "left")) {
+              (explicitRequest && mine.status === "left")) {
             throw forbidden("You are not a member of this conversation");
           }
           // Required requests always use the explicit accept/decline action.
           // Re-opening the contact does not accept a request or revive a decline.
-          if (mine.status !== "active" && !((transport === "native-required" || transport === "native-policy-required") && mine.status === "request")) {
+          if (mine.status !== "active" && !(explicitRequest && mine.status === "request")) {
             await tx.conversationParticipant.update({
               where: { conversationId_userId: { conversationId: existing.id, userId: me(ctx) }, status: mine.status },
               data: { status: "active", leftAt: null, ...(mine.status === "left" ? { joinedAt: new Date() } : {}) },
@@ -1077,7 +1090,7 @@ export const chatRouter = router({
           }
           const other = await getParticipant(current, existing.id, input.userId);
           return { created: false, conversationId: existing.id,
-            requestPending: other?.status === "request" || ((transport === "native-required" || transport === "native-policy-required") && mine.status === "request"),
+            requestPending: other?.status === "request" || (explicitRequest && mine.status === "request"),
             transport };
         }
         // Serialize the rolling-day count only for new DMs by the same sender.
@@ -1935,6 +1948,9 @@ export const chatRouter = router({
       } else if (!isAdminRole(participant.role)) {
         throw forbidden("Only admins can change conversation settings");
       }
+      if (conversation.privateMessagingRequired && (data.announcement != null || data.isPublic === true)) {
+        throw new TRPCError({ code: "PRECONDITION_FAILED", message: "PRIVATE_MESSAGING_REQUIRES_ENCRYPTION" });
+      }
       if (conversation.plaintextWritesClosed && (data.announcement !== undefined || data.disappearingSeconds !== undefined || data.isPublic === true) &&
           (await nativeExistingPhase(ctx.db, conversationId) !== null ||
             await ctx.db.nativeMlsRequired.findUnique({ where: { conversationId }, select: { conversationId: true } }))) {
@@ -2132,8 +2148,10 @@ export const chatRouter = router({
     )
     .mutation(async ({ ctx, input }) => {
       const conversation = await getConversation(ctx, input.conversationId);
-      requireLegacyWrite(conversation);
       await requireParticipant(ctx, input.conversationId);
+      // Call signaling is separate from messaging E2EE. Keep the existing
+      // physical cutover restriction; never advertise this call as encrypted.
+      requireLegacyWrite({ plaintextWritesClosed: conversation.plaintextWritesClosed });
       let calleeId: string | null = null;
       if (conversation.type === "dm") {
         const other = await ctx.db.conversationParticipant.findFirst({

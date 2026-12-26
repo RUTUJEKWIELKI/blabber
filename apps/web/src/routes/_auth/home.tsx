@@ -13,6 +13,7 @@ import { moveContentTab } from "@/components/content-tabs";
 import { NotesBar } from "@/components/extras/notes-bar";
 import { StoriesBar } from "@/components/extras/stories-bar";
 import { FollowingStarter } from "@/components/following-starter";
+import { PrivateMessagingSetup } from "@/components/chat/private-messaging-setup";
 import { PostComposer } from "@/components/post-composer";
 import { discoveryCopy } from "@/lib/i18n/feed-discovery";
 import { liveFeedPreferences } from "@/lib/feed-preview";
@@ -98,6 +99,7 @@ function HomePage() {
     <>
       <section className="home-stream" data-room-header-hidden={!showRoomHeader || undefined}>
         {showRoomHeader ? <CommonRoomMasthead /> : <h1 className="sr-only">{t("nav.home")}</h1>}
+        <PrivateMessagingSetup ownerId={user.id} placement="home"/>
         <PostComposer currentUser={user} compactEntry className="stream-composer" />
 
         <header className="stream-toolbar edition-toolbar sticky top-0 z-(--layer-sticky)">

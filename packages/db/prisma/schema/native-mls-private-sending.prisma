@@ -1,0 +1,7 @@
+/// Operator requirement for ordinary private message writes. Never consent.
+model NativeMlsPrivateSendingPolicy {
+  id      String  @id
+  enabled Boolean @default(false)
+
+  @@map("native_mls_private_sending_policy")
+}

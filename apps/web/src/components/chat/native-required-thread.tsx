@@ -18,6 +18,8 @@ import { nativeDevicePath, nativeGroupEnabled, nativeGroupWide16Enabled } from "
 import { cachedViewer } from "@/lib/viewer-cache";
 import { trpc } from "@/utils/trpc";
 import { chat, conversationName, type ConversationDetail } from "./chat-api";
+import { GroupFileNotice } from "./group-file-notice";
+import { groupCanRetireEncryptedFiles } from "@/lib/i18n/group-file-notice";
 import { NativeCutoverGate } from "./native-cutover-gate";
 
 type Props = {
@@ -49,6 +51,7 @@ function RequiredMembers({ ownerId, conversation, onChanged, frozen }: Pick<Prop
   const id = useId();
   const cache = useQueryClient(), navigate = useNavigate();
   const [query, setQuery] = useState("");
+  const noticeId = groupCanRetireEncryptedFiles(conversation) ? id + "-file-notice" : undefined;
   const active = conversation.participants.filter(person => person.status === "active");
   const admin = conversation.myRole === "owner" || conversation.myRole === "admin";
   const owner = conversation.myRole === "owner";
@@ -81,6 +84,7 @@ function RequiredMembers({ ownerId, conversation, onChanged, frozen }: Pick<Prop
   const busy = invited.isPending || remove.isPending || role.isPending || leave.isPending;
   return <section className="space-y-3 p-3 sm:p-4" aria-label={t("chat.members", { count: active.length })}>
     <p className="text-sm text-muted-foreground">{copy.restartBoundary}</p>
+    {noticeId && <GroupFileNotice id={noticeId} />}
     <ul className="divide-y divide-border">
       {active.map(person => <li className="flex flex-col gap-2 py-2 sm:flex-row sm:items-start" key={person.id}>
         <div className="flex min-w-0 flex-1 items-center gap-2">
@@ -91,26 +95,26 @@ function RequiredMembers({ ownerId, conversation, onChanged, frozen }: Pick<Prop
           </div>
         </div>
         {admin && person.id !== ownerId && person.role !== "owner" && <div className="flex flex-wrap gap-2">
-          {owner && !frozen && <Button type="button" variant="outline" className="min-h-11" disabled={busy} onClick={() => current() && role.mutate({ conversationId: conversation.id, userId: person.id, role: person.role === "admin" ? "member" : "admin" })}>{person.role === "admin" ? t("chat.makeMember") : t("chat.makeAdmin")}</Button>}
-          <ConfirmAccountAction label={t("chat.removeMember")} question={t("contentUi.removeMember", {name: person.name})} disabled={busy} onConfirm={() => { if(current()) remove.mutate({conversationId: conversation.id, userId: person.id}); }}/>
+          {owner && !frozen && <Button type="button" variant="outline" className="min-h-11" disabled={busy} aria-describedby={noticeId} onClick={() => current() && role.mutate({ conversationId: conversation.id, userId: person.id, role: person.role === "admin" ? "member" : "admin" })}>{person.role === "admin" ? t("chat.makeMember") : t("chat.makeAdmin")}</Button>}
+          <ConfirmAccountAction label={t("chat.removeMember")} question={t("contentUi.removeMember", {name: person.name})} descriptionId={noticeId} disabled={busy} onConfirm={() => { if(current()) remove.mutate({conversationId: conversation.id, userId: person.id}); }}/>
         </div>}
       </li>)}
     </ul>
     {canInvite && <div className="space-y-2 border-t border-border pt-3">
       <label htmlFor={id} className="text-sm font-semibold">{invite.invitePeople}</label>
       <p className="text-xs text-muted-foreground" id={id + "-consent"}>{invite.consent} {copy.invitation}</p>
-      <input id={id} aria-describedby={id + "-consent"} type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("chat.searchPeople")} className="min-h-11 w-full rounded-xl border border-border bg-card px-3 text-base"/>
+      <input id={id} aria-describedby={[id + "-consent",noticeId].filter(Boolean).join(" ")} type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("chat.searchPeople")} className="min-h-11 w-full rounded-xl border border-border bg-card px-3 text-base"/>
       {query.trim().length >= 2 && people.isPending && <p role="status" className="text-sm">{t("common.loading")}</p>}
       {query.trim().length >= 2 && people.isError && <p role="alert" className="text-sm text-destructive">{t("chat.loadError")}</p>}
       <ul className="divide-y divide-border">
         {query.trim().length >= 2 && (people.data ?? []).filter(person => person.id !== ownerId && !conversation.participants.some(member => member.id === person.id)).slice(0,6).map(person => <li className="flex flex-wrap items-center gap-2 py-2" key={person.id}>
           <UserAvatar name={person.name} image={person.image} size="sm"/>
           <span className="min-w-0 flex-1 break-words text-sm"><bdi>{person.name}</bdi></span>
-          <Button type="button" variant="outline" className="min-h-11" disabled={busy} aria-label={invite.invitePeople + ": " + person.name} onClick={() => current() && canInvite && invited.mutate({ conversationId: conversation.id, userIds: [person.id] })}>{invite.invitePeople}</Button>
+          <Button type="button" variant="outline" className="min-h-11" disabled={busy} aria-label={invite.invitePeople + ": " + person.name} aria-describedby={noticeId} onClick={() => current() && canInvite && invited.mutate({ conversationId: conversation.id, userIds: [person.id] })}>{invite.invitePeople}</Button>
         </li>)}
       </ul>
     </div>}
-    <ConfirmAccountAction label={t("chat.leave")} question={t("chat.leaveConfirm")} disabled={busy} onConfirm={() => {if(current()) leave.mutate({ conversationId: conversation.id }); }}/>
+    <ConfirmAccountAction label={t("chat.leave")} question={t("chat.leaveConfirm")} descriptionId={noticeId} disabled={busy} onConfirm={() => {if(current()) leave.mutate({ conversationId: conversation.id }); }}/>
   </section>;
 }
 

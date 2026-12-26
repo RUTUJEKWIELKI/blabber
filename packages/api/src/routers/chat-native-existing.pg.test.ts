@@ -53,7 +53,7 @@ test("existing mandatory encryption freezes all ordinary writers before marker a
     email: id + "@example.test", chatWhoCanInvite: "everyone",
     chatWhoCanMessage: id === d ? "nobody" : "everyone",
   })) });
-  assert.deepEqual(await chat(a).nativeEncryptionPolicyStatus(), { birthRequired: false, existing: "disabled" });
+  assert.deepEqual(await chat(a).nativeEncryptionPolicyStatus(), { birthRequired: false, existing: "disabled", privateMessagingRequired: false, registeredPrivateDevice: false, setupOwnerId: a });
   const { conversationId } = await chat(a).createGroup({ name: "Existing ordinary group" });
   const group = { conversationId };
   const { token } = await chat(a).createInvite(group);
@@ -81,7 +81,7 @@ test("existing mandatory encryption freezes all ordinary writers before marker a
 
   await db.$executeRaw`UPDATE "native_mls_creation_policy" SET enabled=true WHERE id='private-human'`;
   await db.$executeRaw`UPDATE "native_mls_existing_policy" SET state='frozen' WHERE id='private-human-v1'`;
-  assert.deepEqual(await chat(a).nativeEncryptionPolicyStatus(), { birthRequired: true, existing: "frozen" });
+  assert.deepEqual(await chat(a).nativeEncryptionPolicyStatus(), { birthRequired: true, existing: "frozen", privateMessagingRequired: false, registeredPrivateDevice: false, setupOwnerId: a });
 
   await t.test("global gap has no archive/composer, no new membership, no due publication, no queued push and no expired held cleanup", async () => {
     assert.equal((await db.conversation.findUniqueOrThrow({ where: { id: conversationId } })).plaintextWritesClosed, false);

@@ -29,7 +29,7 @@ async function goDevices(page,settings=false){
   if(settings){await page.goto(web+"/settings?section=account");const link=page.getByRole("link",{name:"Encrypted test devices",exact:true});await expect(link).toBeVisible({timeout:30000});await link.click();}
   else await page.goto(web+"/secure-messages?native=true&devices=true");
   await expect(page.getByRole("heading",{name:"Encrypted test devices",exact:true}).first()).toBeVisible({timeout:30000});
-  await expect(button(page,"Load devices")).toBeEnabled({timeout:30000});
+  await expect(button(page,"Show my devices")).toBeEnabled({timeout:30000});
 }
 const activeDevices=()=>db.nativeMlsDevice.findMany({where:{ownerId,revokedAt:null},select:{id:true}});
 try{
@@ -48,7 +48,7 @@ try{
   await button(first,"Set up this device").click();await expect(fingerprint(first)).toBeVisible({timeout:30000});
   const oldFingerprint=await fingerprint(first).inputValue();assert.match(oldFingerprint,/^[A-Za-z0-9_-]{43}$/);
   const [old]=await activeDevices();assert.ok(old);
-  await button(first,"Load devices").click();await expect(button(first,"Revoke device")).toBeVisible({timeout:30000});
+  await button(first,"Show my devices").click();await expect(button(first,"Revoke device")).toBeVisible({timeout:30000});
   await expect(button(first,"Forget local keys")).toHaveCount(0);
   // Even calling the actual reset service explicitly may not delete a live local device.
   const rejected=await first.evaluate(async({ownerId,id})=>{const {forgetNativeBrowserDevice}=await import("/src/lib/e2ee/native-device-management.ts");try{await forgetNativeBrowserDevice(ownerId,id);return false;}catch{return true;}},{ownerId,id:old.id});

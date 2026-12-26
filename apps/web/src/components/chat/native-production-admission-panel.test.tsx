@@ -16,9 +16,9 @@ vi.mock("@tanstack/react-router",()=>({Link:({to,search,hash,children}:{to:strin
 const plain={eligible:true,mode:"opt-in",accountApproved:false,accountWideDm:false,ownApproved:false,peerApproved:false,acceptingNew:true};
 const opted={...plain,accountApproved:true,accountWideDm:true};
 const ready={...opted,mode:"ready",ownApproved:true,peerApproved:true};
-function mount(scope:"account"|"room"="room",writer?: (allow:boolean)=>void) {
+function mount(scope:"account"|"room"="room",writer?: (allow:boolean)=>void,required=false) {
  const cache=new QueryClient();setCachedViewer(cache,"owner-a");
- render(<QueryClientProvider client={cache}><I18nProvider><NativeProductionAdmissionPanel ownerId="owner-a" conversationId={scope==="room"?"room-a":undefined} onLegacyWriterChange={writer}/></I18nProvider></QueryClientProvider>);return cache;
+ render(<QueryClientProvider client={cache}><I18nProvider><NativeProductionAdmissionPanel ownerId="owner-a" required={required} conversationId={scope==="room"?"room-a":undefined} onLegacyWriterChange={writer}/></I18nProvider></QueryClientProvider>);return cache;
 }
 let priorVisibility:PropertyDescriptor|undefined;
 beforeEach(()=>{
@@ -37,6 +37,12 @@ describe("one account setup and honest DM status",()=>{
    await user.click(screen.getByRole("button",{name:"Encryption details"}));
    expect(screen.getByText(/Past messages remain readable by the server/)).toBeVisible();
    expect(api.enable).not.toHaveBeenCalled();expect(api.write).not.toHaveBeenCalled();expect(api.prepare).not.toHaveBeenCalled();
+ });
+ it.each([true,false])("required private rooms keep unapproved legacy sending closed even when eligibility = %s",async eligible=>{
+   const writer=vi.fn();api.read.mockResolvedValueOnce({...plain,eligible}).mockResolvedValue(plain);mount("room",writer,true);
+   expect(await screen.findByText("Sending is locked until this chat is encrypted.")).toBeVisible();
+   expect(writer).toHaveBeenLastCalledWith(false);expect(writer).not.toHaveBeenCalledWith(true);
+   expect(api.enable).not.toHaveBeenCalled();expect(api.write).not.toHaveBeenCalled();
  });
  it("only grants the default through an explicit informed account setting",async()=>{
    const user=userEvent.setup();api.enable.mockResolvedValue({...opted,mode:"ready"});mount("account");

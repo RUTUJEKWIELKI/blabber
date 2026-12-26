@@ -18,6 +18,7 @@ import { nativeRequiredCopy } from "@/lib/i18n/native-required";
 import { nativeDeviceCopy } from "@/lib/i18n/native-device";
 import { NativeProductionFilePreference } from "@/components/chat/native-production-group-controls";
 import { productionFilePreferenceEnabled } from "@/lib/e2ee/native-production-group-admission";
+import { PrivateMessagingSetup } from "@/components/chat/private-messaging-setup";
 import { NativeProductionAdmissionPanel } from "@/components/chat/native-production-admission-panel";
 import { requestStepUp } from "@/lib/step-up";
 import { trpc, trpcClient } from "@/utils/trpc";
@@ -558,7 +559,7 @@ export function AccountSecuritySection({ user }: { user: any }) {
           <StepUpButton />
         </Block>
 
-        {nativeProductionDmEnabled() && user?.id && <NativeProductionAdmissionPanel key={user.id} ownerId={user.id}/>}
+        {nativeProductionDmEnabled() && user?.id && <PrivateMessagingSetup key={user.id} ownerId={user.id} placement="settings" optional={<NativeProductionAdmissionPanel ownerId={user.id}/>}/>}
 
         {user?.id && productionFilePreferenceEnabled() && <NativeProductionFilePreference ownerId={user.id}/>}
 

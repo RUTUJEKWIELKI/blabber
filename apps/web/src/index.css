@@ -42,6 +42,19 @@
 /* Base UI controls reset outline-style. Keep keyboard focus visible even
    on tabs with an inset outline or when a box shadow is suppressed. */
 @layer utilities {
+  /* Small labels on the ordinary bright accent have only 2.99:1 contrast
+     in daylight. Use the existing theme-aware text/card pair on these
+     onboarding actions, without changing unrelated controls or disabled UI. */
+  :where([data-private-setup], .e2ee-workspace) :is(a, button).bg-primary:not(:disabled) {
+    background-color: var(--primary-text);
+    color: var(--card);
+  }
+  :where([data-private-setup], .e2ee-workspace) :is(a, button).bg-primary:not(:disabled):hover {
+    opacity: 1;
+    text-decoration: underline;
+    text-underline-offset: .15em;
+  }
+
   .landing-page :focus-visible {
     outline: var(--focus-ring-width) solid var(--ring);
   }

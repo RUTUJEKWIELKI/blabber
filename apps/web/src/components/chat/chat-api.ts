@@ -37,6 +37,8 @@ export type ConversationSummary = {
   imageUrl: string | null;
   isPublic?: boolean;
   plaintextWritesClosed?: boolean;
+  /** Current authenticated policy; not a claim that the chat is encrypted. */
+  privateMessagingRequired?: boolean;
   /** Stable server-owned transport; never derived from rollout flags. */
   transport?: "legacy" | "matrix" | "native" | "native-required" | "native-policy-required";
   /** Effective global freeze precedes the physical irreversible marker. */

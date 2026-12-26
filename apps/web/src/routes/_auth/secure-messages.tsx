@@ -5,13 +5,14 @@ import { pilotHomeserver } from "@/lib/e2ee/pilot-config";
 import { secureInboxCopy } from "@/lib/i18n/secure-inbox";
 import { useI18n } from "@/lib/i18n";
 import { nativeRequiredCopy } from "@/lib/i18n/native-required";
-import { nativeGroupEnabled, nativeProductionBuild, nativeProductionDmBuild } from "@/lib/e2ee/native-dm-config";
+import { nativeDevicePath, nativeGroupEnabled, nativeProductionBuild, nativeProductionDmBuild } from "@/lib/e2ee/native-dm-config";
 import { readNativeThreadSelector, nativeThreadPath } from "@/lib/e2ee/continuation-path";
 import { nativeSecureDocumentCopy } from "@/lib/i18n/native-secure-document";
 import { secureDocumentLoaded } from "@/lib/e2ee/document-boundary";
 import { MessageThread } from "@/components/chat/message-thread";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, KeyRound, LockKeyhole } from "lucide-react";
 import { NativeGroupGate } from "@/components/chat/native-group-gate";
+import { nativeDmAccountCopy } from "@/lib/i18n/native-dm-account";
 import { NativeDeviceGate } from "@/components/chat/native-device-gate";
 import { NativeDmGate } from "@/components/chat/native-dm-gate";
 import { SecureInboxGate } from "@/components/chat/secure-inbox-gate";
@@ -46,7 +47,7 @@ export const Route = createFileRoute("/_auth/secure-messages")({
             : null,
       ),
   }),
-  head: () => ({ meta: [{ title: secureInboxCopy(getLanguage()).title }] }),
+  head: () => ({ meta: [{ title: nativeProductionDmBuild ? nativeDmAccountCopy(getLanguage()).title : secureInboxCopy(getLanguage()).title }] }),
 });
 
 function SecureMessagesPage() {
@@ -98,13 +99,14 @@ function SecureMessagesPage() {
 function NativeThreadDocument({ownerId, conversationId}: {ownerId?:string;conversationId:string|null}) {
   const {language,t}=useI18n();
   const allowed=Boolean(ownerId&&conversationId&&secureDocumentLoaded()&&nativeGroupEnabled());
-  return <main className="mx-auto flex h-dvh w-full max-w-3xl flex-col gap-3 p-3 sm:p-5">
-    <header className="flex shrink-0 items-center gap-2">
-      <a href="/messages" className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-medium text-primary-text focus-visible:outline-2 focus-visible:outline-ring"><ArrowLeft className="size-5" aria-hidden="true"/>{t("chat.backToList")}</a>
+  return <main className="mx-auto flex h-dvh w-full max-w-4xl flex-col gap-2 p-2 text-foreground sm:gap-3 sm:p-4">
+    <header className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 border-b border-border px-1 pb-1">
+      <a href="/messages" className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"><ArrowLeft className="size-4 rtl:rotate-180" aria-hidden="true"/>{t("chat.backToList")}</a>
+      {nativeProductionDmBuild && <a className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-medium text-primary-text hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring" href={nativeDevicePath}><KeyRound className="size-4 shrink-0" aria-hidden="true"/>{nativeDmAccountCopy(language).manage}</a>}
     </header>
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-border bg-card">
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
       {allowed && conversationId ? <MessageThread key={conversationId} myId={ownerId} conversationId={conversationId} isolatedNative/>
-        : <section className="space-y-2 p-4 text-sm text-muted-foreground"><p role="alert">{nativeRequiredCopy(language).unavailable}</p>{ownerId && conversationId && nativeGroupEnabled() && !secureDocumentLoaded() && <a className="inline-flex min-h-11 items-center rounded-lg border border-border px-3 text-primary-text" href={nativeThreadPath(conversationId)}>{nativeSecureDocumentCopy(language).open}</a>}</section>}
+        : <section className="space-y-2 p-4 text-sm text-muted-foreground"><LockKeyhole aria-hidden="true" className="size-5"/><p role="alert">{nativeRequiredCopy(language).unavailable}</p>{ownerId && conversationId && nativeGroupEnabled() && !secureDocumentLoaded() && <a className="inline-flex min-h-11 items-center rounded-lg border border-border px-3 text-primary-text" href={nativeThreadPath(conversationId)}>{nativeSecureDocumentCopy(language).open}</a>}</section>}
     </div>
   </main>;
 }

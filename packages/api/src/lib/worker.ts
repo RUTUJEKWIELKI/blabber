@@ -43,7 +43,7 @@ async function publishOneMessage(db: Db, messageId: string, now: Date, log: Work
       SELECT id FROM "message"
       WHERE id = ${messageId} AND "scheduledAt" <= ${now} AND "deletedAt" IS NULL
         AND ("expiresAt" IS NULL OR "expiresAt" > ${now})
-        AND EXISTS (SELECT 1 FROM "conversation" c WHERE c.id="message"."conversationId" AND NOT incommon_effective_plaintext_closed(c.id))
+        AND EXISTS (SELECT 1 FROM "conversation" c WHERE c.id="message"."conversationId" AND NOT incommon_effective_plaintext_closed(c.id) AND NOT public.incommon_private_sending_required(c.id))
       FOR UPDATE SKIP LOCKED
     `;
     if (!rows.length) return null;
@@ -128,7 +128,7 @@ export async function publishDueMessages(
     WHERE m."scheduledAt" <= ${now} AND m."deletedAt" IS NULL
       AND (m."expiresAt" IS NULL OR m."expiresAt" > ${now})
       AND meta."publishedAt" IS NULL
-      AND EXISTS (SELECT 1 FROM "conversation" c WHERE c.id=m."conversationId" AND NOT incommon_effective_plaintext_closed(c.id))
+      AND EXISTS (SELECT 1 FROM "conversation" c WHERE c.id=m."conversationId" AND NOT incommon_effective_plaintext_closed(c.id) AND NOT public.incommon_private_sending_required(c.id))
     ORDER BY m."scheduledAt", m.id
     LIMIT 100
   `;

@@ -15,7 +15,7 @@ import {
   Archive, ArchiveRestore, BellOff, Check, ChevronDown, Hash, MessageSquarePlus, MoreHorizontal, Pin, PinOff, Plus,
   Radio, Search, SquareArrowOutUpRight, Users, X,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { UserAvatar } from "@/components/user-avatar";
@@ -32,6 +32,7 @@ import { MessagesSkeleton } from "@/components/skeletons";
 import { undoToast } from "@/components/undo-toast";
 import { trpc } from "@/utils/trpc";
 import { groupInviteInboxCopy } from "@/lib/i18n/group-invite-inbox";
+import { GroupFileNotice } from "./group-file-notice";
 import { GroupInvitations } from "./group-invitations";
 import { OfficialConversationRow } from "./official-inbox";
 import { officialInboxCopy } from "@/lib/i18n/official-inbox";
@@ -263,6 +264,7 @@ export function ConversationList({
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [query, setQuery] = useState("");
   const [createKind, setCreateKind] = useState<"group" | "channel" | null>(null);
+  const joinNoticeId = useId();
   const [inviteCode, setInviteCode] = useState(initialInvite ?? "");
   const [showInvite, setShowInvite] = useState(Boolean(initialInvite));
   const [filtersOpen, setFiltersOpen] = useState<boolean | null>(null);
@@ -449,7 +451,7 @@ export function ConversationList({
       {myId && <GroupInvitations key={myId} viewerId={myId} />}
       {showInvite && (
         <form
-          className="mb-3 flex gap-2 px-1"
+          className="mb-3 flex flex-wrap items-center gap-x-2 px-1"
           onSubmit={(e) => {
             e.preventDefault();
             if (inviteCode.trim()) joinByInvite.mutate({ token: inviteCode.trim() });
@@ -462,9 +464,10 @@ export function ConversationList({
             aria-label={t("chat.inviteCode")}
             className="min-h-11 min-w-0 flex-1 rounded-xl border border-border bg-card px-3 font-mono text-base outline-none focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15"
           />
-          <Button type="submit" className="min-h-11 shrink-0 rounded-full bg-foreground font-semibold text-background hover:bg-foreground/90" disabled={joinByInvite.isPending || !inviteCode.trim()}>
+          <Button type="submit" aria-describedby={inviteCode.trim() ? joinNoticeId : undefined} className="min-h-11 shrink-0 rounded-full bg-foreground font-semibold text-background hover:bg-foreground/90" disabled={joinByInvite.isPending || !inviteCode.trim()}>
             {t("chat.join")}
           </Button>
+          {inviteCode.trim() && <GroupFileNotice id={joinNoticeId} kind="beforeJoin" fullRow />}
         </form>
       )}
 

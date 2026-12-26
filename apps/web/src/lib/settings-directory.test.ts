@@ -15,6 +15,8 @@ describe("settings directory",()=>{
     for(const input of ["","   ","!!!","unknown-nonsense-5741"])expect(searchSettings(input,"en")).toEqual([]);
   });
   it("allows only known section/target pairs and does not index optional OAuth panels",()=>{
+    expect(isSettingsAnchor("account","settings-account-encrypted-files")).toBe(true);
+    expect(isSettingsAnchor("profile","settings-account-encrypted-files")).toBe(false);
     expect(isSettingsAnchor("profile","settings-account-passkeys")).toBe(false);
     expect(isSettingsAnchor("account","bot-oauth-apps-title")).toBe(false);
     for(const language of SUPPORTED_LANGUAGES){

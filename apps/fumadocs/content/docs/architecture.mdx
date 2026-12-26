@@ -49,8 +49,10 @@ changing a browser setting.
 | Live rooms | `LIVEKIT_URL`, `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` enable the SFU. Media travels outside the API. Check TURN and UDP reachability on two networks. |
 | Closed registration | `BETA_INVITE_ONLY=true` requires invite codes for email sign-up. Existing accounts can still sign in. Bootstrap an admin before enforcing this on a fresh instance. |
 
-Direct messages are stored on the server. Transport encryption and
-authentication do **not** make them end-to-end encrypted.
+Ordinary messages are stored on the server. Transport encryption and
+authentication do **not** make them end-to-end encrypted. Activated native MLS
+private chats instead use an isolated browser workspace and a ciphertext-only
+relay. See [encrypted messaging](./encrypted-messaging.mdx) for supported scope.
 
 ## Separate docs service
 

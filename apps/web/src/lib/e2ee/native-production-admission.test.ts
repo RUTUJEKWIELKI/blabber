@@ -8,7 +8,7 @@ beforeEach(()=>{
   fetcher.mockReset().mockResolvedValue({ok:true,status:200,json:async()=>status});
   vi.stubGlobal("fetch",fetcher);
 });
-afterEach(()=>vi.unstubAllGlobals());
+afterEach(()=>{vi.unstubAllGlobals();vi.useRealTimers();});
 describe("production E2EE consent transport",()=>{
   it("pins the exact HTTPS host and sends only viewer/room identifiers",async()=>{
     await expect(readProductionAdmission("owner-a","room-a")).resolves.toEqual(status);
@@ -16,6 +16,50 @@ describe("production E2EE consent transport",()=>{
     const [url,opts]=fetcher.mock.calls[0]!;
     expect(url.toString()).toEqual("https://www.incommon.rocks/api/secure-messages/mls/production-admission");
     expect(opts).toMatchObject({method:"POST",credentials:"same-origin",redirect:"error",referrerPolicy:"no-referrer",cache:"no-store",body:JSON.stringify({expectedOwnerId:"owner-a",accountDefaultsVersion:1,conversationId:"room-a"})});
+  });
+  it("recovers from a transient redacted denial with a fresh read of the same owner/room", async () => {
+    vi.useFakeTimers();
+    const denied = {...status, eligible:false, mode:"off", acceptingNew:false};
+    fetcher.mockResolvedValueOnce({ok:true,status:200,json:async()=>denied});
+    const result = readProductionAdmission("owner-a", "room-a");
+    await vi.advanceTimersByTimeAsync(125);
+    await expect(result).resolves.toEqual(status);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    for(const [url, opts] of fetcher.mock.calls) {
+      expect(url.pathname).toBe("/api/secure-messages/mls/production-admission");
+      expect(JSON.parse(opts.body)).toEqual({expectedOwnerId:"owner-a",conversationId:"room-a",accountDefaultsVersion:1});
+    }
+  });
+  it("bounds genuinely denied reads and never creates consent or eligibility", async () => {
+    vi.useFakeTimers();
+    const denied = {...status, eligible:false, mode:"off", acceptingNew:false};
+    fetcher.mockResolvedValue({ok:true,status:200,json:async()=>denied});
+    const result=readProductionAdmission("owner-a");
+    await vi.advanceTimersByTimeAsync(1175);
+    await expect(result).resolves.toEqual(denied);
+    expect(fetcher).toHaveBeenCalledTimes(4);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(fetcher).toHaveBeenCalledTimes(4);
+  });
+  it("cancels the read-only backoff on a navigation or account change", async () => {
+    vi.useFakeTimers();
+    const denied = {...status, eligible:false, mode:"off", acceptingNew:false};
+    const controller=new AbortController();
+    fetcher.mockResolvedValueOnce({ok:true,status:200,json:async()=>denied});
+    const result=expect(readProductionAdmission("owner-a",undefined,controller.signal)).rejects.toMatchObject({name:"AbortError"});
+    await vi.advanceTimersByTimeAsync(0);
+    controller.abort();
+    await result;
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(fetcher).toHaveBeenCalledOnce();
+  });
+  it("never retries a redacted response to an explicit mutation", async () => {
+    const denied = {...status, eligible:false, mode:"off", acceptingNew:false};
+    fetcher.mockResolvedValue({ok:true,status:200,json:async()=>denied});
+    await expect(approveProductionDmDefault("owner-a")).resolves.toEqual(denied);
+    expect(fetcher).toHaveBeenCalledOnce();
+    await expect(prepareProductionConversation("owner-a","room-a")).resolves.toEqual(denied);
+    expect(fetcher).toHaveBeenCalledTimes(2);
   });
   it.each(["https://incommon.rocks","https://www.incommon.rocks.attacker.invalid","http://www.incommon.rocks","https://preview.invalid"])("rejects foreign or insecure %s",async origin=>{
     vi.stubGlobal("location",new URL(origin));

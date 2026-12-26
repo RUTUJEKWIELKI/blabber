@@ -2595,7 +2595,7 @@ export const es: Record<MessageKey, string> = {
   "beta7.helpQ3": "¿Cómo funcionan las publicaciones, respuestas y hashtags?",
   "beta7.helpA3": "Escribe una publicación corta desde Inicio. Las respuestas, citas y republicaciones mantienen la conversación junto al original. Añade un hashtag como #lectura para que se encuentre y sigue las etiquetas que te importan.",
   "beta7.helpQ4": "¿Quién puede ver mis publicaciones y mensajes?",
-  "beta7.helpA4": "Las cuentas públicas son visibles para todos, también mediante enlaces compartidos. Pásate a cuenta privada en Ajustes y solo los seguidores aprobados verán tus publicaciones. Los mensajes directos solo los ven sus participantes; aún no están cifrados de extremo a extremo.",
+  "beta7.helpA4": "Las cuentas públicas son visibles para todos, también mediante enlaces compartidos. Cambia a una cuenta privada en Ajustes para que solo los seguidores aprobados vean tus publicaciones. Los chats privados compatibles protegen los mensajes nuevos con cifrado de extremo a extremo tras configurarlos; el servidor aún puede leer los mensajes ordinarios y el historial anterior sin cifrar.",
   "beta7.helpQ5": "¿Cómo informo de un error o sugiero algo?",
   "beta7.helpA5": "Usa el botón de opinión dentro de la app. Adjunta la página en la que estás, lo que ayuda a reproducir problemas. Para contenido dañino, usa la acción de denuncia en la propia publicación.",
   "beta7.helpQ6": "¿incommon está caído o soy solo yo?",
