@@ -9,7 +9,7 @@ const fixture=vi.hoisted(()=>{
 });
 vi.mock("@/lib/e2ee/document-boundary",()=>({secureDocumentLoaded:()=>fixture.scoped,secureDocumentPath:()=>fixture.scoped}));
 vi.mock("@/lib/e2ee/native-dm-config",()=>({
-  nativeGroupEnabled:()=>fixture.enabled,nativeGroupCutoverEnabled:()=>fixture.enabled,get nativeProductionBuild(){return fixture.production;},
+  nativeGroupEnabled:()=>fixture.enabled,nativeGroupCutoverEnabled:()=>fixture.enabled,get nativeProductionBuild(){return fixture.production;},nativeProductionDmEnabled:()=>false,
   get nativeHostedBuild(){return fixture.preview;},nativeHostedDocumentAllowed:()=>fixture.allowed,
 }));
 vi.mock("@/lib/e2ee/pilot-config",()=>({pilotRuntimeAvailable:fixture.probe}));

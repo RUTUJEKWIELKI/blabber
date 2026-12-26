@@ -6,6 +6,7 @@ import { defineConfig, loadEnv } from "vite";
 import { DEFAULT_OG_IMAGE_PATH } from "./src/lib/social-image";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
+import { productionDmProtectedAssetPaths, productionDmWorkerSource } from "./native-production-dm-worker";
 import { INERT_NATIVE_PREVIEW_WORKER, INERT_NATIVE_PRODUCTION_WORKER, nativeBuildGate, nativePreviewDeploymentOrigin, type NativeBuildAudience } from "./native-preview-build";
 
 function staticSocialImage(serverUrl: string | undefined) {
@@ -21,6 +22,7 @@ function staticSocialImage(serverUrl: string | undefined) {
 let webMode = "production";
 let webRoot = process.cwd();
 let nativeBuild: NativeBuildAudience = "off";
+let productionDmWorker = "";
 const hostedWorker = () => nativeBuild === "production" ? INERT_NATIVE_PRODUCTION_WORKER : INERT_NATIVE_PREVIEW_WORKER;
 
 export default defineConfig({
@@ -77,7 +79,7 @@ export default defineConfig({
             env.VITE_E2EE_NATIVE_MLS_PREVIEW_PILOT === "true" ? nativePreviewDeploymentOrigin(env) ?? "" : "",
           ),
           __INCOMMON_NATIVE_PRODUCTION_ORIGIN__: JSON.stringify(
-            env.VITE_E2EE_NATIVE_MLS_PRODUCTION_PILOT === "true" ? env.VITE_E2EE_NATIVE_MLS_PRODUCTION_ORIGIN ?? "" : "",
+            (env.VITE_E2EE_NATIVE_MLS_PRODUCTION_PILOT === "true" || env.VITE_E2EE_NATIVE_MLS_PRODUCTION_DM_PILOT === "true") ? env.VITE_E2EE_NATIVE_MLS_PRODUCTION_ORIGIN ?? "" : "",
           ),
         } };
       },
@@ -85,11 +87,17 @@ export default defineConfig({
         const env = loadEnv(config.mode, config.root, "VITE_");
         nativeBuild = nativeBuildGate({ ...env, ...process.env }, config.isProduction);
       },
-      generateBundle(_options, bundle) {
+      async generateBundle(_options, bundle) {
         // The build-gate calculation precedes all output. The scoped hosted
         // build must never publish an active app-shell service worker.
         if (nativeBuild === "preview" || nativeBuild === "production") {
           this.emitFile({ type: "asset", fileName: "sw.js", source: hostedWorker() });
+          return;
+        }
+        if (nativeBuild === "production-dm") {
+          const ordinary=await readFile(resolve(webRoot,"public/sw.js"),"utf8");
+          productionDmWorker=productionDmWorkerSource(ordinary,productionDmProtectedAssetPaths(bundle));
+          this.emitFile({type:"asset",fileName:"sw.js",source:productionDmWorker});
           return;
         }
         if (nativeBuild === "local") return;
@@ -108,6 +116,11 @@ export default defineConfig({
         }
       },
       async writeBundle(options) {
+        if (nativeBuild === "production-dm") {
+          const generated = await readFile(resolve(webRoot, options.dir ?? "dist", "sw.js"),"utf8");
+          if (!productionDmWorker || generated!==productionDmWorker) this.error("Native DM production worker differs from the reviewed no-takeover variant");
+          return;
+        }
         if (nativeBuild !== "preview" && nativeBuild !== "production") return;
         // Vite copies public assets too. Verify the actual generated worker
         // file, not just Rollup metadata; an unexpected overwrite aborts.

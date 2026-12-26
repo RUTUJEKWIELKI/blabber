@@ -1,15 +1,17 @@
 import { Button } from "@blabber/ui/components/button";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bell, BellOff, Copy, Plus, Trash2, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 
 import { useFullscreen } from "@/components/fullscreen-overlay";
 import { RichText } from "@/components/rich-text";
 import { RichTextToolbar, useRichTextEditor } from "@/components/rich-text-toolbar";
 import { useI18n } from "@/lib/i18n";
-import { nativeDmBuild } from "@/lib/e2ee/native-dm-config";
+import { nativeDmBuild, nativeProductionDmBuild } from "@/lib/e2ee/native-dm-config";
 import { securePilotBuild } from "@/lib/e2ee/pilot-config";
+import { ordinaryBrowserPwaAllowed, subscribeOrdinaryNativePwaAllowed } from "@/lib/e2ee/native-production-browser";
+import { nativeBrowserPreparationCopy } from "@/lib/i18n/native-browser-preparation";
 import { nativeWorkerRetirementCopy } from "@/lib/i18n/native-worker-retirement";
 import { qrSvg } from "@/lib/qr";
 import { uploadToStorage } from "@/lib/upload";
@@ -445,7 +447,8 @@ function urlBase64ToUint8Array(base64: string): Uint8Array {
 
 export function PushSettings() {
   const { t, tError, language } = useI18n();
-  const encryptedBuild = nativeDmBuild || securePilotBuild;
+  const browserPwaAllowed=useSyncExternalStore(subscribeOrdinaryNativePwaAllowed,ordinaryBrowserPwaAllowed,()=>false);
+  const encryptedBuild = (nativeDmBuild && !nativeProductionDmBuild) || securePilotBuild || !browserPwaAllowed;
   const supported = !encryptedBuild &&
     typeof window !== "undefined" && "serviceWorker" in navigator && "PushManager" in window;
   const keyQuery = useQuery({...etap1.pushPublicKey.queryOptions(), enabled: supported});
@@ -469,7 +472,7 @@ export function PushSettings() {
   }, [supported]);
 
   async function enable() {
-    if (!supported) return;
+    if (!supported || !ordinaryBrowserPwaAllowed()) return;
     const publicKey = keyQuery.data?.publicKey as string | undefined;
     if (!publicKey) return;
     setBusy(true);
@@ -480,6 +483,7 @@ export function PushSettings() {
         return;
       }
       const registration = await navigator.serviceWorker.ready;
+      if (!ordinaryBrowserPwaAllowed()) return;
       const subscription = await registration.pushManager.subscribe({
         userVisibleOnly: true,
         applicationServerKey: urlBase64ToUint8Array(publicKey) as BufferSource,
@@ -532,7 +536,7 @@ export function PushSettings() {
       <h3 className="text-base font-semibold">{t("etap1.pushTitle")}</h3>
       <p className="mt-1 text-sm leading-6 text-muted-foreground">{t("etap1.pushHint")}</p>
       {!supported ? (
-        <p className="mt-2 text-sm text-muted-foreground">{encryptedBuild ? nativeWorkerRetirementCopy(language).push : t("etap1.pushUnsupported")}</p>
+        <p className="mt-2 text-sm text-muted-foreground">{encryptedBuild ? (!browserPwaAllowed ? nativeBrowserPreparationCopy(language).disabled : nativeWorkerRetirementCopy(language).push) : t("etap1.pushUnsupported")}</p>
       ) : keyQuery.isPending ? (
         <p className="mt-2 text-sm text-muted-foreground" role="status">
           {t("common.loading")}

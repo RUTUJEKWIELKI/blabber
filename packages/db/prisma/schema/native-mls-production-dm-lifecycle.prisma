@@ -1,0 +1,44 @@
+/// Operator stops new enrollments without breaking already-converted DMs.
+model NativeMlsProductionEnrollmentPolicy {
+  id String @id
+  acceptingNew Boolean @default(false)
+
+  @@map("native_mls_production_enrollment_policy")
+}
+
+/// Explicit account-level opt-in, independent from each room's consent.
+model NativeMlsProductionAccountConsent {
+  ownerId String @id
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "native_prod_account_consent_owner_fkey")
+  consentedAt DateTime
+  sessionId String
+  consentEpoch Int @default(1)
+  withdrawnAt DateTime?
+
+  @@map("native_mls_production_account_consent")
+}
+
+/// Independent explicit approvals from the two exact currently-active DM
+/// owners; immutable established basis, one-way terminal retirement.
+model NativeMlsProductionDmConsent {
+  conversationId String @id
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "native_prod_dm_consent_conversation_fkey")
+  firstOwnerId String
+  firstOwner User @relation("NativeProductionDmFirstOwner", fields: [firstOwnerId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "native_prod_dm_consent_first_owner_fkey")
+  secondOwnerId String
+  secondOwner User @relation("NativeProductionDmSecondOwner", fields: [secondOwnerId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "native_prod_dm_consent_second_owner_fkey")
+  firstApprovedAt DateTime?
+  firstSessionId String?
+  firstAccountEpoch Int?
+  secondApprovedAt DateTime?
+  secondSessionId String?
+  secondAccountEpoch Int?
+  firstWithdrawnAt DateTime?
+  secondWithdrawnAt DateTime?
+  enrolledAt DateTime?
+  retiredAt DateTime?
+
+  @@index([firstOwnerId], map: "native_prod_dm_consent_first_owner_idx")
+  @@index([secondOwnerId], map: "native_prod_dm_consent_second_owner_idx")
+  @@map("native_mls_production_dm_consent")
+}

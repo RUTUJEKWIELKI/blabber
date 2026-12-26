@@ -37,6 +37,14 @@ describe("limited production native build admission",()=>{
   ])("rejects unsafe production build override %j",override=>{
     expect(()=>nativeBuildGate({...flags,...override},true)).toThrow();
   });
+  it("admits a distinct ordinary-DM production audience, never the isolated pilot at the same time",()=>{
+    const ordinary={...flags,VITE_E2EE_NATIVE_MLS_PRODUCTION_PILOT:"false",VITE_E2EE_NATIVE_MLS_PRODUCTION_DM_PILOT:"true"};
+    expect(nativeBuildGate(ordinary,true)).toBe("production-dm");
+    expect(()=>nativeBuildGate({...ordinary,VITE_E2EE_NATIVE_MLS_PRODUCTION_PILOT:"true"},true)).toThrow();
+    expect(()=>nativeBuildGate({...ordinary,VITE_E2EE_NATIVE_MLS_CUTOVER_PILOT:"true"},true)).toThrow();
+    expect(()=>nativeBuildGate({...ordinary,VITE_E2EE_NATIVE_MLS_REQUIRED_PILOT:"true"},true)).toThrow();
+    expect(()=>nativeBuildGate({...ordinary,VERCEL_ENV:"preview"},true)).toThrow();
+  });
   it("rejects production origin configured in an otherwise OFF build",()=>{
     expect(()=>nativeBuildGate({VITE_E2EE_NATIVE_MLS_PRODUCTION_ORIGIN:origin},true)).toThrow();
   });

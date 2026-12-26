@@ -10,7 +10,8 @@ import { registerNativeMlsDmPilot } from "./native-mls-dm";
 import { nativeMlsDmV2PilotEnabled, registerNativeMlsDmV2Pilot } from "./native-mls-dm-v2";
 import { nativeMlsMediaV2Store, nativeMlsMediaV3Store, registerNativeMlsMediaV2, registerNativeMlsMediaV3 } from "./native-mls-media";
 import { nativeMlsWide16PilotEnabled, nativeMlsDmV3PilotEnabled, nativeMlsCutoverPilotEnabled, registerNativeMlsDmV3Pilot } from "./native-mls-dm-v3";
-import { nativeMlsProductionPilotOrigin } from "./native-mls-production";
+import { nativeMlsProductionPilotOrigin, nativeMlsProductionDmOrigin } from "./native-mls-production";
+import { registerNativeMlsProductionLifecycle } from "./native-mls-production-lifecycle";
 import { parseOrigins } from "@blabber/auth";
 import { fastifyTrustProxy, resolveClientIp } from "@blabber/api/lib/client-ip";
 import { isPublicInvitePreviewCurrent, readInvitePreviewMetadata, readPublicInvitePreview } from "@blabber/api/lib/public-invite-preview";
@@ -180,6 +181,21 @@ if (productionTextOrigin) {
   };
   registerNativeMlsDevicePilot(fastify, nativeOptions);
   registerNativeMlsDmV3Pilot(fastify, nativeOptions);
+}
+
+// Keep route mount separate from new-enrollment policy. Stopping enrollment
+// must not strand existing protected DMs or reopen server-readable writes.
+const productionDmOrigin = nativeMlsProductionDmOrigin(process.env, configuredOrigins, authOrigin);
+if (productionDmOrigin) {
+  const nativeOptions = { db, origin:productionDmOrigin, productionDmLifecycle:true,
+    session: async (req:import("fastify").FastifyRequest) => {
+      const current=await auth.api.getSession({headers:fromNodeHeaders(req.headers),query:{disableCookieCache:true}});
+      return current?{userId:current.user.id,sessionId:current.session.id}:null;
+    },
+  };
+  registerNativeMlsProductionLifecycle(fastify,nativeOptions);
+  registerNativeMlsDevicePilot(fastify,nativeOptions);
+  registerNativeMlsDmV3Pilot(fastify,{...nativeOptions,cutoverEnabled:true});
 }
 
 registerBotInbox(fastify, db);

@@ -306,6 +306,7 @@ model Conversation {
   nativeMlsRequired NativeMlsRequired?
   nativeMlsExistingRequired NativeMlsExistingRequired?
   nativeMlsProductionTextCohort NativeMlsProductionTextCohort?
+  nativeMlsProductionDmConsent NativeMlsProductionDmConsent?
   /// Immutable database-populated creation witness, never a client attribute.
   nativeMlsCreationWitness String?
   nativeMlsV3Generations NativeMlsV3Generation[]

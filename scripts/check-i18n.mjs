@@ -111,6 +111,13 @@ const ALLOWLIST = new Map([
   ["select 1 from pg_advisory_xact_lock(hashtext( ), hashtext( ))", "parameterized PostgreSQL transaction lock on one secure inbox owner, not display text"],
   ["SELECT incommon_native_existing_frozen_locked( ) AS frozen", "parameterized PostgreSQL existing-encryption admission fence query, not display text"],
   ["SELECT incommon_native_v3_owner_limit( ) AS capacity", "parameterized PostgreSQL group-capacity policy lookup; not rendered copy"],
+  ["SELECT * FROM public.incommon_native_production_dm_status( , , )", "parameterized PostgreSQL production DM consent/ACL capability query; not rendered copy"],
+  ["SELECT public.incommon_native_production_device_allowed( , ) AS allowed", "parameterized PostgreSQL production DM consent/ACL capability query; not rendered copy"],
+  ["SELECT * FROM public.incommon_native_production_account_status( , )", "parameterized PostgreSQL production DM consent/ACL capability query; not rendered copy"],
+  ["SELECT public.incommon_native_production_record_dm_consent( , , ) AS changed", "parameterized PostgreSQL production DM consent/ACL capability query; not rendered copy"],
+  ["SELECT public.incommon_native_production_withdraw_dm_consent( , , ) AS changed", "parameterized PostgreSQL production DM consent/ACL capability query; not rendered copy"],
+  ["SELECT public.incommon_native_production_record_account_consent( , ) AS changed", "parameterized PostgreSQL production DM consent/ACL capability query; not rendered copy"],
+  ["SELECT public.incommon_native_production_withdraw_account_consent( , ) AS changed", "parameterized PostgreSQL production DM consent/ACL capability query; not rendered copy"],
   // API enum values; only their labels are translated (docs/i18n.md).
   ["Hate speech", "report-reason enum value"],
   ["Prefer not to say", "gender enum value"],

@@ -9,7 +9,7 @@ const previewHost = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.vercel\.app$/;
 const identifier = /^[0-9a-f]{32}$/;
 const placeholderOrigin = "https://preview.invalid";
 const placeholderAuthSecret = "preview-only-use-separate-auth-secret";
-const forbiddenModes = ["E2EE_NATIVE_MLS_PRODUCTION_PILOT", "E2EE_NATIVE_MLS_HISTORY_ARCHIVE_PILOT", "E2EE_NATIVE_MLS_MEDIA_PILOT", "E2EE_NATIVE_MLS_GROUP_MEDIA_PILOT",
+const forbiddenModes = ["E2EE_NATIVE_MLS_PRODUCTION_PILOT", "E2EE_NATIVE_MLS_PRODUCTION_DM_PILOT", "E2EE_NATIVE_MLS_HISTORY_ARCHIVE_PILOT", "E2EE_NATIVE_MLS_MEDIA_PILOT", "E2EE_NATIVE_MLS_GROUP_MEDIA_PILOT",
   "E2EE_NATIVE_MLS_CUTOVER_PILOT", "E2EE_NATIVE_MLS_EXISTING_POLICY_PILOT", "E2EE_NATIVE_MLS_V3_CAPACITY_16_PILOT",
   "E2EE_MATRIX_BOUND_ENABLED", "E2EE_MATRIX_CONVERSATION_CUTOVER_ENABLED", "INCOMMON_IDENTITY_ENABLED", "BOT_OAUTH_ENABLED"];
 // Initial preview is text-only with synthetic accounts. Never inherit live

@@ -9,7 +9,8 @@ import { pilotRuntimeAvailable } from "@/lib/e2ee/pilot-config";
 const NativeDmPanel =
   import.meta.env.VITE_E2EE_NATIVE_MLS_DM_PILOT === "true" &&
   import.meta.env.VITE_E2EE_NATIVE_MLS_PREVIEW_PILOT !== "true" &&
-  import.meta.env.VITE_E2EE_NATIVE_MLS_PRODUCTION_PILOT !== "true"
+  import.meta.env.VITE_E2EE_NATIVE_MLS_PRODUCTION_PILOT !== "true" &&
+  import.meta.env.VITE_E2EE_NATIVE_MLS_PRODUCTION_DM_PILOT !== "true"
     ? lazy(() =>
         import("./native-dm-panel").then((m) => ({ default: m.NativeDmPanel })),
       )

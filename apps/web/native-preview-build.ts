@@ -10,7 +10,7 @@ const forbiddenHosted = [
   "VITE_E2EE_EXPERIMENTAL", "VITE_E2EE_ACCOUNT_ENABLED", "VITE_E2EE_CONVERSATION_CUTOVER_ENABLED",
 ] as const;
 
-export type NativeBuildAudience = "off" | "local" | "preview" | "production";
+export type NativeBuildAudience = "off" | "local" | "preview" | "production" | "production-dm";
 
 /** An explicit hosted audience is required, even when NODE_ENV is overridden.
  * Production is a separate, limited V3 text pilot, not a cutover mode. */
@@ -18,11 +18,12 @@ export function nativeBuildGate(env: Environment, isProductionBuild: boolean): N
   const pilot = flag(env,prefix+"DM_PILOT");
   const preview = flag(env,prefix+"PREVIEW_PILOT");
   const production = flag(env,prefix+"PRODUCTION_PILOT");
+  const productionDm = flag(env,prefix+"PRODUCTION_DM_PILOT");
   const hosted = env.VERCEL === "1" || !!env.VERCEL_ENV || !!env.VERCEL_URL || !!env.VERCEL_TARGET_ENV;
-  if (preview && production) throw Error("Native MLS hosted audiences are mutually exclusive");
-  if (!production && env[prefix+"PRODUCTION_ORIGIN"]) throw Error("Production origin configured without native production pilot");
+  if (Number(preview)+Number(production)+Number(productionDm)>1) throw Error("Native MLS hosted audiences are mutually exclusive");
+  if (!production && !productionDm && env[prefix+"PRODUCTION_ORIGIN"]) throw Error("Production origin configured without native production pilot");
   if (!preview && env[prefix+"PREVIEW_ORIGIN"]) throw Error("Preview origin configured without native preview pilot");
-  if (production) {
+  if (production || productionDm) {
     if (!pilot || !isProductionBuild || env.VERCEL !== "1" || env.VERCEL_ENV !== "production" ||
         (env.VERCEL_TARGET_ENV && env.VERCEL_TARGET_ENV !== "production") || !nativePreviewDeploymentOrigin(env)) {
       throw Error("Native MLS production candidate requires explicit Vercel production build metadata");
@@ -36,7 +37,7 @@ export function nativeBuildGate(env: Environment, isProductionBuild: boolean): N
         !!env.VITE_E2EE_MATRIX_HOMESERVER || !!env.VITE_WEB_VITALS_ENDPOINT) {
       throw Error("Native MLS production supports only the limited V3 text candidate");
     }
-    return "production";
+    return productionDm ? "production-dm" : "production";
   }
   if (!pilot && !preview) return "off";
   if (!preview) {

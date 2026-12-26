@@ -16,7 +16,9 @@ on:
       - "scripts/native-mls-release-preflight.mjs"
       - "scripts/native-mls-release-preflight.pg.test.mjs"
       - "scripts/native-mls-production-cohort.pg.test.mjs"
+      - "scripts/native-mls-production-lifecycle.pg.test.mjs"
       - "scripts/native-mls-hosted-boundary.browser.test.mjs"
+      - "scripts/native-mls-production-browser-boundary.browser.test.mjs"
       - "scripts/native-mls-preview-build.test.mjs"
       - "vercel.json"
       - "docs/third-party/native-mls/**"
@@ -35,7 +37,7 @@ jobs:
       matrix:
         # Each mode needs its own fresh runner/network namespace. A just-closed
         # fixture can otherwise leave port 3001 in use until TCP teardown.
-        mode: [cutover, required, existing, wide16, https]
+        mode: [cutover, dm-lifecycle, required, existing, wide16, https]
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
@@ -101,11 +103,24 @@ jobs:
         env:
           RUN_NATIVE_MLS_PRODUCTION_COHORT_PG: "1"
         run: node --test scripts/native-mls-production-cohort.pg.test.mjs
+      - name: Verify independent production DM lifecycle on disposable PostgreSQL
+        if: matrix.mode == 'cutover'
+        env:
+          RUN_NATIVE_MLS_PRODUCTION_LIFECYCLE_PG: "1"
+        run: node --test scripts/native-mls-production-lifecycle.pg.test.mjs
       - name: Verify ordinary HTTPS policy and service-worker boundaries in Chromium
         if: matrix.mode == 'cutover'
         env:
           RUN_NATIVE_MLS_HTTPS_BOUNDARY: "1"
         run: node --test scripts/native-mls-hosted-boundary.browser.test.mjs
+      - name: Verify explicit per-browser worker retirement for production DM lifecycle
+        if: matrix.mode == 'cutover'
+        env:
+          RUN_NATIVE_MLS_PRODUCTION_BROWSER_BOUNDARY: "1"
+        run: |
+          NATIVE_MLS_PLAYWRIGHT_MODULE="$PWD/node_modules/.pnpm/playwright@1.66.1/node_modules/playwright/index.mjs" \
+          NATIVE_MLS_TYPESCRIPT_MODULE="$PWD/node_modules/.pnpm/typescript@6.0.3/node_modules/typescript/lib/typescript.js" \
+          node --test scripts/native-mls-production-browser-boundary.browser.test.mjs
       - name: Verify native cutover from ordinary Messages across real browsers
         if: matrix.mode == 'cutover'
         run: |
@@ -113,6 +128,19 @@ jobs:
           test -x "$chromium_path"
           NATIVE_MLS_LOCAL_SMOKE=1 \
           NATIVE_MLS_LOCAL_CUTOVER_SMOKE=1 \
+          NATIVE_MLS_PG_BIN_DIR="$NATIVE_MLS_PG_BIN_DIR" \
+          NATIVE_MLS_PG_LIB_DIR="$NATIVE_MLS_PG_LIB_DIR" \
+          NATIVE_MLS_POSTGRES_MODULE="$NATIVE_MLS_POSTGRES_MODULE" \
+          NATIVE_MLS_CHROMIUM_PATH="$chromium_path" \
+          bash scripts/native-mls-local-browser.sh
+      - name: Verify admitted ordinary DM lifecycle, stopped enrollment and permanent retirement
+        if: matrix.mode == 'dm-lifecycle'
+        run: |
+          chromium_path="$(node --input-type=module -e 'import { chromium } from "@playwright/test"; console.log(chromium.executablePath())')"
+          test -x "$chromium_path"
+          NATIVE_MLS_LOCAL_SMOKE=1 \
+          NATIVE_MLS_LOCAL_CUTOVER_SMOKE=1 \
+          NATIVE_MLS_LOCAL_DM_CUTOVER_ONLY=1 \
           NATIVE_MLS_PG_BIN_DIR="$NATIVE_MLS_PG_BIN_DIR" \
           NATIVE_MLS_PG_LIB_DIR="$NATIVE_MLS_PG_LIB_DIR" \
           NATIVE_MLS_POSTGRES_MODULE="$NATIVE_MLS_POSTGRES_MODULE" \
