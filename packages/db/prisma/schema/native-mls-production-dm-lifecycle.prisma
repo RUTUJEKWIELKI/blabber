@@ -14,6 +14,7 @@ model NativeMlsProductionAccountConsent {
   sessionId String
   consentEpoch Int @default(1)
   withdrawnAt DateTime?
+  accountDefaults NativeMlsAccountDefaultV1[]
 
   @@map("native_mls_production_account_consent")
 }
@@ -33,6 +34,8 @@ model NativeMlsProductionDmConsent {
   secondApprovedAt DateTime?
   secondSessionId String?
   secondAccountEpoch Int?
+  firstApprovalScope String?
+  secondApprovalScope String?
   firstWithdrawnAt DateTime?
   secondWithdrawnAt DateTime?
   enrolledAt DateTime?
@@ -41,4 +44,25 @@ model NativeMlsProductionDmConsent {
   @@index([firstOwnerId], map: "native_prod_dm_consent_first_owner_idx")
   @@index([secondOwnerId], map: "native_prod_dm_consent_second_owner_idx")
   @@map("native_mls_production_dm_consent")
+}
+
+/// Explicit standing authorization to prepare eligible human DMs; a legacy
+/// account opt-in is not a standing authorization. Never contains a key.
+model NativeMlsAccountDefaultV1 {
+  ownerId String
+  account NativeMlsProductionAccountConsent @relation(fields: [ownerId], references: [ownerId], onDelete: Cascade, onUpdate: Restrict, map: "native_mls_default_account_fkey")
+  consentEpoch Int
+  authorizedAt DateTime
+  sessionId String
+  @@id([ownerId, consentEpoch], map: "native_mls_account_default_v1_pkey")
+  @@map("native_mls_account_default_v1")
+}
+
+/// Stable synchronization row; not an account opt-in. Ensures stale
+/// Repeatable Read and Serializable legacy writers fail on scope changes.
+model NativeMlsAccountDefaultFenceV1 {
+  ownerId String @id
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "native_mls_default_fence_owner_fkey")
+  revision BigInt @default(0)
+  @@map("native_mls_account_default_fence_v1")
 }

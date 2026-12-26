@@ -1,104 +1,116 @@
+import type { ReactNode } from "react";
 import { QueryClient,QueryClientProvider } from "@tanstack/react-query";
 import { act,render,screen,waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach,beforeEach,describe,expect,it,vi } from "vitest";
 import { I18nProvider,SUPPORTED_LANGUAGES } from "@/lib/i18n";
 import { nativeProductionAdmissionCopy } from "@/lib/i18n/native-production-admission";
+import { nativeDmAccountCopy } from "@/lib/i18n/native-dm-account";
+import { ProductionAdmissionError } from "@/lib/e2ee/native-production-admission";
 import { setCachedViewer } from "@/lib/viewer-cache";
 import { NativeProductionAdmissionPanel } from "./native-production-admission-panel";
-const fixture=vi.hoisted(()=>({read:vi.fn(),write:vi.fn(),step:vi.fn()}));
-vi.mock("@/lib/e2ee/native-production-admission",()=>({readProductionAdmission:fixture.read,writeProductionConsent:fixture.write,ProductionAdmissionError:class extends Error{constructor(readonly code:string){super(code);}}}));
-vi.mock("@/lib/step-up",()=>({requestStepUp:fixture.step}));
-const status={eligible:true,mode:"opt-in",accountApproved:false,ownApproved:false,peerApproved:false,acceptingNew:true};
-function mount(viewer="owner-a"){
- const cache=new QueryClient();setCachedViewer(cache,viewer);
- render(<QueryClientProvider client={cache}><I18nProvider><NativeProductionAdmissionPanel ownerId="owner-a" conversationId="room-a"/></I18nProvider></QueryClientProvider>);return cache;
+const api=vi.hoisted(()=>({read:vi.fn(),write:vi.fn(),enable:vi.fn(),prepare:vi.fn(),step:vi.fn()}));
+vi.mock("@/lib/e2ee/native-production-admission",()=>({approveProductionDmDefault:api.enable,prepareProductionConversation:api.prepare,readProductionAdmission:api.read,writeProductionConsent:api.write,ProductionAdmissionError:class extends Error{constructor(readonly code:string){super(code);}}}));
+vi.mock("@/lib/step-up",()=>({requestStepUp:api.step}));
+vi.mock("@tanstack/react-router",()=>({Link:({to,search,hash,children}:{to:string;search:{section:string};hash:string;children:ReactNode})=><a href={to+"?section="+search.section+"#"+hash}>{children}</a>}));
+const plain={eligible:true,mode:"opt-in",accountApproved:false,accountWideDm:false,ownApproved:false,peerApproved:false,acceptingNew:true};
+const opted={...plain,accountApproved:true,accountWideDm:true};
+const ready={...opted,mode:"ready",ownApproved:true,peerApproved:true};
+function mount(scope:"account"|"room"="room",writer?: (allow:boolean)=>void) {
+ const cache=new QueryClient();setCachedViewer(cache,"owner-a");
+ render(<QueryClientProvider client={cache}><I18nProvider><NativeProductionAdmissionPanel ownerId="owner-a" conversationId={scope==="room"?"room-a":undefined} onLegacyWriterChange={writer}/></I18nProvider></QueryClientProvider>);return cache;
 }
-beforeEach(()=>{localStorage.setItem("incommon:language","en");fixture.read.mockReset().mockResolvedValue(status);fixture.write.mockReset();fixture.step.mockReset();});
-afterEach(()=>localStorage.clear());
-describe("production enrollment disclosure and two-stage consent",()=>{
- it("requires explicit separate account and conversation approval",async()=>{
-   fixture.read.mockResolvedValueOnce(status).mockResolvedValue({...status,accountApproved:true});
-   fixture.write.mockResolvedValueOnce({...status,accountApproved:true}).mockResolvedValueOnce({...status,accountApproved:true,ownApproved:true});
-   const user=userEvent.setup();mount();await user.click(screen.getByText("End-to-end encryption pilot"));
-   await screen.findByText(/Past messages remain readable by the server/);
-   expect(screen.getByRole("button",{name:"Join the pilot"})).toBeDisabled();
-   expect(fixture.write).not.toHaveBeenCalled();
-   await user.click(screen.getByRole("checkbox"));await user.click(screen.getByRole("button",{name:"Join the pilot"}));
-   await waitFor(()=>expect(fixture.write).toHaveBeenCalledWith("owner-a",undefined,"approve",expect.any(AbortSignal)));
-   expect(await screen.findByRole("button",{name:"Opt in to this conversation"})).toBeDisabled();
-   await user.click(screen.getByRole("checkbox"));await user.click(screen.getByRole("button",{name:"Opt in to this conversation"}));
-   await waitFor(()=>expect(fixture.write).toHaveBeenCalledWith("owner-a","room-a","approve",expect.any(AbortSignal)));
-   expect(await screen.findByText("Waiting for the other person to opt in.")).toBeVisible();
-   expect(screen.queryByRole("link",{name:"Continue secure setup"})).not.toBeInTheDocument();
-   expect(screen.getByRole("link",{name:"Set up this device"})).toHaveAttribute("href","/secure-messages?native=true&devices=true");
-   expect(screen.getByText(/once you both verify your devices and finish setup/i)).toBeVisible();
-   expect(fixture.write).toHaveBeenCalledTimes(2);
-
- });
- it("shows a real canonical setup link only when both opt in",async()=>{
-   fixture.read.mockResolvedValue({...status,accountApproved:true,ownApproved:true,peerApproved:true,mode:"ready"});
-   const user=userEvent.setup();mount();await user.click(screen.getByText("End-to-end encryption pilot"));
-   expect(await screen.findByRole("link",{name:"Continue secure setup"})).toHaveAttribute("href","/secure-messages?conversation=room-a&native=true&thread=true");
-   expect(fixture.write).not.toHaveBeenCalled();
- });
- it("withdraws a pending room rather than account-level consent",async()=>{
-   fixture.read.mockResolvedValue({...status,accountApproved:false,ownApproved:true});
-   fixture.write.mockResolvedValue({...status,eligible:false,mode:"off",acceptingNew:false});
-   const user=userEvent.setup();mount();await user.click(screen.getByText("End-to-end encryption pilot"));
-   await user.click(await screen.findByRole("button",{name:"Withdraw opt-in"}));
-   expect(await screen.findByText(/permanently excludes this conversation/)).toBeVisible();
-   expect(fixture.write).not.toHaveBeenCalled();
-   await user.click(screen.getByRole("button",{name:"Withdraw opt-in"}));
-   await waitFor(()=>expect(fixture.write).toHaveBeenCalledWith("owner-a","room-a","withdraw",expect.any(AbortSignal)));
- });
- it("cannot consent while enrollment is paused",async()=>{
-   fixture.read.mockResolvedValue({...status,acceptingNew:false});
-   const user=userEvent.setup();mount();await user.click(screen.getByText("End-to-end encryption pilot"));
-   expect(await screen.findByText("New pilot enrollment is paused.")).toBeVisible();
+let priorVisibility:PropertyDescriptor|undefined;
+beforeEach(()=>{
+ localStorage.setItem("incommon:language","en");Object.values(api).forEach(f=>f.mockReset());api.read.mockResolvedValue(plain);
+ priorVisibility=Object.getOwnPropertyDescriptor(document,"visibilityState");Object.defineProperty(document,"visibilityState",{configurable:true,value:"visible"});
+});
+afterEach(()=>{localStorage.clear();if(priorVisibility)Object.defineProperty(document,"visibilityState",priorVisibility);else Reflect.deleteProperty(document,"visibilityState");});
+describe("one account setup and honest DM status",()=>{
+ it("takes a legacy user to account settings without a per-room prompt or mutation",async()=>{
+   const user=userEvent.setup(),writer=vi.fn();api.read.mockResolvedValue({...plain,accountApproved:true});
+   mount("room",writer);
+   expect(await screen.findByRole("link",{name:"Set up my key"})).toHaveAttribute("href","/settings?section=account#settings-account-e2ee");
+   expect(screen.getByText("Not end-to-end encrypted")).toBeVisible();expect(writer).toHaveBeenLastCalledWith(true);
    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+   expect(screen.getByText(/Past messages remain readable by the server/)).not.toBeVisible();
+   await user.click(screen.getByRole("button",{name:"Encryption details"}));
+   expect(screen.getByText(/Past messages remain readable by the server/)).toBeVisible();
+   expect(api.enable).not.toHaveBeenCalled();expect(api.write).not.toHaveBeenCalled();expect(api.prepare).not.toHaveBeenCalled();
  });
- it("keeps a denied pilot visible without exposing peer settings or enabling consent",async()=>{
-   fixture.read.mockResolvedValueOnce({...status,eligible:false,mode:"off",acceptingNew:false}).mockResolvedValueOnce(status);
-   const user=userEvent.setup();mount();
-   expect(await screen.findByText("Pilot unavailable here. Check account eligibility and whether both people allow direct messages.")).toHaveAttribute("role","status");
-   expect(screen.getByText("End-to-end encryption pilot")).toBeVisible();
-   await user.click(screen.getByText("End-to-end encryption pilot"));
-   expect(screen.queryByText("New pilot enrollment is paused.")).not.toBeInTheDocument();
-   expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
-   expect(screen.queryByRole("link",{name:"Continue secure setup"})).not.toBeInTheDocument();
-   expect(fixture.write).not.toHaveBeenCalled();
+ it("only grants the default through an explicit informed account setting",async()=>{
+   const user=userEvent.setup();api.enable.mockResolvedValue({...opted,mode:"ready"});mount("account");
+   const disclosure=await screen.findByText(/blocks new unencrypted messages/i);
+   expect(disclosure).toBeVisible();
+   expect(disclosure).toHaveTextContent("even if the other person isn’t ready");
+   expect(disclosure).toHaveTextContent("encrypted text only");
+   expect(disclosure).toHaveTextContent("Old ordinary messages remain readable by the server");
+   expect(disclosure).toHaveTextContent("no key backup");
+   expect(screen.getByRole("button",{name:"Enable for private chats"})).toHaveAccessibleDescription(disclosure.textContent!);
+   expect(api.enable).not.toHaveBeenCalled();
+   await user.click(screen.getByRole("button",{name:"Enable for private chats"}));
+   expect(api.enable).toHaveBeenCalledWith("owner-a",expect.any(AbortSignal));
+   expect(await screen.findByRole("link",{name:"Manage my key"})).toHaveAttribute("href","/secure-messages?native=true&devices=true");
+   expect(api.write).not.toHaveBeenCalled();expect(api.prepare).not.toHaveBeenCalled();
+ });
+ it("explains unresolved legacy work and never retries activation automatically",async()=>{
+   const user=userEvent.setup();api.enable.mockRejectedValue(new ProductionAdmissionError("pending_legacy_writes"));mount("account");
+   await user.click(await screen.findByRole("button",{name:"Enable for private chats"}));
+   expect(await screen.findByRole("alert")).toHaveTextContent("Finish or cancel scheduled messages");
    await user.click(screen.getByRole("button",{name:"Try again"}));
-   expect(await screen.findByRole("button",{name:"Join the pilot"})).toBeDisabled();
-   expect(screen.queryByText(/Pilot unavailable here/)).not.toBeInTheDocument();
-   expect(fixture.write).not.toHaveBeenCalled();
+   expect(await screen.findByRole("button",{name:"Enable for private chats"})).toBeVisible();
+   expect(api.enable).toHaveBeenCalledOnce();
  });
- it("updates a waiting room when its peer opts in later without sending consent",async()=>{
-   fixture.read.mockResolvedValueOnce({...status,accountApproved:true,ownApproved:true}).mockResolvedValue({...status,accountApproved:true,ownApproved:true,peerApproved:true,mode:"ready"});
-   const oldVisibility=Object.getOwnPropertyDescriptor(document,"visibilityState");
-   Object.defineProperty(document,"visibilityState",{configurable:true,value:"visible"});
-   try {
-     const user=userEvent.setup();mount();await user.click(screen.getByText("End-to-end encryption pilot"));
-     expect(await screen.findByText("Waiting for the other person to opt in.")).toBeVisible();
-     const now=Date.now();
-     const clock=vi.spyOn(Date,"now").mockReturnValue(now+16_000);
-     try { await act(async()=>window.dispatchEvent(new Event("focus"))); }
-     finally { clock.mockRestore(); }
-     expect(await screen.findByRole("link",{name:"Continue secure setup"})).toBeVisible();
-     expect(fixture.write).not.toHaveBeenCalled();
-   } finally {
-     if(oldVisibility)Object.defineProperty(document,"visibilityState",oldVisibility);
-     else Reflect.deleteProperty(document,"visibilityState");
-   }
+ it("prepares an eligible DM from an existing account default; ready is not encrypted",async()=>{
+   const writer=vi.fn();api.read.mockResolvedValue(opted);api.prepare.mockResolvedValue(ready);mount("room",writer);
+   expect(await screen.findByRole("link",{name:"Continue secure setup"})).toHaveAttribute("href","/secure-messages?conversation=room-a&native=true&thread=true");
+   expect(screen.getByText("Not end-to-end encrypted")).toBeVisible();
+   expect(api.prepare).toHaveBeenCalledWith("owner-a","room-a",expect.any(AbortSignal));
+   expect(writer).toHaveBeenLastCalledWith(false);expect(api.write).not.toHaveBeenCalled();expect(api.enable).not.toHaveBeenCalled();
  });
- it("removes stale principal on account switch",async()=>{
-   const cache=mount();expect(screen.getByText("End-to-end encryption pilot")).toBeVisible();
-   act(()=>setCachedViewer(cache,"owner-b"));
-   expect(screen.queryByText("End-to-end encryption pilot")).not.toBeInTheDocument();
+ it("does not reprepare an existing fully approved room",async()=>{
+   api.read.mockResolvedValue(ready);mount();expect(await screen.findByRole("link",{name:"Continue secure setup"})).toBeVisible();expect(api.prepare).not.toHaveBeenCalled();
  });
- it("provides all 26 languages",()=>{
+ it("refreshes a waiting room when its peer opts in later without fabricating consent",async()=>{
+   const writer=vi.fn();api.read.mockResolvedValueOnce(opted).mockResolvedValue(ready);api.prepare.mockResolvedValue({...opted,ownApproved:true});mount("room",writer);
+   expect(await screen.findByText("Waiting for the other person to opt in.")).toBeVisible();
+   expect(screen.getByRole("link",{name:"Manage my key"})).toBeVisible();expect(writer).toHaveBeenLastCalledWith(false);
+   await act(async()=>window.dispatchEvent(new Event("focus")));
+   expect(await screen.findByRole("link",{name:"Continue secure setup"})).toBeVisible();
+   expect(api.write).not.toHaveBeenCalled();expect(api.enable).not.toHaveBeenCalled();expect(api.prepare).toHaveBeenCalledOnce();
+ });
+ it("never prepares or opens setup for denied rooms; denial does not reveal the account policy",async()=>{
+   const writer=vi.fn();api.read.mockResolvedValueOnce({...plain,eligible:false,mode:"off",acceptingNew:false}).mockResolvedValueOnce(opted);mount("room",writer);
+   expect(await screen.findByText(/Pilot unavailable here/)).toBeVisible();expect(writer).toHaveBeenLastCalledWith(false);
+   expect(api.read.mock.calls[1]?.[1]).toBeUndefined();expect(api.prepare).not.toHaveBeenCalled();expect(screen.queryByRole("link")).not.toBeInTheDocument();
+ });
+ it("keeps ordinary accounts writable when a denied room redacts enrollment",async()=>{
+   const writer=vi.fn();api.read.mockResolvedValueOnce({...plain,eligible:false,mode:"off",acceptingNew:false}).mockResolvedValueOnce(plain);
+   mount("room",writer);await waitFor(()=>expect(writer).toHaveBeenLastCalledWith(true));expect(api.prepare).not.toHaveBeenCalled();
+ });
+ it("does not silently retry or expose a plaintext writer after uncertain preparation",async()=>{
+   const writer=vi.fn();api.read.mockResolvedValue(opted);api.prepare.mockRejectedValue(new Error("network"));mount("room",writer);
+   expect(await screen.findByRole("alert")).toBeVisible();await act(async()=>window.dispatchEvent(new Event("focus")));
+   expect(api.prepare).toHaveBeenCalledOnce();expect(writer).not.toHaveBeenCalledWith(true);expect(api.write).not.toHaveBeenCalled();
+ });
+ it("never prepares or grants the default while enrollment is paused",async()=>{
+   api.read.mockResolvedValue({...opted,acceptingNew:false,mode:"off"});mount();
+   expect(await screen.findByText("New pilot enrollment is paused.")).toBeVisible();expect(api.prepare).not.toHaveBeenCalled();expect(api.enable).not.toHaveBeenCalled();
+ });
+ it("requires a second explicit action to withdraw only the selected room",async()=>{
+   const user=userEvent.setup();api.read.mockResolvedValue({...plain,ownApproved:true});api.write.mockResolvedValue({...plain,eligible:false});
+   mount();await user.click(screen.getByRole("button",{name:"Encryption details"}));
+   await user.click(await screen.findByRole("button",{name:"Withdraw opt-in"}));expect(api.write).not.toHaveBeenCalled();
+   expect(screen.getByText(/permanently excludes this conversation/)).toBeVisible();await user.click(screen.getByRole("button",{name:"Withdraw opt-in"}));
+   expect(api.write).toHaveBeenCalledWith("owner-a","room-a","withdraw",expect.any(AbortSignal));
+ });
+ it("never exposes previous-owner results after an account switch",async()=>{
+   let finish!:(s:typeof opted)=>void;api.read.mockReturnValue(new Promise(r=>finish=r));const writer=vi.fn(),cache=mount("room",writer);
+   act(()=>setCachedViewer(cache,"owner-b"));await act(async()=>finish(opted));expect(api.prepare).not.toHaveBeenCalled();
+   expect(writer).not.toHaveBeenCalledWith(true);expect(screen.queryByRole("link")).not.toBeInTheDocument();
+ });
+ it("provides complete localized controls in all 26 languages",()=>{
    expect(SUPPORTED_LANGUAGES).toHaveLength(26);
-   const english=nativeProductionAdmissionCopy("en");
-   for(const language of SUPPORTED_LANGUAGES){const copy=nativeProductionAdmissionCopy(language);expect(Object.keys(copy)).toEqual(Object.keys(english));expect(Object.values(copy).every(Boolean)).toBe(true);if(language!=="en")expect(copy.description).not.toBe(english.description);}
+   for(const language of SUPPORTED_LANGUAGES){const copy=nativeDmAccountCopy(language);expect(Object.keys(copy)).toEqual(Object.keys(nativeDmAccountCopy("en")));expect(Object.values(copy).every(Boolean)).toBe(true);if(language!=="en")expect(copy.scope).not.toBe(nativeDmAccountCopy("en").scope);expect(nativeProductionAdmissionCopy(language).ineligible).toBeTruthy();}
  });
 });

@@ -14,6 +14,8 @@ import { requestStepUp } from "@/lib/step-up";
 import { NativeOwnFingerprint } from "./native-own-fingerprint";
 import { NativeDmSetupProgress } from "./native-dm-setup-progress";
 import { nativeDmOfflineCopy } from "@/lib/i18n/native-dm-offline";
+import { nativeDmAccountCopy } from "@/lib/i18n/native-dm-account";
+import { readProductionAdmission } from "@/lib/e2ee/native-production-admission";
 import { nativeGroupCopy } from "@/lib/i18n/native-group";
 import { nativeDmCopy, nativeDmRestartCopy } from "@/lib/i18n/native-dm";
 import { nativeDeviceCopy } from "@/lib/i18n/native-device";
@@ -81,6 +83,7 @@ function ScopedNativeGroupPanel({
     inbox = secureInboxCopy(language);
   const productionDm = nativeProductionDmEnabled();
   const offlineCopy = nativeDmOfflineCopy(language);
+  const accountCopy = nativeDmAccountCopy(language);
   const mediaEnabled = nativeGroupMediaEnabled(),
     mediaCopy = secureRecoveryCopy(language);
   const requiredCopy = nativeRequiredCopy(language);
@@ -100,6 +103,8 @@ function ScopedNativeGroupPanel({
     [text, setText] = useState("");
   const [cutoverAcknowledged, setCutoverAcknowledged] = useState(false);
   const [historyLimit, setHistoryLimit] = useState(NATIVE_HISTORY_PAGE);
+  const [accountDefault, setAccountDefault] = useState(false);
+  const autoAttempted = useRef(new Set<string>());
   const alive = useRef(true),
     working = useRef(false);
   const lastAttempt = useRef(0),
@@ -201,6 +206,8 @@ function ScopedNativeGroupPanel({
         snapshot?.cutoverNeedsStepUp
       )
         next.cutoverNeedsStepUp = true;
+      if (action.kind === "poll" && next.transitionPending && snapshot?.requestNeedsStepUp)
+        next.requestNeedsStepUp = true;
       setPolicyWaiting(false);
       setSnapshot(next);
       if (next.locallyBlocked)
@@ -310,10 +317,19 @@ function ScopedNativeGroupPanel({
   const stateRef = useRef(snapshot);
   stateRef.current = snapshot;
   useEffect(() => {
-    if (!closedNative && !requiredPending && !requiredLegacy) return;
+    if (!productionDm || closedNative) return;
+    let live = true;
+    const controller = new AbortController();
+    void readProductionAdmission(ownerId, conversationId, controller.signal).then(result => {
+      if (live && currentOwner()) setAccountDefault(result.eligible && result.acceptingNew && result.accountWideDm === true && result.mode === "ready");
+    }, () => { if (live) setAccountDefault(false); });
+    return () => { live = false; controller.abort(); };
+  }, [productionDm, closedNative, ownerId, conversationId]);
+  useEffect(() => {
+    if (!closedNative && !requiredPending && !requiredLegacy && !accountDefault) return;
     const timer = setTimeout(() => void runRef.current({ kind: "poll" }), 0);
     return () => clearTimeout(timer);
-  }, [closedNative, requiredPending, requiredLegacy, ownerId, conversationId]);
+  }, [closedNative, requiredPending, requiredLegacy, accountDefault, ownerId, conversationId]);
   const hasSnapshot = Boolean(snapshot);
   const pollHint = useRef<() => void>(() => {});
   useChatEvents((event) => {
@@ -374,7 +390,7 @@ function ScopedNativeGroupPanel({
       if (await requestStepUp()) {
         if (alive.current && currentOwner())
           setSnapshot((previous) =>
-            previous ? { ...previous, cutoverNeedsStepUp: false } : previous,
+            previous ? { ...previous, cutoverNeedsStepUp: false, requestNeedsStepUp: false } : previous,
           );
       } else if (alive.current && currentOwner()) setFailed(true);
     } catch {
@@ -398,10 +414,17 @@ function ScopedNativeGroupPanel({
   const wideSelection = status?.wide16Available === true && status.nativeRequiredLegacy === true;
   const deviceLimit = wideSelection ? MAX_WIDE_GROUP_DEVICES : MAX_NATIVE_GROUP_DEVICES;
   const allCandidates = eligible.flatMap((member) => member.devices);
+  // With exactly one device for each participant, no device picker is needed.
+  // Never pick a new device automatically if the other member has several.
+  const singlePeer = productionDm && eligible.length === 2 &&
+    eligible.every(member => member.devices.length === 1) &&
+    allCandidates.some(record => record.deviceId === self)
+    ? allCandidates.find(record => record.deviceId !== self)?.deviceId : undefined;
+  const pinned = new Set(productionDm ? snapshot?.pinnedDeviceIds ?? [] : []);
   const selectedIds = allCandidates
     .filter(
       (record) =>
-        record.deviceId === self || selected.includes(record.deviceId),
+        record.deviceId === self || record.deviceId === singlePeer || selected.includes(record.deviceId),
     )
     .map((record) => record.deviceId)
     .sort();
@@ -409,9 +432,10 @@ function ScopedNativeGroupPanel({
     ? selectedIds
     : (status?.roster.map((record) => record.deviceId).sort() ?? []);
   const otherIds = selectedForApproval.filter((id) => id !== self);
+  const unverifiedIds = otherIds.filter(id => !pinned.has(id));
   const validateFingerprints =
     otherIds.length > 0 &&
-    otherIds.every((id) =>
+    unverifiedIds.every((id) =>
       fingerprintPattern.test(fingerprints[id]?.trim() ?? ""),
     );
   const completeMembers =
@@ -486,7 +510,7 @@ function ScopedNativeGroupPanel({
   function approve() {
     if (busy || (request ? !validRequest : !validConsent)) return;
     const proof = Object.fromEntries(
-      otherIds.map((id) => [id, fingerprints[id]!.trim()]),
+      unverifiedIds.map((id) => [id, fingerprints[id]!.trim()]),
     );
     void run(
       request
@@ -500,6 +524,30 @@ function ScopedNativeGroupPanel({
         : { kind: "consent", fingerprints: proof, expectedHead: head },
     );
   }
+  // A fresh explicit account-wide opt-in authorizes background setup only
+  // with an exact previously verified local peer identity. Unknown peers,
+  // changed devices, ambiguous requests and irreversible history cutover
+  // still require an explicit action. Never authorize a restart on a poll.
+  useEffect(() => {
+    if (!accountDefault || !productionDm || closedNative || busy || failed || blocked ||
+        pending || restartOpen || !singlePeer || !pinned.has(singlePeer) ||
+        snapshot?.locallyBlocked || (!snapshot?.status.asyncSetupAvailable && snapshot?.status.asyncSetup !== "async-v1") ||
+        typeof document === "undefined" || document.visibilityState !== "visible" || navigator.onLine === false ||
+        unverifiedIds.length !== 0 || !currentOwner() || working.current) return;
+    // Elect one deterministic automatic initiator to prevent two browsers
+    // racing their locally persisted request intents. The other may still
+    // initiate explicitly rather than waiting for its peer to visit.
+    const start = request && head === null && validRequest && self !== undefined && self < singlePeer;
+    const consent = needsConsent && validConsent && selectedForApproval.length === 2;
+    if (!start && !consent) return;
+    const key = JSON.stringify([start ? "request" : "consent", head, singlePeer]);
+    if (autoAttempted.current.has(key)) return;
+    autoAttempted.current.add(key);
+    void runRef.current(start
+      ? { kind: "request", selectedDeviceIds: selectedIds, fingerprints: {}, expectedHead: null }
+      : { kind: "consent", fingerprints: {}, expectedHead: head });
+  }, [accountDefault, productionDm, closedNative, busy, failed, blocked, pending, restartOpen,
+    singlePeer, snapshot, request, head, validRequest, needsConsent, validConsent]);
   return (
     <section
       aria-label={group.title}
@@ -514,7 +562,7 @@ function ScopedNativeGroupPanel({
             disabled={busy}
             onClick={() => void run({ kind: "enroll" })}
           >
-            {dm.setup}
+            {productionDm ? accountCopy.setup : dm.setup}
           </Button>
         )}
         <Button
@@ -530,7 +578,7 @@ function ScopedNativeGroupPanel({
           href={nativeDevicePath}
           className="inline-flex min-h-11 items-center rounded-md px-2 text-sm text-primary-text underline underline-offset-2"
         >
-          {device.title}
+          {productionDm ? accountCopy.manage : device.title}
         </a>
       </div>
       {policyWaiting && (
@@ -557,7 +605,7 @@ function ScopedNativeGroupPanel({
       {snapshot && !policyWaiting && (
         <>
           {productionDm ? (
-            !failed && !blocked && !snapshot.locallyBlocked && <NativeOwnFingerprint ownerId={ownerId} fingerprint={snapshot.fingerprint} explainExchange={request || needsConsent}/>
+            !failed && !blocked && !snapshot.locallyBlocked && unverifiedIds.length > 0 && <NativeOwnFingerprint ownerId={ownerId} fingerprint={snapshot.fingerprint} explainExchange={request || needsConsent}/>
           ) : (
             <div className="space-y-1">
               <label
@@ -584,9 +632,11 @@ function ScopedNativeGroupPanel({
             <NativeDmSetupProgress status={status}/>
           )}
           {pending && (
-            <p role="status" className="text-sm text-muted-foreground">
-              {restart.restartPending}
-            </p>
+            <div className="space-y-2">
+              <p role="status" className="text-sm text-muted-foreground">{restart.restartPending}</p>
+              {snapshot.requestNeedsStepUp && <Button type="button" variant="outline" disabled={busy}
+                onClick={() => void stepUpForApproval()}>{t("stepUp.confirmIdentity")}</Button>}
+            </div>
           )}
           {head &&
             !snapshot.restartAllowed &&
@@ -625,9 +675,9 @@ function ScopedNativeGroupPanel({
                   </p>
                 )}
                 <p className="text-sm text-muted-foreground">
-                  {request ? group.select : group.verify}
+                  {request && !singlePeer ? group.select : unverifiedIds.length > 0 ? group.verify : ""}
                 </p>
-                {request &&
+                {request && !singlePeer &&
                   eligible.map((member, index) => (
                     <fieldset
                       key={member.ownerId}
@@ -675,16 +725,14 @@ function ScopedNativeGroupPanel({
                       ))}
                     </fieldset>
                   ))}
-                {otherIds.length > 0 && (
+                {unverifiedIds.length > 0 && (
                   <fieldset className="min-w-0 space-y-3" disabled={busy}>
                     <legend className="mb-1 text-sm leading-5 text-muted-foreground">
                       {group.verify}
                     </legend>
-                    {otherIds.map((id) => (
+                    {unverifiedIds.map((id) => (
                       <label key={id} className="block space-y-1 text-sm">
-                        <code className="block break-all font-medium">
-                          {id}
-                        </code>
+                        {(!productionDm || unverifiedIds.length > 1) && <code className="block break-all font-medium">{id}</code>}
                         <textarea
                           aria-label={`${group.verify}: ${id}`}
                           value={fingerprints[id] ?? ""}
@@ -746,7 +794,7 @@ function ScopedNativeGroupPanel({
                 : requiredCopy.boundary}
             </p>
           )}
-          {!mandatoryEncryption && (cutoverEnabled || nativeClosed) && (
+          {!mandatoryEncryption && (cutoverEnabled || nativeClosed) && (!accountDefault || nativeClosed || status?.state === "active" || approvalPending) && (
             <section className="space-y-3 rounded-xl border border-border p-3">
               {nativeClosed ? (
                 <h3 role="status" className="text-sm font-semibold">
@@ -811,7 +859,7 @@ function ScopedNativeGroupPanel({
                         {productionDm && status.asyncSetup === "async-v1" && (
                           <p id={approvalWindowId} className="text-sm text-muted-foreground">{offlineCopy.approvalWindow}</p>
                         )}
-                        <label className="flex min-h-11 items-center gap-2 text-sm">
+                        {!accountDefault && <label className="flex min-h-11 items-center gap-2 text-sm">
                           <input
                             type="checkbox"
                             aria-describedby={productionDm && status.asyncSetup === "async-v1" ? approvalWindowId : undefined}
@@ -822,12 +870,13 @@ function ScopedNativeGroupPanel({
                             }
                           />
                           {cutoverCopy.acknowledge}
-                        </label>
+                        </label>}
                         <Button
                           type="button"
-                          disabled={!canApprove || !cutoverAcknowledged}
+                          disabled={!canApprove || (!accountDefault && !cutoverAcknowledged)}
+                          aria-describedby={productionDm && status.asyncSetup === "async-v1" ? approvalWindowId : undefined}
                           onClick={() => {
-                            if (canApprove && cutoverAcknowledged)
+                            if (canApprove && (accountDefault || cutoverAcknowledged))
                               void run({
                                 kind: "approveCutover",
                                 expectedHead: head,
@@ -900,9 +949,7 @@ function ScopedNativeGroupPanel({
                     className={`flex ${message.deviceId === self ? "justify-end" : "justify-start"}`}
                   >
                     <div className="min-w-0 max-w-[85%] space-y-1 rounded-xl bg-muted p-3">
-                      <code className="block break-all text-xs text-muted-foreground">
-                        {message.deviceId}
-                      </code>
+                      {!productionDm && <code className="block break-all text-xs text-muted-foreground">{message.deviceId}</code>}
                       {message.attachment ? (
                         <div className="space-y-2">
                           <p className="font-medium break-all text-sm">

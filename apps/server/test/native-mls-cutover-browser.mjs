@@ -242,21 +242,34 @@ async function readAttachment(account,file){
   assert.equal(Buffer.concat(parts).toString("utf8"),file.body,"actual decrypted attachment download matches original bytes");
   await expect(button(region,refreshName)).toBeEnabled({timeout:30000});
 }
-async function prepareOldRead(account,conversationId,scope){
+async function prepareOldRead(account,conversationId,scope,verifiedPeer=null){
   await pace(account);
-  return account.page.evaluate(async ({api,ownerId,conversationId,scope})=>{
-    const {withNativeDevice,base64url}=await import("/src/lib/e2ee/native-dm-device.mjs");
+  return account.page.evaluate(async ({api,ownerId,conversationId,scope,verifiedPeer})=>{
+    const {withNativeDevice,base64url,peerFingerprint}=await import("/src/lib/e2ee/native-dm-device.mjs");
     const request=async (path,body)=>{
       const response=await fetch(api+path,{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
       if(!response.ok)throw Error("Proof preparation failed "+response.status);return response.json();
     };
     return withNativeDevice({mode:"check",ownerId,challenge:body=>request("/api/secure-messages/mls/device/challenge",body),complete:body=>request("/api/secure-messages/mls/device/complete",body)},async device=>{
+      if (verifiedPeer) {
+        // This fresh renderer must still recognize exactly the peer checked by
+        // the participants earlier, without using the directory as proof.
+        const {verifyRosterFingerprints,verifiedRosterDeviceIds}=await import("/src/lib/e2ee/native-peer-verification.ts");
+        const ids=await verifiedRosterDeviceIds(device,[verifiedPeer]);
+        if(ids.length!==1||ids[0]!==verifiedPeer.deviceId)throw Error("Previously verified device pin was lost");
+        await verifyRosterFingerprints(device,[verifiedPeer],{},peerFingerprint,true);
+        const changed={...verifiedPeer,mlsPublicKey:device.identity.mlsPublicKey};
+        if((await verifiedRosterDeviceIds(device,[changed])).length)throw Error("Changed peer pin was reused");
+        let denied=false;
+        try { await verifyRosterFingerprints(device,[changed],{},peerFingerprint,true); } catch { denied=true; }
+        if(!denied)throw Error("Changed peer identity silently accepted");
+      }
       const payload=JSON.stringify({...scope,after:0}),payloadDigest=base64url(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(payload))));
       const selectors={expectedOwnerId:ownerId,deviceId:device.identity.deviceId,conversationId,action:"read",payloadDigest};
       const offer=await request("/api/secure-messages/mls/conversation-v3/challenge",selectors);
       return {...selectors,challengeId:offer.challengeId,signature:await device.signOperation(offer,"read",conversationId,payloadDigest,3),payload};
     });
-  },{api,ownerId:account.ownerId,conversationId,scope});
+  },{api,ownerId:account.ownerId,conversationId,scope,verifiedPeer});
 }
 async function executeOldRead(account,proof){
   return account.page.evaluate(async ({api,proof})=>{
@@ -442,7 +455,12 @@ async function runDmLifecycle(){
   const head=await db.nativeMlsV3Generation.findUniqueOrThrow({where:{conversationId_generation:{conversationId,generation:1}},select:{generation:true,groupId:true,rosterHash:true}});
   // Age the disposable challenge without waiting out production wall-clock
   // expiry. This cannot produce a new signature or authorize an account.
-  const expired=await prepareOldRead(b,conversationId,head);
+  const aliceDevice=await db.nativeMlsDevice.findUniqueOrThrow({where:{id:a.deviceId},select:{
+    id:true,bindingPublicKey:true,claimedMlsPublicKey:true,identity:{select:{accountUuid:true}},
+  }});
+  const verifiedPeer={origin:web,expectedOwnerId:a.ownerId,accountUuid:aliceDevice.identity.accountUuid,
+    deviceId:aliceDevice.id,bindingPublicKey:aliceDevice.bindingPublicKey,mlsPublicKey:aliceDevice.claimedMlsPublicKey};
+  const expired=await prepareOldRead(b,conversationId,head,verifiedPeer);
   const past=new Date(Date.now()-60000);
   await db.nativeMlsV3Challenge.update({where:{id:expired.challengeId},data:{createdAt:new Date(past.getTime()-120000),expiresAt:past}});
   assert.equal(await executeOldRead(b,expired),409,"expired read challenge is denied on reconnect");

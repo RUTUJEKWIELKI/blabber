@@ -17,12 +17,14 @@ const mock = vi.hoisted(() => ({
   nativeGroup: vi.fn(),
   cutoverEnabled: vi.fn(() => false),
   productionDm: vi.fn(() => false),
+  accountAdmission: vi.fn(),
   mediaEnabled: vi.fn(() => false),
   stepUp: vi.fn(),
   lease: vi.fn(),
   eventHandler: undefined as ((event: { type: string }) => void) | undefined,
 }));
 vi.mock("@/lib/e2ee/native-group", () => ({ nativeGroup: mock.nativeGroup }));
+vi.mock("@/lib/e2ee/native-production-admission", () => ({readProductionAdmission: mock.accountAdmission}));
 vi.mock("@/lib/e2ee/native-attachments", async (original) => ({
   ...(await original<typeof import("@/lib/e2ee/native-attachments")>()), nativeAttachmentObjectUrl: mock.lease,
 }));
@@ -95,6 +97,7 @@ beforeEach(() => {
   cache = new QueryClient();setCachedViewer(cache,owner);
   mock.cutoverEnabled.mockReturnValue(false);
   mock.productionDm.mockReturnValue(false);
+  mock.accountAdmission.mockResolvedValue({ eligible: true, acceptingNew: true, mode: "ready", accountWideDm: false });
   mock.mediaEnabled.mockReturnValue(false);
   mock.eventHandler = undefined;
 });
@@ -833,4 +836,78 @@ describe("asynchronous setup progress in production DMs", () => {
     expect(screen.queryByText(/A key package has expired/)).not.toBeInTheDocument();
     expect(mock.nativeGroup.mock.calls.every(([, , action]) => action.kind === "refresh")).toBe(true);
   });
+});
+
+describe("account-wide encryption setup", () => {
+  const members = [{ ownerId: owner, devices: [self] }, {ownerId: peer.expectedOwnerId, devices: [peer]}];
+  const accountConfigured = () => {
+    mock.productionDm.mockReturnValue(true);
+    mock.accountAdmission.mockResolvedValue({eligible:true, acceptingNew:true, mode:"ready", accountWideDm:true});
+  };
+  const pair = (kind: "unrequested" | "pending", trusted: boolean) => {
+    const base = snapshot(kind);
+    return {...base, pinnedDeviceIds: trusted ? [peer.deviceId] : [], status:{...base.status, eligibleMembers:members, roster: kind==="pending"?[self,peer]:[], asyncSetupAvailable:true, ...(kind==="pending"?{asyncSetup:"async-v1"}:{})}};
+  };
+  it("uses the only eligible peer automatically but never supplies their advertised key as proof", async () => {
+    accountConfigured();
+    mock.nativeGroup.mockResolvedValue(pair("unrequested", false));
+    render(<NativeGroupPanel ownerId={owner} conversationId={conversation}/>);
+    expect(await screen.findByRole("textbox",{name:nativeGroupCopy("en").verify+": "+peer.deviceId})).toHaveValue("");
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(mock.nativeGroup.mock.calls.every(([, , a])=>a.kind==="poll")).toBe(true);
+  });
+  it("starts automatically only with an exact previously pinned peer and explicit account defaults", async () => {
+    accountConfigured();
+    mock.nativeGroup.mockResolvedValueOnce(pair("unrequested", true))
+      .mockResolvedValue(pair("pending", true));
+    render(<NativeGroupPanel ownerId={owner} conversationId={conversation}/>);
+    await waitFor(()=>expect(mock.nativeGroup).toHaveBeenCalledWith(owner,conversation,{
+      kind:"request",selectedDeviceIds:[self.deviceId,peer.deviceId], fingerprints:{}, expectedHead:null
+    }));
+    await waitFor(()=>expect(mock.nativeGroup).toHaveBeenCalledWith(owner,conversation,{
+      kind:"consent", fingerprints:{}, expectedHead:head
+    }));
+    expect(mock.nativeGroup.mock.calls.some(([, , a])=>a.kind==="approveCutover")).toBe(false);
+  });
+  it("keeps irreversible cutover explicit but avoids redundant per-room acknowledgement checkbox for the new account preference", async () => {
+    accountConfigured();
+    mock.cutoverEnabled.mockReturnValue(true);
+    mock.nativeGroup.mockResolvedValue(activeSnapshot({pinnedDeviceIds:[peer.deviceId]},{
+      eligibleMembers:members,roster:[self,peer], asyncSetupAvailable:true, asyncSetup:"async-v1"
+    }));
+    render(<NativeGroupPanel ownerId={owner} conversationId={conversation}/>);
+    const approve = await screen.findByRole("button",{name:"Approve closing ordinary messages"});
+    expect(approve).toBeEnabled();
+    expect(screen.getByText(/Old ordinary messages remain server-readable/)).toBeVisible();
+    expect(screen.queryByRole("checkbox",{name:"I understand that ordinary sending cannot be reopened."})).toBeNull();
+    expect(mock.nativeGroup.mock.calls.every(([, , a])=>a.kind==="poll")).toBe(true);
+    fireEvent.click(approve);
+    await waitFor(()=>expect(mock.nativeGroup).toHaveBeenLastCalledWith(owner,conversation,closureAction));
+  });
+  it("does not automatically start for former per-room consent or a different device", async () => {
+    mock.productionDm.mockReturnValue(true);
+    mock.nativeGroup.mockResolvedValue(pair("unrequested", true));
+    render(<NativeGroupPanel ownerId={owner} conversationId={conversation}/>);
+    fireEvent.click(screen.getByRole("button",{name:"Check device and refresh"}));
+    await waitFor(()=>expect(mock.nativeGroup).toHaveBeenCalled());
+    expect(mock.nativeGroup.mock.calls.every(([, , a])=>a.kind==="refresh")).toBe(true);
+    expect(screen.queryByRole("textbox",{name:nativeGroupCopy("en").verify+": "+peer.deviceId})).toBeNull();
+  });
+});
+
+
+it("makes a stale-login generation request recoverable without automatically replaying its persisted intent", async () => {
+  mock.productionDm.mockReturnValue(true);
+  mock.stepUp.mockResolvedValue(true);
+  mock.nativeGroup.mockResolvedValue({...snapshot(),transitionPending:true,locallyBlocked:true,requestNeedsStepUp:true});
+  render(<NativeGroupPanel ownerId={owner} conversationId={conversation}/>);
+  fireEvent.click(screen.getByRole("button",{name:"Check device and refresh"}));
+  const confirm=await screen.findByRole("button",{name:"Confirm identity"});
+  fireEvent.click(confirm);
+  await waitFor(()=>expect(mock.stepUp).toHaveBeenCalledOnce());
+  await waitFor(()=>expect(screen.queryByRole("button",{name:"Confirm identity"})).toBeNull());
+  expect(mock.nativeGroup).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole("button",{name:"Check device and refresh"}));
+  await waitFor(()=>expect(mock.nativeGroup).toHaveBeenCalledTimes(2));
+  expect(mock.nativeGroup.mock.calls.every(([, , a])=>a.kind==="refresh")).toBe(true);
 });

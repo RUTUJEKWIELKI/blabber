@@ -36,7 +36,8 @@ import {
   type AccentPreference,
 } from "@/lib/preferences";
 import { trpc } from "@/utils/trpc";
-import { nativeDmEnabled, nativeProductionBuild, nativeDevicePath } from "@/lib/e2ee/native-dm-config";
+import { nativeDmEnabled, nativeProductionBuild, nativeProductionDmEnabled, nativeDevicePath } from "@/lib/e2ee/native-dm-config";
+import { nativeDmAccountCopy } from "@/lib/i18n/native-dm-account";
 import { NativeOnboardingDevice } from "@/components/chat/native-onboarding-device";
 import { managedSecurePilot, pilotHomeserver, SECURE_INBOX_PATH } from "@/lib/e2ee/pilot-config";
 import { secureInboxCopy } from "@/lib/i18n/secure-inbox";
@@ -121,7 +122,7 @@ function OnboardingPage() {
     setOnboardingState(user.id, { status: "pending", step: clamped });
   }
 
-  function finish(status: "done" | "dismissed", secure: boolean | "native" = false) {
+  function finish(status: "done" | "dismissed", secure: boolean | "native" | "production-account" = false) {
     if (cachedViewer(queryClient) !== user.id) return;
     if (remoteQuiet && policy.data) {
       syncAccountScope(user.id);
@@ -138,7 +139,8 @@ function OnboardingPage() {
     setOnboardingState(user.id, { status, step });
     if (status === "done") toast.success(t("design.onboardingSaved"));
     // A real navigation is required for the scoped crypto/WASM CSP.
-    if (secure === "native" && !nativeProductionBuild && nativeDmEnabled()) window.location.assign(nativeDevicePath);
+    if (secure === "production-account" && nativeProductionDmEnabled()) void navigate({to:"/settings", search:{section:"account"}, hash:"settings-account-e2ee"});
+    else if (secure === "native" && !nativeProductionBuild && nativeDmEnabled()) window.location.assign(nativeDevicePath);
     else if (secure === true && managedSecurePilot && pilotHomeserver()) window.location.assign(SECURE_INBOX_PATH);
     else void navigate({ to: "/home" });
   }
@@ -400,6 +402,11 @@ function OnboardingPage() {
                   }}
                 />
               </section>
+              {nativeProductionDmEnabled() && <section className="space-y-2 rounded-xl border border-border bg-card p-4">
+                <h3 className="font-semibold">{nativeDmAccountCopy(language).title}</h3>
+                <p className="text-sm leading-5 text-muted-foreground">{nativeDmAccountCopy(language).scope}</p>
+                <Button type="button" variant="outline" className="min-h-11 w-full sm:w-auto" disabled={busy} onClick={() => finish("done", "production-account")}>{nativeDmAccountCopy(language).setup}</Button>
+              </section>}
               {!nativeProductionBuild && nativeDmEnabled() && <NativeOnboardingDevice ownerId={user.id} busy={busy} onSetup={() => finish("done", "native")} />}
               {managedSecurePilot && pilotHomeserver() && <section className="space-y-2 rounded-xl border border-border bg-card p-4">
                 <h3 className="font-semibold">{secureInboxCopy(language).title}</h3>

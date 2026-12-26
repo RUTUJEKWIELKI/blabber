@@ -6,6 +6,7 @@ import {
   nativeGroupMediaEnabled,
   nativeGroupCutoverEnabled,
   nativeGroupWide16Enabled,
+  nativeProductionDmEnabled,
 } from "./native-dm-config";
 import {
   nativeDmMediaPort,
@@ -50,6 +51,7 @@ import {
   type NativeGroupCapacityTier,
   groupGenerationLedgerKey,
 } from "./native-group-generation";
+import { verifiedRosterDeviceIds, verifyRosterFingerprints } from "./native-peer-verification";
 import { CutoverLedger, type CutoverPayload } from "./native-cutover-ledger";
 import {
   canonicalPolicyTime,
@@ -280,6 +282,8 @@ export type NativeGroupSnapshot = {
   status: GroupStatus;
   peers: Array<{ record: DeviceRecord; fingerprint: string }>;
   restartCandidates: Array<{ record: DeviceRecord; fingerprint: string }>;
+  /** IDs proved by this browser’s exact local identity pins, never the relay. */
+  pinnedDeviceIds: string[];
   restartAvailable: boolean;
   restartAllowed: boolean;
   transitionPending: boolean;
@@ -299,6 +303,7 @@ export type NativeGroupSnapshot = {
   cutoverPending: boolean;
   cutoverExpired: boolean;
   cutoverNeedsStepUp: boolean;
+  requestNeedsStepUp: boolean;
 };
 function localApi() {
   insist(nativeGroupEnabled(), "NATIVE_MLS_RUNTIME_UNAVAILABLE");
@@ -689,23 +694,7 @@ async function pinRoster(
   peers: DeviceRecord[],
   fingerprints: Record<string, string>,
 ) {
-  insist(
-    fingerprints &&
-      typeof fingerprints === "object" &&
-      exactSet(
-        Object.keys(fingerprints),
-        peers.map((r) => r.deviceId),
-      ),
-    "EVERY_DEVICE_NEEDS_INDEPENDENT_VERIFICATION",
-  );
-  // Validate every independent code before making any local pin or consent write.
-  for (const peer of peers)
-    insist(
-      (await peerFingerprint(peer)) === fingerprints[peer.deviceId],
-      "INDEPENDENT_PEER_FINGERPRINT_MISMATCH",
-    );
-  for (const peer of peers)
-    await device.pinPeer(peer, fingerprints[peer.deviceId]!);
+  await verifyRosterFingerprints(device, peers, fingerprints, peerFingerprint, nativeProductionDmEnabled());
 }
 async function checkPairHash(value: GroupStatus, scope: Scope) {
   const rows = ordered(value.roster).map((record) =>
@@ -1312,6 +1301,7 @@ export async function nativeGroup(
         };
         let recoveredPending = false;
         let cutoverNeedsStepUp = false;
+        let requestNeedsStepUp = false;
         const contentAction =
           action.kind === "send" ||
           action.kind === "history" ||
@@ -1357,6 +1347,8 @@ export async function nativeGroup(
                 fingerprint: await peerFingerprint(record),
               })),
           );
+          const pinnedDeviceIds = nativeProductionDmEnabled()
+            ? await verifiedRosterDeviceIds(device, [...peers, ...restartCandidates].map(item => item.record)) : [];
           const fingerprint = await peerFingerprint(device.identity);
           localApi();
           return {
@@ -1365,6 +1357,7 @@ export async function nativeGroup(
             status: value,
             peers,
             restartCandidates,
+            pinnedDeviceIds,
             restartAvailable: true,
             restartAllowed: Boolean(
               !ledger.blocked &&
@@ -1381,6 +1374,7 @@ export async function nativeGroup(
             cutoverPending: Boolean(cutover.pending),
             cutoverExpired: cutover.expired,
             cutoverNeedsStepUp,
+            requestNeedsStepUp,
           };
         }
         // Old UI actions made before closure cannot be repurposed as policy
@@ -1424,7 +1418,8 @@ export async function nativeGroup(
               "NATIVE_GENERATION_REQUEST_NOT_ACKNOWLEDGED",
             );
             return snapshot();
-          } catch {
+          } catch (error) {
+            requestNeedsStepUp = error instanceof Error && error.message === "NATIVE_CUTOVER_STEP_UP_REQUIRED";
             return snapshot(false, [], false, true);
           }
         }
@@ -1482,7 +1477,8 @@ export async function nativeGroup(
               value.transitionReceipt === pending.receipt && !ledger.pending,
               "NATIVE_GENERATION_REQUEST_NOT_ACKNOWLEDGED",
             );
-          } catch {
+          } catch (error) {
+            requestNeedsStepUp = error instanceof Error && error.message === "NATIVE_CUTOVER_STEP_UP_REQUIRED";
             return snapshot(false, [], false, true);
           }
           return snapshot();

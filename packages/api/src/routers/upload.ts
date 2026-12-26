@@ -55,6 +55,13 @@ export const uploadRouter = router({
             if (!thread || await effectivePlaintextClosed(tx, conversationId, thread.plaintextWritesClosed) || !canWriteInConversation(thread.type, participant?.role, participant?.status)) {
               throw new TRPCError({ code: "PRECONDITION_FAILED" });
             }
+            if (thread.type === "dm") {
+              // An opted-in owner cannot upload a clear attachment while the
+              // other account is offline or the MLS conversation is pending.
+              const [scope] = await tx.$queryRaw<{ blocked: boolean }[]>`
+                SELECT public.incommon_native_account_default_blocks_plaintext_v1(${conversationId},${userId}) AS blocked`;
+              if (scope?.blocked !== false) throw new TRPCError({ code: "PRECONDITION_FAILED" });
+            }
             const result = await createImageUpload({ userId, contentType: input.contentType, size: input.size, sha256: input.sha256, purpose: "chat" });
             // The lock is also the cutover lock. Keep the legacy thread open
             // until the issued URL has expired (allow clock skew).

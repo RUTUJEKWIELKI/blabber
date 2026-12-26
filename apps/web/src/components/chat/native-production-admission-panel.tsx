@@ -1,40 +1,47 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { Link } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { ShieldCheck } from "lucide-react";
+import { ChevronDown, KeyRound, LockKeyholeOpen, ShieldCheck } from "lucide-react";
 import { Button } from "@blabber/ui/components/button";
 import { useI18n } from "@/lib/i18n";
 import { nativeProductionAdmissionCopy } from "@/lib/i18n/native-production-admission";
-import { nativeDmCopy } from "@/lib/i18n/native-dm";
+import { nativeDmAccountCopy } from "@/lib/i18n/native-dm-account";
 import { nativeDmOfflineCopy } from "@/lib/i18n/native-dm-offline";
 import { nativeCutoverCopy } from "@/lib/i18n/native-cutover";
 import { nativePolicyIntroCopy } from "@/lib/i18n/native-policy-intro";
-import { readProductionAdmission, writeProductionConsent, ProductionAdmissionError, type ProductionAdmission } from "@/lib/e2ee/native-production-admission";
+import {
+  approveProductionDmDefault, prepareProductionConversation, readProductionAdmission,
+  writeProductionConsent, ProductionAdmissionError, type ProductionAdmission,
+} from "@/lib/e2ee/native-production-admission";
 import { nativeThreadPath } from "@/lib/e2ee/continuation-path";
 import { nativeDevicePath } from "@/lib/e2ee/native-dm-config";
 import { requestStepUp } from "@/lib/step-up";
 import { cachedViewer, subscribeViewer } from "@/lib/viewer-cache";
 
-type Props = {ownerId: string; conversationId?: string};
+const defaultChanged="incommon:dm-defaults-changed";
+type Props = {ownerId: string; conversationId?: string; onLegacyWriterChange?:(allowed:boolean)=>void};
+const control = "inline-flex min-h-11 max-w-full items-center justify-center rounded-lg px-2.5 py-1 text-start text-sm font-medium leading-tight text-primary-text [overflow-wrap:anywhere] hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring";
+function pending(s:ProductionAdmission) {return s.eligible && s.acceptingNew && s.mode==="opt-in";}
 
-/** Ordinary page exposes consent only. It never loads encryption keys or
- * claims that consent or an admission status encrypts ordinary messages. */
+/** Ordinary Messages handles eligibility and explicitly granted defaults only.
+ * All private keys and per-conversation MLS operations stay in the secure document. */
 export function NativeProductionAdmissionPanel(props: Props) {
   const cache = useQueryClient();
   const viewer = useSyncExternalStore(subscribeViewer, () => cachedViewer(cache));
   return viewer === props.ownerId ? <Panel key={JSON.stringify([props.ownerId,props.conversationId])} {...props}/> : null;
 }
 
-function Panel({ownerId, conversationId}: Props) {
+function Panel({ownerId, conversationId, onLegacyWriterChange}: Props) {
   const cache = useQueryClient();
   const {language,t} = useI18n();
-  const copy = nativeProductionAdmissionCopy(language), cutover = nativeCutoverCopy(language);
+  const copy = nativeProductionAdmissionCopy(language), labels = nativeDmAccountCopy(language);
   const [snapshot,setSnapshot] = useState<ProductionAdmission|null>(null);
-  const [checked,setChecked] = useState(false);
   const [busy,setBusy] = useState(false);
-  const [problem,setProblem] = useState<"unavailable"|"step_up_required"|null>(null);
+  const [problem,setProblem] = useState<ProductionAdmissionError["code"]|null>(null);
   const [revision,setRevision] = useState(0);
-  const [activated,setActivated] = useState(false);
+  const [expanded,setExpanded] = useState(false);
   const [confirmWithdrawal,setConfirmWithdrawal] = useState(false);
+  const detailsId=useId(), disclosureId=useId();
   const operation = useRef<AbortController|null>(null);
   const alive = useRef(false);
   const current = () => alive.current && cachedViewer(cache) === ownerId;
@@ -43,112 +50,140 @@ function Panel({ownerId, conversationId}: Props) {
     const controller = new AbortController();
     operation.current = controller;
     setBusy(true);setProblem(null);
-    void readProductionAdmission(ownerId,conversationId,controller.signal).then(result => {
-      if(current() && !controller.signal.aborted) setSnapshot(result);
-    }).catch(() => {
-      if(current() && !controller.signal.aborted){ setSnapshot(null);setProblem("unavailable");}
-    }).finally(() => { if(current() && !controller.signal.aborted){setBusy(false);operation.current=null;} });
+    const valid=()=>current()&&!controller.signal.aborted;
+    void (async()=>{
+      try {
+        const status=await readProductionAdmission(ownerId,conversationId,controller.signal);
+        if(!valid())return;
+        // An older per-account opt-in is NOT authority to prepare any room.
+        // Prepare is idempotent, re-authorized server-side for this exact DM.
+        // It never approves keys or converts the thread to encrypted messaging.
+        const apply=conversationId && status.accountWideDm && status.accountApproved && pending(status) &&
+          document.visibilityState==="visible" && navigator.onLine!==false;
+        const next=apply?await prepareProductionConversation(ownerId,conversationId!,controller.signal):status;
+        if(!valid())return;
+        // Room denials intentionally redact all enrollment state. Ask only for
+        // this viewer’s account preference, never infer permission from denial.
+        const account=conversationId && onLegacyWriterChange && !next.eligible?
+          await readProductionAdmission(ownerId,undefined,controller.signal):next;
+        if(!valid())return;
+        onLegacyWriterChange?.(account.eligible && !account.accountWideDm && !next.accountWideDm && next.mode!=="active");
+        setSnapshot(next);
+      } catch {
+        if(valid()){onLegacyWriterChange?.(false);setSnapshot(null);setProblem("unavailable");}
+      } finally {
+        if(operation.current===controller)operation.current=null;
+        if(valid())setBusy(false);
+      }
+    })();
     return () => {alive.current=false;controller.abort();operation.current?.abort();operation.current=null;};
-  },[cache,ownerId,conversationId,revision]);
+  },[cache,ownerId,conversationId,revision,onLegacyWriterChange]);
 
-  // Waiting for the other person's opt-in is durable, not a simultaneous
-  // presence requirement. Refresh metadata while this waiting panel is open,
-  // and when returning to the foreground. Never auto-submit consent, step-up
-  // or a previously failed operation; the ordinary page never touches keys.
-  const waitingForPeer = activated && !!conversationId && snapshot?.eligible === true &&
-    snapshot.ownApproved && !snapshot.peerApproved && snapshot.acceptingNew;
+  // Other tabs may enable the default while a legacy draft is open. The
+  // signal carries no preference and grants nothing: stop composing until a
+  // new owner-bound server read has resolved.
+  useEffect(()=>{
+    if(!conversationId)return;
+    const invalidate=()=>{if(current()){onLegacyWriterChange?.(false);setSnapshot(null);setRevision(r=>r+1);}};
+    const storage=(event:StorageEvent)=>{if(event.key===defaultChanged)invalidate();};
+    const focus=()=>{if(!operation.current&&!problem)invalidate();};
+    window.addEventListener(defaultChanged,invalidate);window.addEventListener("storage",storage);
+    window.addEventListener("focus",focus);
+    return()=>{window.removeEventListener(defaultChanged,invalidate);window.removeEventListener("storage",storage);window.removeEventListener("focus",focus);};
+  },[conversationId,ownerId,cache,onLegacyWriterChange,problem]);
+  const waitingForPeer=!!conversationId && !!snapshot && pending(snapshot) && (snapshot.accountWideDm || snapshot.ownApproved);
   useEffect(() => {
     if (!waitingForPeer || problem) return;
     let last = Date.now();
     const check = () => {
       if (!current() || operation.current || document.visibilityState !== "visible" ||
-          navigator.onLine === false || Date.now()-last < 15_000) return;
-      last = Date.now();
-      setRevision(value => value + 1);
+          navigator.onLine === false || Date.now()-last < 30_000) return;
+      last = Date.now();setRevision(value => value + 1);
     };
-    const timer = setInterval(check, 15_000);
-    window.addEventListener("focus",check);
+    const timer = setInterval(check, 30_000);
     window.addEventListener("online",check);
     document.addEventListener("visibilitychange",check);
     return () => {
-      clearInterval(timer);
-      window.removeEventListener("focus",check);
-      window.removeEventListener("online",check);
+      clearInterval(timer);window.removeEventListener("online",check);
       document.removeEventListener("visibilitychange",check);
     };
   },[waitingForPeer,problem,ownerId,conversationId,cache]);
 
-  async function submit(decision:"approve"|"withdraw") {
-    if(!current() || operation.current || !snapshot || (decision==="approve" && (!checked || !snapshot.eligible || !snapshot.acceptingNew))) return;
-    if(snapshot.mode==="active") return;
-    const controller = new AbortController();operation.current=controller;
-    setBusy(true);setProblem(null);
-    // Account approval and room approval are distinct explicit actions. The
-    // account consent is not a blanket room consent or a device approval.
-    const scope = conversationId && (decision === "withdraw" ? snapshot.ownApproved : snapshot.accountApproved) ? conversationId : undefined;
+  const accepting=!!snapshot && snapshot.eligible && snapshot.acceptingNew && snapshot.mode!=="active";
+  const canEnable=!conversationId && accepting && !snapshot?.accountWideDm;
+  const canWithdraw=!!snapshot && snapshot.mode!=="active" && (conversationId?snapshot.ownApproved:snapshot.accountApproved);
+  async function submit(action:"enable"|"withdraw") {
+    if(!current() || operation.current || !snapshot || (action==="enable" ? !canEnable : !canWithdraw||!confirmWithdrawal))return;
+    const controller=new AbortController();operation.current=controller;setBusy(true);setProblem(null);
     try {
-      const updated = await writeProductionConsent(ownerId,scope,decision,controller.signal);
-      if(current() && !controller.signal.aborted){
-        setChecked(false);setConfirmWithdrawal(false);
-        // An account-scoped response is not authority for the room whose
-        // consenting users and eligibility may have changed during step-up.
-        if (scope===undefined && conversationId) {setSnapshot(null);setRevision(r=>r+1);}
-        else setSnapshot(updated);
+      const updated=action==="enable"?await approveProductionDmDefault(ownerId,controller.signal):
+        await writeProductionConsent(ownerId,conversationId,"withdraw",controller.signal);
+      if(current()&&!controller.signal.aborted){
+        setSnapshot(updated);setConfirmWithdrawal(false);
+        if(!conversationId){
+          window.dispatchEvent(new Event(defaultChanged));
+          try{localStorage.setItem(defaultChanged,crypto.randomUUID());}catch{/* metadata invalidation only */}
+        } else if(!updated.eligible || updated.accountWideDm)onLegacyWriterChange?.(false);
       }
     } catch(error) {
-      if(current() && !controller.signal.aborted){
-        setProblem(error instanceof ProductionAdmissionError?error.code:"unavailable");
-        setChecked(false);
-        // Unknown/aborted transport may have committed; refresh, never
-        // retry automatically or treat stale status as authorization.
-        if(!(error instanceof ProductionAdmissionError && error.code==="step_up_required")) setSnapshot(null);
+      if(current()&&!controller.signal.aborted){
+        const reason=error instanceof ProductionAdmissionError?error.code:"unavailable";setProblem(reason);
+        if(reason==="unavailable"){onLegacyWriterChange?.(false);setSnapshot(null);}
+        setConfirmWithdrawal(false);
       }
     } finally {if(operation.current===controller)operation.current=null;if(current())setBusy(false);}
   }
   async function stepUp() {
     if(!current() || operation.current)return;
-    const controller = new AbortController();operation.current=controller;setBusy(true);
+    const controller=new AbortController();operation.current=controller;setBusy(true);
     try {
       const success=await requestStepUp();
-      if(current()&&!controller.signal.aborted){setProblem(success?null:"unavailable");setChecked(false);if(success)setRevision(r=>r+1);}
+      if(current()&&!controller.signal.aborted){setProblem(success?null:"unavailable");if(success)setRevision(r=>r+1);}
     } catch {if(current())setProblem("unavailable");}
     finally {if(operation.current===controller)operation.current=null;if(current())setBusy(false);}
   }
-  // Keep the entry point when a live eligibility check denies admission. A
-  // denial must not disappear or be confused with the global enrollment STOP.
-  // Never identify which participant or exact privacy rule caused the denial.
-  const ineligible = snapshot?.eligible === false;
-  const ready = snapshot?.mode==="ready" || snapshot?.mode==="active";
-  const waiting = snapshot?.accountApproved && conversationId && snapshot.ownApproved && !snapshot.peerApproved;
-  const canApprove = !!snapshot?.eligible && snapshot.acceptingNew && snapshot.mode!=="active" &&
-    (!snapshot.accountApproved || Boolean(conversationId && !snapshot.ownApproved));
-  const canWithdraw = !!snapshot && snapshot.mode!=="active" &&
-    (conversationId ? snapshot.ownApproved : snapshot.accountApproved);
-  return <details className="min-w-0 shrink-0 border-b border-border bg-card px-3 py-1" open={activated} onToggle={event=>setActivated(event.currentTarget.open)}>
-    <summary className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium text-primary-text focus-visible:outline-2 focus-visible:outline-ring"><ShieldCheck className="size-4" aria-hidden="true"/><span className="min-w-0 flex-1">{copy.title}{ineligible&&<span role="status" className="block text-xs font-normal text-muted-foreground">{copy.ineligible}</span>}</span></summary>
-    {activated&&<div className="space-y-3 pb-3 text-sm text-muted-foreground" aria-busy={busy}>
-      <p>{copy.description}</p>
-      <p>{nativePolicyIntroCopy(language).backupUnavailable}</p>
-      <p>{copy.pilotLimits}</p>
-      {snapshot?.eligible && !snapshot.acceptingNew&&!ready&&<p role="status">{copy.paused}</p>}
-      {waiting&&<p role="status">{copy.waiting}</p>}
-      {snapshot?.eligible && !ready && snapshot.acceptingNew && <p>{nativeDmOfflineCopy(language).delivery}</p>}
-      {conversationId&&snapshot?.mode==="ready"&&<p role="status">{copy.ready}</p>}
-      {snapshot?.mode==="active"&&<p role="status">{cutover.closed}</p>}
-      {canApprove&&<label className="flex gap-2 items-start text-primary-text"><input type="checkbox" className="mt-1 size-4" checked={checked} disabled={busy} onChange={event=>setChecked(event.currentTarget.checked)}/>{snapshot?.accountApproved?copy.room:copy.account}</label>}
-      {problem==="unavailable"&&<p role="alert">{t("common.tryAgain")}</p>}
-      <div className="flex flex-wrap gap-2">
-        {problem==="step_up_required"?<Button type="button" disabled={busy} onClick={()=>void stepUp()}>{t("stepUp.confirmIdentity")}</Button>:canApprove?<Button type="button" disabled={busy||!checked} onClick={()=>void submit("approve")}>{snapshot?.accountApproved?copy.room:copy.account}</Button>:null}
-        {canWithdraw&&!confirmWithdrawal&&<Button type="button" variant="outline" disabled={busy} onClick={()=>setConfirmWithdrawal(true)}>{copy.withdraw}</Button>}
-        {canWithdraw&&confirmWithdrawal&&<div className="w-full space-y-2 rounded-lg border border-border p-3">
-          <p>{conversationId?copy.withdrawRoomWarning:(copy.withdrawAccountWarning+" "+copy.pendingWithdrawal)}</p>
-          <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" disabled={busy} onClick={()=>void submit("withdraw")}>{copy.withdraw}</Button><Button type="button" variant="ghost" disabled={busy} onClick={()=>setConfirmWithdrawal(false)}>{t("common.cancel")}</Button></div>
-        </div>}
-        {waiting&&snapshot?.eligible&&snapshot.acceptingNew&&<a href={nativeDevicePath} className="inline-flex min-h-11 items-center rounded-lg border border-border px-3 font-medium text-primary-text">{nativeDmCopy(language).setup}</a>}
-        {!conversationId&&snapshot?.eligible&&snapshot.mode==="ready"&&<a href={nativeDevicePath} className="inline-flex min-h-11 items-center rounded-lg border border-border px-3 font-medium text-primary-text">{copy.setup}</a>}
-        {ready&&conversationId&&snapshot?.eligible&&<a href={nativeThreadPath(conversationId)} className="inline-flex min-h-11 items-center rounded-lg border border-border px-3 font-medium text-primary-text">{copy.setup}</a>}
-        {(!ready || problem)&&<Button type="button" variant="ghost" disabled={busy} onClick={()=>{setChecked(false);setRevision(r=>r+1);}}>{t("common.tryAgain")}</Button>}
+
+  const active=snapshot?.mode==="active", ready=snapshot?.mode==="ready", denied=snapshot?.eligible===false;
+  const paused=snapshot?.eligible && !snapshot.acceptingNew && !ready && !active;
+  const deviceAllowed=snapshot?.eligible && (active || (snapshot.accountApproved && (ready||snapshot.acceptingNew)));
+  const actionable=snapshot?.eligible && !problem;
+  const status=problem==="unavailable"?t("common.tryAgain"):denied?copy.ineligible:paused?copy.paused:
+    active?nativeCutoverCopy(language).closed:waitingForPeer?copy.waiting:null;
+  const settingsLink=<Link to="/settings" search={{section:"account"}} hash="settings-account-e2ee" className={control}>{labels.setup}</Link>;
+  const primary=problem==="step_up_required"?<Button type="button" className="min-h-11" disabled={busy} onClick={()=>void stepUp()}>{t("stepUp.confirmIdentity")}</Button>:
+    problem==="unavailable" || problem==="pending_legacy_writes" || denied ? <Button type="button" variant="ghost" className="min-h-11" disabled={busy} onClick={()=>setRevision(r=>r+1)}>{t("common.tryAgain")}</Button>:
+    !actionable?null:conversationId?
+      ready||active?<a href={nativeThreadPath(conversationId)} className={control}>{copy.setup}</a>:
+      accepting&&!snapshot?.accountWideDm&&!snapshot?.ownApproved?settingsLink:
+      waitingForPeer&&deviceAllowed?<a href={nativeDevicePath} className={control}>{labels.manage}</a>:null:
+    canEnable?<Button type="button" aria-describedby={disclosureId} className="min-h-11 max-w-full whitespace-normal" disabled={busy} onClick={()=>void submit("enable")}>{labels.enable}</Button>:
+    deviceAllowed?<a href={nativeDevicePath} className={control}>{labels.manage}</a>:null;
+  const Icon=conversationId?(active?ShieldCheck:LockKeyholeOpen):KeyRound;
+  return <section aria-label={labels.title} className={conversationId?"min-w-0 shrink-0 border-b border-border bg-card px-3":"min-w-0 rounded-xl border border-border bg-card px-4 py-2"} aria-busy={busy}>
+    <div className={conversationId?"grid min-h-12 grid-cols-[1rem_minmax(0,1fr)_minmax(0,auto)_2.75rem] items-center gap-x-1 sm:gap-x-2 [&>a]:max-w-[8rem] sm:[&>a]:max-w-none":"flex min-h-12 flex-wrap items-center gap-x-2 gap-y-1"}>
+      <Icon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground"/>
+      <div className="min-w-0 flex-1 py-1 text-sm leading-tight [overflow-wrap:anywhere]">
+        {conversationId?<span className="font-medium">{active?labels.title:labels.plain}</span>:<h3 id="settings-account-e2ee" tabIndex={-1} className="font-semibold">{labels.title}</h3>}
+        {status&&problem!=="unavailable"&&<p role="status" className="mt-1 text-xs text-muted-foreground">{status}</p>}
       </div>
-    </div>}
-  </details>;
+      {!conversationId&&canEnable&&<p id={disclosureId} className="w-full pb-1 text-sm leading-relaxed text-muted-foreground">{labels.scope}</p>}
+      {primary}
+      <button type="button" aria-expanded={expanded} aria-controls={detailsId} aria-label={labels.details} title={labels.details}
+        onClick={()=>{setExpanded(!expanded);setConfirmWithdrawal(false);}}
+        className="col-start-4 inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
+        <ChevronDown aria-hidden="true" className={"size-4"+(expanded?" rotate-180":"")}/>
+      </button>
+    </div>
+    {problem==="pending_legacy_writes"&&<p role="alert" className="pb-2 text-sm text-muted-foreground">{labels.pendingWrites}</p>}
+    {problem==="unavailable"&&<p role="alert" className="pb-2 text-sm text-muted-foreground">{t("chat.loadError")}</p>}
+    <div id={detailsId} hidden={!expanded} className="space-y-2 border-t border-border py-3 text-sm text-muted-foreground">
+      <p>{copy.description}</p><p>{nativePolicyIntroCopy(language).backupUnavailable}</p><p>{copy.pilotLimits}</p>
+      <p>{nativeDmOfflineCopy(language).delivery}</p>
+      {canWithdraw&&!confirmWithdrawal&&<Button type="button" variant="outline" className="min-h-11" disabled={busy||!!problem} onClick={()=>setConfirmWithdrawal(true)}>{copy.withdraw}</Button>}
+      {canWithdraw&&confirmWithdrawal&&<div className="space-y-2">
+        <p>{conversationId?copy.withdrawRoomWarning:(copy.withdrawAccountWarning+" "+copy.pendingWithdrawal)}</p>
+        <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" className="min-h-11" disabled={busy} onClick={()=>void submit("withdraw")}>{copy.withdraw}</Button><Button type="button" variant="ghost" className="min-h-11" disabled={busy} onClick={()=>setConfirmWithdrawal(false)}>{t("common.cancel")}</Button></div>
+      </div>}
+    </div>
+  </section>;
 }
