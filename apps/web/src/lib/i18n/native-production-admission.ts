@@ -84,9 +84,38 @@ const limits = {
  "zh-Hans":["待处理的会话同意将被永久撤回。","试点的消息数量和重新设置次数有限。请勿在此保存重要消息的唯一副本。"],
  "zh-Hant":["待處理的對話同意將被永久撤回。","試行計畫的訊息數量和重新設定次數有限。請勿在此保存重要訊息的唯一副本。"],
 } as const satisfies Record<LanguagePreference,readonly [pendingWithdrawal:string,pilotLimits:string]>;
+// Generic denial copy must not reveal a peer's private settings or exact denial cause.
+const ineligible = {
+ en: "Pilot unavailable here. Check account eligibility and whether both people allow direct messages.",
+ pl: "Pilotaż tutaj niedostępny. Sprawdź uprawnienia konta i czy obie osoby dopuszczają wiadomości prywatne.",
+ de: "Der Test ist hier nicht verfügbar. Prüfe die Kontoberechtigung und ob beide Personen Direktnachrichten zulassen.",
+ es: "El piloto no está disponible aquí. Comprueba los requisitos de las cuentas y que ambas personas permitan mensajes directos.",
+ fr: "Le pilote est indisponible ici. Vérifiez l’éligibilité du compte et que les deux personnes autorisent les messages privés.",
+ uk: "Пілот тут недоступний. Перевірте доступність для облікового запису й чи обидві особи дозволяють приватні повідомлення.",
+ it: "Il progetto pilota non è disponibile qui. Controlla l’idoneità dell’account e che entrambe le persone consentano i messaggi diretti.",
+ "pt-BR": "O piloto não está disponível aqui. Verifique a elegibilidade da conta e se ambas as pessoas permitem mensagens diretas.",
+ nl: "De proef is hier niet beschikbaar. Controleer of het account in aanmerking komt en of beiden privéberichten toestaan.",
+ cs: "Pilot zde není dostupný. Zkontrolujte způsobilost účtu a zda oba povolují soukromé zprávy.",
+ sv: "Piloten är inte tillgänglig här. Kontrollera kontots behörighet och att båda tillåter direktmeddelanden.",
+ tr: "Pilot burada kullanılamıyor. Hesabın uygunluğunu ve iki kişinin de özel mesajlara izin verdiğini kontrol et.",
+ ja: "ここでは試験運用を利用できません。アカウントの利用条件と、両者がダイレクトメッセージを許可しているか確認してください。",
+ ko: "여기서는 시범 운영을 이용할 수 없습니다. 계정 자격과 양쪽의 다이렉트 메시지 허용 여부를 확인하세요.",
+ id: "Uji coba tidak tersedia di sini. Periksa kelayakan akun dan apakah kedua orang mengizinkan pesan langsung.",
+ vi: "Thử nghiệm không khả dụng tại đây. Kiểm tra điều kiện tài khoản và liệu cả hai có cho phép tin nhắn trực tiếp không.",
+ th: "ไม่สามารถใช้โครงการทดลองที่นี่ได้ ตรวจสอบสิทธิ์บัญชีและว่าทั้งสองฝ่ายอนุญาตข้อความส่วนตัวหรือไม่",
+ hi: "यहाँ परीक्षण उपलब्ध नहीं है। खाते की पात्रता और दोनों व्यक्तियों द्वारा निजी संदेशों की अनुमति की जाँच करें।",
+ ro: "Pilotul nu este disponibil aici. Verifică eligibilitatea contului și dacă ambele persoane permit mesajele directe.",
+ el: "Το πιλοτικό πρόγραμμα δεν είναι διαθέσιμο εδώ. Ελέγξτε την καταλληλότητα του λογαριασμού και αν και οι δύο επιτρέπουν άμεσα μηνύματα.",
+ hu: "A próba itt nem érhető el. Ellenőrizd a fiók jogosultságát és hogy mindkét fél engedélyezi-e a közvetlen üzeneteket.",
+ da: "Piloten er ikke tilgængelig her. Tjek kontoberettigelsen, og om begge personer tillader direkte beskeder.",
+ fi: "Pilotti ei ole käytettävissä tässä. Tarkista tilin kelpoisuus ja että molemmat sallivat yksityisviestit.",
+ nb: "Piloten er ikke tilgjengelig her. Sjekk kontokvalifisering og om begge tillater direktemeldinger.",
+ "zh-Hans": "此处无法使用试点。请检查账户资格，以及双方是否允许私信。",
+ "zh-Hant": "此處無法使用試行計畫。請檢查帳戶資格，以及雙方是否允許私訊。",
+} as const satisfies Record<LanguagePreference,string>;
 export function nativeProductionAdmissionCopy(language:LanguagePreference) {
  const [title,description,account,room,withdraw,waiting,ready,paused,setup] = labels[language];
  const [withdrawRoomWarning,withdrawAccountWarning]=withdrawal[language];
  const [pendingWithdrawal,pilotLimits] = limits[language];
- return {title,description,account,room,withdraw,waiting,ready,paused,setup,withdrawRoomWarning,withdrawAccountWarning,pendingWithdrawal,pilotLimits};
+ return {title,description,account,room,withdraw,waiting,ready,paused,setup,withdrawRoomWarning,withdrawAccountWarning,pendingWithdrawal,pilotLimits,ineligible:ineligible[language]};
 }

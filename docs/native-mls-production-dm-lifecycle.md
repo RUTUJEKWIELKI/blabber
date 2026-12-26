@@ -9,7 +9,10 @@ Do not infer a production rollout from migration or merge status.
 
 1. An authenticated user sees the text-only pilot in an eligible ordinary private
    two-person DM or account settings. Account opt-in and per-conversation consent
-   are separate, explicit, step-up authenticated actions. No consent is inserted
+   are separate, explicit, step-up authenticated actions. If the eligibility
+   check denies access, the pilot entry stays visible with a generic explanation
+   and a retry action; the exact privacy setting or ineligible participant is
+   never exposed. No consent is inserted
    from the control plane on behalf of another account.
 2. Both participants must independently opt in; the server checks the current
    session, two active owners and existing DM access policy. A ready admission
