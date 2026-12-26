@@ -30,11 +30,13 @@ admin panel, in one TypeScript monorepo you run on your own infrastructure.
 **Beta.** Verify the revision you intend to run. Historical QA reports
 describe earlier snapshots, not the current deployment.
 
-- **Direct messages are not end-to-end encrypted.** The server stores
-  message content. A separate, disabled-by-default [experimental secure
-  inbox](docs/e2ee-self-host.md) does not protect legacy history. See the
-  [E2EE threat model and release plan](docs/e2ee-plan.md) and
-  [stage 2 acceptance checks](docs/e2ee-stage2-qa.md).
+- **Encryption depends on the conversation, not just the account setting.**
+  Unconverted messages and earlier plaintext history remain server-readable.
+  An enrolled [ordinary private DM](docs/native-mls-production-dm-lifecycle.md)
+  becomes encrypted-only after its participants verify their devices and complete
+  activation. [Private groups and files](docs/native-mls-production-groups-media.md)
+  have separate rollout gates and consent; an enabled DM pilot does not enable them.
+  The [experimental Matrix inbox](docs/e2ee-self-host.md) is a separate system.
 - **Use a compatible database.** The application uses `PrismaNeon`,
   while migration tools use PostgreSQL directly. Successful migrations
   against a plain Docker database do not prove the app can query it.
@@ -260,7 +262,8 @@ and the repository runbooks below.
 - [Design system](docs/design-system.md) — tokens and components
 - [Admin panel](docs/admin.md) — roles, permissions, moderation
 - [Deployment](docs/deployment.md) — production Compose and HTTPS
-- [E2EE plan](docs/e2ee-plan.md) — why ordinary messages are not end-to-end encrypted yet
+- [E2EE plan](docs/e2ee-plan.md) — threat model and historical rollout stages
+- [Private group and attachment encryption](docs/native-mls-production-groups-media.md) — supported scope, consent, limits and operator configuration
 - [Experimental secure inbox](docs/e2ee-self-host.md) — isolated account-bound private text, group, file and recovery pilot
 
 ## Contributing

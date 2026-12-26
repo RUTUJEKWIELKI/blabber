@@ -2,6 +2,8 @@ import { QueryClient,QueryClientProvider } from "@tanstack/react-query";
 import { render,screen,waitFor } from "@testing-library/react";
 import { beforeEach,describe,expect,it,vi } from "vitest";
 import { NativeProductionDocument } from "./native-production-document";
+const group = vi.hoisted(()=>({enabled:false,status:vi.fn(),device:vi.fn()}));
+vi.mock("@/lib/e2ee/native-production-group-admission",()=>({productionGroupEnabled:()=>group.enabled, readGroupAdmission:group.status, checkGroupDeviceAdmission:group.device}));
 const admission=vi.hoisted(()=>vi.fn());
 const env=vi.hoisted(()=>({enabled:true,scoped:true}));
 vi.mock("@/lib/e2ee/native-production-admission",()=>({readProductionAdmission:admission}));
@@ -14,7 +16,7 @@ function mount(conversationId?:string){
   const cache=new QueryClient({defaultOptions:{queries:{retry:false}}});
   return render(<QueryClientProvider client={cache}><NativeProductionDocument ownerId="member" conversationId={conversationId}><p>Candidate panel</p></NativeProductionDocument></QueryClientProvider>);
 }
-beforeEach(()=>{vi.clearAllMocks();env.enabled=true;env.scoped=true;});
+beforeEach(()=>{vi.clearAllMocks();group.enabled=false;env.enabled=true;env.scoped=true;});
 describe("ordinary-DM secure route admission before browser preparation",()=>{
   it("does not show preparation or crypto when ordinary or flags OFF",()=>{
     env.scoped=false;let r=mount("dm");expect(screen.queryByTestId("browser-preparation")).toBeNull();r.unmount();
@@ -37,4 +39,18 @@ describe("ordinary-DM secure route admission before browser preparation",()=>{
     admission.mockRejectedValue(new Error("unavailable"));mount("dm");await waitFor(()=>expect(screen.getByRole("alert")).toBeVisible());
     expect(screen.queryByTestId("browser-preparation")).toBeNull();
   });
+});
+
+it("only mounts group crypto for an independently approved current group roster",async()=>{
+ group.enabled=true;admission.mockResolvedValue({...base,eligible:false,mode:"off"});
+ group.status.mockResolvedValue({eligible:true,ownApproved:true,peerApproved:false,converted:true,mode:"opt-in",memberIds:["member","peer"],rosterVersion:2});
+ let view=mount("group");await screen.findByRole("alert");expect(screen.queryByTestId("browser-preparation")).toBeNull();view.unmount();
+ group.status.mockResolvedValue({eligible:true,ownApproved:true,peerApproved:true,mode:"ready",memberIds:["member","peer"],rosterVersion:2});
+ mount("group");expect(await screen.findByTestId("browser-preparation")).toBeVisible();
+});
+it("provides group-only owners device setup only from a separate server authorization",async()=>{
+ group.enabled=true;admission.mockResolvedValue({...base,eligible:false,mode:"off"});group.device.mockResolvedValue(false);
+ let view=mount();await screen.findByRole("alert");view.unmount();
+ group.device.mockResolvedValue(true);mount();expect(await screen.findByTestId("browser-preparation")).toBeVisible();
+ expect(group.status).not.toHaveBeenCalled();
 });

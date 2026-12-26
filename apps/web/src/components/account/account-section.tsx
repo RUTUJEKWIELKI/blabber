@@ -16,6 +16,8 @@ import { qrSvg } from "@/lib/qr";
 import { nativeDmEnabled, nativeProductionBuild, nativeProductionDmEnabled, nativeDevicePath, nativeGroupRequiredEnabled, nativeHistoryArchiveEnabled } from "@/lib/e2ee/native-dm-config";
 import { nativeRequiredCopy } from "@/lib/i18n/native-required";
 import { nativeDeviceCopy } from "@/lib/i18n/native-device";
+import { NativeProductionFilePreference } from "@/components/chat/native-production-group-controls";
+import { productionFilePreferenceEnabled } from "@/lib/e2ee/native-production-group-admission";
 import { NativeProductionAdmissionPanel } from "@/components/chat/native-production-admission-panel";
 import { requestStepUp } from "@/lib/step-up";
 import { trpc, trpcClient } from "@/utils/trpc";
@@ -557,6 +559,8 @@ export function AccountSecuritySection({ user }: { user: any }) {
         </Block>
 
         {nativeProductionDmEnabled() && user?.id && <NativeProductionAdmissionPanel key={user.id} ownerId={user.id}/>}
+
+        {user?.id && productionFilePreferenceEnabled() && <NativeProductionFilePreference ownerId={user.id}/>}
 
         {!nativeProductionBuild && nativeDmEnabled() && <Block id="settings-native-encrypted-devices" icon={<KeyRound className="size-4" aria-hidden="true" />} title={nativeGroupRequiredEnabled()?nativeRequiredCopy(language).deviceTitle:nativeDeviceCopy(language).title} body={nativeGroupRequiredEnabled()?nativeRequiredCopy(language).onboarding:nativeDeviceCopy(language).boundary}>
           {nativeGroupRequiredEnabled()&&nativeHistoryArchiveEnabled()&&<p className="text-sm text-muted-foreground">{nativeRequiredCopy(language).archiveBoundary}</p>}

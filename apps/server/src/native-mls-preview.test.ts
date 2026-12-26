@@ -47,6 +47,13 @@ test("hosted config is exact, disposable, independently opted-in; ordinary produ
   ]) assert.throws(() => nativeMlsPreviewConfiguration({ ...config, ...extra }), /NATIVE_MLS_PREVIEW_ISOLATION_REQUIRED/);
 });
 
+test("canonical production group and file extensions never mount on the isolated preview",()=>{
+  for(const key of ["E2EE_NATIVE_MLS_PRODUCTION_GROUP_PILOT","E2EE_NATIVE_MLS_PRODUCTION_MEDIA_PILOT"]){
+    assert.ok(nativeMlsPreviewConfiguration({...config,[key]:"false"}));
+    for(const value of ["true","1","TRUE"])assert.throws(()=>nativeMlsPreviewConfiguration({...config,[key]:value}),/NATIVE_MLS_PREVIEW_ISOLATION_REQUIRED/);
+  }
+});
+
 test("real DB marker/role verification is mandatory before creating the limited preview capability", async () => {
   const scope = nativeMlsPreviewConfiguration(config)!;
   for (const invalid of [[], [expected, expected], [{...expected, databaseName:"neondb"}], [{...expected, databaseRole:"neondb_owner"}], [{...expected, webOrigin:"https://other.vercel.app"}]]) {

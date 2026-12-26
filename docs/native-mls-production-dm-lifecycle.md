@@ -174,3 +174,9 @@ unverified hosted result.
 The global E2EE policies remain disabled until a separately reviewed migration
 and compatibility release for all supported content types. Deleting legacy
 history is neither required to enable encryption nor proof of E2EE.
+
+## Optional private group and file capabilities
+
+The account-wide DM choice remains text-only. The
+[private group and attachment release guide](./native-mls-production-groups-media.md)
+describes the separately versioned group-roster and file permissions.

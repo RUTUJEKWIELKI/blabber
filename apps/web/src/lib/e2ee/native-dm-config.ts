@@ -114,11 +114,26 @@ export function nativeDmMediaEnabled() {
 }
 
 export function nativeGroupMediaEnabled() {
+  if (nativeProductionDmBuild) return nativeGroupEnabled() && nativeHostedDocumentAllowed() &&
+    import.meta.env.VITE_E2EE_NATIVE_MLS_PRODUCTION_MEDIA_PILOT === "true";
   return (
     nativeGroupEnabled() &&
     !nativeHostedBuild &&
     import.meta.env.VITE_E2EE_NATIVE_MLS_GROUP_MEDIA_PILOT === "true"
   );
+}
+
+/** A build capability is not permission to read a file or publish its
+ * ciphertext. Require a fresh, selected, closed V3 state from a server
+ * advertising the scoped private storage capability. Older servers omit
+ * that field. The media routes independently re-authorize each operation. */
+export function nativeGroupMediaStatusAllowed(status: {
+  state: string; plaintextWritesClosed: boolean; nativeCutover?: unknown;
+  legacyUploadDrainPending: boolean; mediaV1Available?: true;
+} | null | undefined): boolean {
+  return !!status && nativeGroupMediaEnabled() && !status.legacyUploadDrainPending &&
+    (!nativeProductionDmBuild || (status.state === "active" && status.plaintextWritesClosed &&
+      !!status.nativeCutover && status.mediaV1Available === true));
 }
 
 /** Explicit irreversible native-only cutover, local candidate only. */

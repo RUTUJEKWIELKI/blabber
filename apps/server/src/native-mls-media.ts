@@ -1,3 +1,7 @@
+import { nativeMlsProductionRequestHost } from "./native-mls-production";
+import { nativeMlsProductionDmCapability } from "./native-mls-production-lifecycle";
+import { nativeMlsProductionGroupCapability } from "./native-mls-production-group-lifecycle";
+import { currentFileGrantTag, prepareProductionFileBudget, sweepExpiredProductionFileSlots, registerNativeMlsFilePreference } from "./native-mls-production-files";
 import { createHash, randomBytes } from "node:crypto";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
@@ -10,8 +14,8 @@ import { lockNativeMlsV2Scope, nativeMlsDmV2PilotEnabled, requireCurrentNativeMl
 import { lockNativeMlsV3Scope, nativeMlsDmV3PilotEnabled, requireCurrentNativeMlsV3Media } from "./native-mls-dm-v3";
 import { NativeMlsFault as Fault, requireNativeMls as require, verifyNativeMlsBinding, nativeMlsAdmissionTransaction, type NativeMlsTx as Tx, type NativeMlsOptions as Options, type NativeMlsActor as Actor } from "./native-mls-dm";
 
-/** A bounded native-media relay over the same API/private bucket. This is a
- * localhost-only candidate: no production route, public URL, legacy upload,
+/** A bounded native-media relay over the same API/private bucket. Production uses V3 only, durable private DB slots, a separately granted
+ * account file permission and a physically closed ordinary room. No public URL, legacy upload,
  * inline content, weaker account-only permission, or silent plaintext fallback. */
 export const NATIVE_MLS_MEDIA_PILOT_MAX_BYTES=3*1024*1024;
 type Protocol=2|3;
@@ -57,24 +61,34 @@ export function nativeMlsMediaV2Store(env:NodeJS.ProcessEnv,origin:string|undefi
   try {return createNativeMediaS3Store(readS3Config(env));}catch{/* Explicit private bucket is required; text remains available. */}
 }
 
-async function lockMedia(tx:Tx,actor:Actor,input:Issue,origin:string,protocol:Protocol,wide16Enabled:boolean){
+async function lockMedia(tx:Tx,actor:Actor,input:Issue,origin:string,protocol:Protocol,wide16Enabled:boolean,production=false,productionGroups=false){
   require(input.expectedOwnerId===actor.userId,403,"forbidden");
   const value=parsePayload(input),wanted=scope.strip().parse(value);
   // Exact protocol admission: never try a V2 binding when V3 fails.
   if(protocol===2){
     const locked=await lockNativeMlsV2Scope(tx,actor,input.deviceId,input.conversationId,origin);
     await requireCurrentNativeMlsV2Media(tx,locked,wanted);
-    return {locked,wanted,actual:asScope(protocol,input.conversationId,wanted),value};
+    return {locked,wanted,actual:asScope(protocol,input.conversationId,wanted),value,fileGrantTag:null};
   }
-  const locked=await lockNativeMlsV3Scope(tx,actor,input.deviceId,input.conversationId,origin,wide16Enabled);
+  let dm=false;
+  if(production){
+    const dmCapability=await nativeMlsProductionDmCapability(tx,actor,input.conversationId);
+    dm=dmCapability.eligible;
+    const cap=!dm&&productionGroups?await nativeMlsProductionGroupCapability(tx,actor,input.conversationId):dmCapability;
+    require(cap.eligible&&cap.converted&&cap.can_start,404,"not_found");
+  }
+  const locked=await lockNativeMlsV3Scope(tx,actor,input.deviceId,input.conversationId,origin,wide16Enabled,dm,dm);
+  if(production)require(locked.cutover&&locked.plaintextWritesClosed&&!locked.nativeRequired&&!locked.nativeRequiredLegacy,404,"not_found");
+  const fileGrantTag=production?await currentFileGrantTag(tx,locked.owners):null;
+  require(!production||fileGrantTag,409,"media_consent_required");
   await requireCurrentNativeMlsV3Media(tx,locked,wanted);
-  return {locked,wanted,actual:asScope(protocol,input.conversationId,wanted),value};
+  return {locked,wanted,actual:asScope(protocol,input.conversationId,wanted),value,fileGrantTag};
 }
-async function consumeProof(tx:Tx,actor:Actor,input:Execute,origin:string,protocol:Protocol,wide16Enabled:boolean){
-  const admitted=await lockMedia(tx,actor,input,origin,protocol,wide16Enabled),{locked}=admitted;
+async function consumeProof(tx:Tx,actor:Actor,input:Execute,origin:string,protocol:Protocol,wide16Enabled:boolean,production=false,productionGroups=false){
+  const admitted=await lockMedia(tx,actor,input,origin,protocol,wide16Enabled,production,productionGroups),{locked}=admitted;
   const c=await tx.nativeMlsMediaChallenge.findFirst({where:{id:input.challengeId,protocol,ownerId:actor.userId,deviceId:input.deviceId,sessionId:actor.sessionId,
     conversationId:input.conversationId,action:input.action,origin,payloadDigest:input.payloadDigest,expiresAt:{gt:locked.now}}});
-  require(c,409,"binding_invalid");
+  require(c&&(c.fileGrantTag??null)===admitted.fileGrantTag,409,"binding_invalid");
   // Distinct action names and nonce table prevent a media proof from being
   // retried at the native text API or substituted for a different action.
   const transcript=JSON.stringify([`incommon:native-mls-operation:v${protocol}`,input.action,origin,actor.userId,c.id,input.deviceId,input.conversationId,c.expiresAt.toISOString(),c.payloadDigest]);
@@ -104,17 +118,18 @@ export async function sweepNativeMlsMedia(db:Options["db"],storage:NativeMediaSt
   return {picked:rows.length,failed:outcomes.filter(x=>x.status==="rejected").length};
 }
 
-type MediaOptions=Options&{storage:NativeMediaStore;reap?:boolean;wide16Enabled?:boolean};
-function registerNativeMlsMedia(app:FastifyInstance,{db,origin,session,redis,storage,reap=false,wide16Enabled=false}:MediaOptions,protocol:Protocol){
+type MediaOptions=Options&{storage:NativeMediaStore;reap?:boolean;wide16Enabled?:boolean;productionGroupLifecycle?:boolean};
+function registerNativeMlsMedia(app:FastifyInstance,{db,origin,session,redis,storage,reap=false,wide16Enabled=false,productionGroupLifecycle:productionGroups=false}:MediaOptions,protocol:Protocol,production=false){
+  if(production&&(origin!=="https://www.incommon.rocks"||protocol!==3||reap||wide16Enabled))throw new Error("INVALID_HOSTED_MEDIA_CONFIG");
   const PREFIX=`/api/secure-messages/mls/media-v${protocol}/`;
-  const ingress=createSharedRateLimiter({name:"native-media-ip",limit:100,windowMs:60_000,redis});
-  const owner=createSharedRateLimiter({name:"native-media-owner",limit:40,windowMs:60_000,redis});
+  const ingress=createSharedRateLimiter({name:"native-media-ip",limit:100,windowMs:60_000,redis,requireRedis:production});
+  const owner=createSharedRateLimiter({name:"native-media-owner",limit:40,windowMs:60_000,redis,requireRedis:production});
   const actors=new WeakMap<FastifyRequest,Actor>();
   async function guard(req:FastifyRequest,reply:FastifyReply,raw=false){
     secureHeaders(reply);
     try{
       require(await ingress.allow(req.ip),429,"rate_limited");
-      require(req.headers.origin===origin&&!req.headers.authorization&&!req.headers["content-encoding"],403,"forbidden");
+      require(req.headers.origin===origin&&(!production||nativeMlsProductionRequestHost(req.headers.host))&&!req.headers.authorization&&!req.headers["content-encoding"],403,"forbidden");
       if(raw){
         require(req.headers["content-type"]===NATIVE_MEDIA_CONTENT_TYPE&&!req.headers["content-disposition"]&&!req.headers["transfer-encoding"],400,"invalid_request");
         const length=req.headers["content-length"];
@@ -149,11 +164,13 @@ function registerNativeMlsMedia(app:FastifyInstance,{db,origin,session,redis,sto
     try{
       const actor=authenticated(req),parsed=issueSchema.safeParse(req.body);require(parsed.success,400,"invalid_request");const input=parsed.data;
       const result=await nativeMlsAdmissionTransaction(db,async tx=>{
-        const {locked}=await lockMedia(tx,actor,input,origin,protocol,wide16Enabled);
+        const {locked,fileGrantTag}=await lockMedia(tx,actor,input,origin,protocol,wide16Enabled,production,productionGroups);
+        // The cleanup commits with challenge issuance even if a later reserve hits quota.
+        if(production&&input.action==="mediaReserve")await sweepExpiredProductionFileSlots(tx);
         await tx.nativeMlsMediaChallenge.deleteMany({where:{ownerId:actor.userId,expiresAt:{lte:locked.now}}});
         require(await tx.nativeMlsMediaChallenge.count({where:{ownerId:actor.userId}})<8,429,"rate_limited");
         const challengeId=randomBytes(32).toString("base64url"),expiresAt=new Date(locked.now.getTime()+120000);
-        await tx.nativeMlsMediaChallenge.create({data:{id:challengeId,protocol,ownerId:actor.userId,deviceId:input.deviceId,sessionId:actor.sessionId,conversationId:input.conversationId,
+        await tx.nativeMlsMediaChallenge.create({data:{id:challengeId,protocol,fileGrantTag,ownerId:actor.userId,deviceId:input.deviceId,sessionId:actor.sessionId,conversationId:input.conversationId,
           action:input.action,origin,payloadDigest:input.payloadDigest,createdAt:locked.now,expiresAt}});
         return {action:input.action,expectedOwnerId:actor.userId,deviceId:input.deviceId,conversationId:input.conversationId,payloadDigest:input.payloadDigest,challengeId,expiresAt:expiresAt.toISOString(),origin};
       });
@@ -164,15 +181,17 @@ function registerNativeMlsMedia(app:FastifyInstance,{db,origin,session,redis,sto
     try{
       const actor=authenticated(req),input=proof(req,"mediaReserve");
       const result=await nativeMlsAdmissionTransaction(db,async tx=>{
-        const {actual,value,locked}=await consumeProof(tx,actor,input,origin,protocol,wide16Enabled),q=bodies.mediaReserve.parse(value),whereOwner=rowOwner(actor,input.deviceId),whereScope=rowScope(actual);
+        const {actual,value,locked,fileGrantTag}=await consumeProof(tx,actor,input,origin,protocol,wide16Enabled,production,productionGroups),q=bodies.mediaReserve.parse(value),whereOwner=rowOwner(actor,input.deviceId),whereScope=rowScope(actual);
         const prior=await tx.nativeMlsMediaObject.findUnique({where:{ownerId_deviceId_reservationReceipt:{ownerId:actor.userId,deviceId:input.deviceId,reservationReceipt:q.receipt}}});
         if(prior){
+          if(production)require(fileGrantTag&&await tx.nativeMlsProductionFileSlotV1.count({where:{id:prior.id,fileGrantTag}})===1,409,"invalid_state");
           require(prior.protocol===protocol&&prior.sessionId===actor.sessionId&&prior.size===q.size&&prior.cipherDigest===q.cipherDigest&&prior.conversationId===actual.conversationId&&prior.generation===actual.generation&&prior.groupId===actual.groupId&&prior.rosterHash===actual.rosterHash&&prior.epoch===actual.epoch&&prior.expiresAt>locked.now&&["reserved","complete"].includes(prior.state));
           return {id:prior.id};
         }
         // Both account rows and conversation are locked by the shared native
         // admission function. Include unresolved retired objects in the byte
         // budget until storage confirms deletion, to prevent unlimited orphans.
+        if(production)await prepareProductionFileBudget(tx,q.size);
         const [ownerBudget,roomBudget,pendingBudget,lifetime]=await Promise.all([
           tx.nativeMlsMediaObject.aggregate({where:{ownerId:actor.userId,deletedAt:null},_sum:{size:true},_count:true}),
           tx.nativeMlsMediaObject.aggregate({where:{conversationId:actual.conversationId,deletedAt:null},_sum:{size:true},_count:true}),
@@ -182,6 +201,7 @@ function registerNativeMlsMedia(app:FastifyInstance,{db,origin,session,redis,sto
         require(ownerBudget._count<64&&(ownerBudget._sum.size??0)+q.size<=64*1024*1024&&roomBudget._count<64&&(roomBudget._sum.size??0)+q.size<=64*1024*1024&&pendingBudget<8&&lifetime<512,429,"rate_limited");
         const id=randomBytes(32).toString("base64url");
         await tx.nativeMlsMediaObject.create({data:{id,...whereScope,...whereOwner,reservationReceipt:q.receipt,cipherDigest:q.cipherDigest,size:q.size,createdAt:locked.now,expiresAt:new Date(locked.now.getTime()+NATIVE_MEDIA_RESERVATION_MS)}});
+        if(production){require(fileGrantTag);await tx.nativeMlsProductionFileSlotV1.create({data:{id,fileGrantTag}});}
         return {id};
       });
       return reply.send(result);
@@ -199,13 +219,14 @@ function registerNativeMlsMedia(app:FastifyInstance,{db,origin,session,redis,sto
         require(Buffer.isBuffer(req.body)&&req.body.length===q.size&&Number(req.headers["content-length"])===q.size&&digest(req.body)===q.cipherDigest,400,"invalid_request");
         const bytes=req.body;
         const staged=await nativeMlsAdmissionTransaction(db,async tx=>{
-          const {actual,locked}=await consumeProof(tx,actor,input,origin,protocol,wide16Enabled);
+          const {actual,locked,fileGrantTag}=await consumeProof(tx,actor,input,origin,protocol,wide16Enabled,production,productionGroups);
           const row=await tx.nativeMlsMediaObject.findFirst({where:{id:q.id,...rowScope(actual),...rowOwner(actor,input.deviceId),cipherDigest:q.cipherDigest,size:q.size,expiresAt:{gt:locked.now}}});
           require(row,404,"not_found");
-          if(row.state==="complete")return {row,already:true};
+          if(production)require(fileGrantTag&&await tx.nativeMlsProductionFileSlotV1.count({where:{id:row.id,fileGrantTag}})===1,409,"invalid_state");
+          if(row.state==="complete")return {row,already:true,fileGrantTag};
           require(row.state==="reserved",409,"invalid_state");
           require(await tx.$executeRaw`UPDATE "native_mls_media_object" SET state='uploading',"putStartedAt"=(clock_timestamp() AT TIME ZONE 'UTC') WHERE id=${row.id} AND state='reserved' AND "expiresAt">(clock_timestamp() AT TIME ZONE 'UTC')`===1);
-          return {row,already:false};
+          return {row,already:false,fileGrantTag};
         },cancel.signal);
         if(staged.already)return reply.send({id:q.id});
         id=q.id;
@@ -214,7 +235,8 @@ function registerNativeMlsMedia(app:FastifyInstance,{db,origin,session,redis,sto
         require(!cancel.signal.aborted,503,"unavailable");
         await nativeMlsAdmissionTransaction(db,async tx=>{
           // Reacquire CURRENT live session, pair, head, consent and scope.
-          await lockMedia(tx,actor,input,origin,protocol,wide16Enabled);
+          const fresh=await lockMedia(tx,actor,input,origin,protocol,wide16Enabled,production,productionGroups);
+          require(fresh.fileGrantTag===staged.fileGrantTag,409,"media_consent_required");
           require(await tx.$executeRaw`UPDATE "native_mls_media_object" SET state='complete',"completedAt"=(clock_timestamp() AT TIME ZONE 'UTC')
             WHERE id=${q.id} AND state='uploading' AND "expiresAt">(clock_timestamp() AT TIME ZONE 'UTC')`===1);
         },cancel.signal);
@@ -229,20 +251,20 @@ function registerNativeMlsMedia(app:FastifyInstance,{db,origin,session,redis,sto
     try{
       const actor=authenticated(req),input=proof(req,"mediaRead"),q=bodies.mediaRead.parse(parsePayload(input));
       async function grant(tx:Tx,prove:boolean){
-        const {actual}=await (prove?consumeProof(tx,actor,input,origin,protocol,wide16Enabled):lockMedia(tx,actor,input,origin,protocol,wide16Enabled));
+        const {actual,fileGrantTag}=await (prove?consumeProof(tx,actor,input,origin,protocol,wide16Enabled,production,productionGroups):lockMedia(tx,actor,input,origin,protocol,wide16Enabled,production,productionGroups));
         const row=await tx.nativeMlsMediaObject.findFirst({where:{id:q.id,...rowScope(actual),state:"attached",eventSeq:q.seq,eventReceipt:q.receipt}});
         require(row,404,"not_found");
         const eventKey={conversationId_generation_seq:{conversationId:actual.conversationId,generation:actual.generation,seq:q.seq}};
         const select={deviceId:true,receipt:true,kind:true,attachmentIds:true} as const;
         const event=protocol===2?await tx.nativeMlsDmV2Envelope.findUnique({where:eventKey,select}):await tx.nativeMlsV3Envelope.findUnique({where:eventKey,select});
         require(event&&event.kind==="application"&&event.receipt===q.receipt&&event.deviceId===row.deviceId&&sameArray(event.attachmentIds,[q.id]),404,"not_found");
-        return row;
+        return {row,fileGrantTag};
       }
       const admitted=await nativeMlsAdmissionTransaction(db,tx=>grant(tx,true),cancel.signal);
-      const bytes=await storage.get(object(admitted),cancel.signal);
-      require(!cancel.signal.aborted&&Buffer.isBuffer(bytes)&&bytes.length===admitted.size&&digest(bytes)===admitted.cipherDigest,503,"unavailable");
+      const bytes=await storage.get(object(admitted.row),cancel.signal);
+      require(!cancel.signal.aborted&&Buffer.isBuffer(bytes)&&bytes.length===admitted.row.size&&digest(bytes)===admitted.row.cipherDigest,503,"unavailable");
       const fresh=await nativeMlsAdmissionTransaction(db,tx=>grant(tx,false),cancel.signal);
-      require(!cancel.signal.aborted&&fresh.cipherDigest===admitted.cipherDigest&&fresh.size===admitted.size,404,"not_found");
+      require(!cancel.signal.aborted&&fresh.fileGrantTag===admitted.fileGrantTag&&fresh.row.cipherDigest===admitted.row.cipherDigest&&fresh.row.size===admitted.row.size,404,"not_found");
       return secureHeaders(reply).header("Content-Disposition","attachment").header("Content-Length",String(bytes.length)).type(NATIVE_MEDIA_CONTENT_TYPE).send(bytes);
     }catch(error){return faultReply(reply,error);}finally{cancel.release();}
   });
@@ -263,3 +285,9 @@ export function nativeMlsMediaV3Store(env:NodeJS.ProcessEnv,origin:string|undefi
 }
 export const registerNativeMlsMediaV2=(app:FastifyInstance,options:MediaOptions)=>registerNativeMlsMedia(app,options,2);
 export const registerNativeMlsMediaV3=(app:FastifyInstance,options:MediaOptions)=>registerNativeMlsMedia(app,options,3);
+
+/** Only mount after the separate exact canonical production lifecycle gate. */
+export function registerNativeMlsProductionMedia(app:FastifyInstance,options:MediaOptions){
+  registerNativeMlsMedia(app,options,3,true);
+  registerNativeMlsFilePreference(app,options);
+}

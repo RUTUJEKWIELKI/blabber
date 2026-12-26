@@ -111,6 +111,8 @@ const ALLOWLIST = new Map([
   ["select 1 from pg_advisory_xact_lock(hashtext( ), hashtext( ))", "parameterized PostgreSQL transaction lock on one secure inbox owner, not display text"],
   ["SELECT incommon_native_existing_frozen_locked( ) AS frozen", "parameterized PostgreSQL existing-encryption admission fence query, not display text"],
   ["SELECT incommon_native_v3_owner_limit( ) AS capacity", "parameterized PostgreSQL group-capacity policy lookup; not rendered copy"],
+  ["SELECT public.incommon_native_production_account_live( ) AS live", "parameterized PostgreSQL account eligibility check; not rendered copy"],
+  ["SELECT * FROM public.incommon_native_production_group_status( , , )", "parameterized PostgreSQL private-group roster consent check; not rendered copy"],
   ["SELECT * FROM public.incommon_native_production_dm_status( , , )", "parameterized PostgreSQL production DM consent/ACL capability query; not rendered copy"],
   ["SELECT public.incommon_native_production_device_allowed( , ) AS allowed", "parameterized PostgreSQL production DM consent/ACL capability query; not rendered copy"],
   ["SELECT * FROM public.incommon_native_production_account_status( , )", "parameterized PostgreSQL production DM consent/ACL capability query; not rendered copy"],

@@ -18,6 +18,8 @@ import { RichText } from "@/components/rich-text";
 import { nativeGroupCutoverEnabled, nativeGroupEnabled, nativeGroupPath, nativeDmEnabled, nativeProductionBuild, nativeProductionDmEnabled, nativeDmPath } from "@/lib/e2ee/native-dm-config";
 import { nativeGroupCopy } from "@/lib/i18n/native-group";
 import { nativeDmCopy } from "@/lib/i18n/native-dm";
+import { productionGroupEnabled } from "@/lib/e2ee/native-production-group-admission";
+import { NativeProductionGroupControls } from "./native-production-group-controls";
 import { requiresProductionDmAdmission } from "@/lib/e2ee/native-production-admission";
 import { NativeProductionAdmissionPanel } from "./native-production-admission-panel";
 import { RichTextToolbar, useRichTextEditor } from "@/components/rich-text-toolbar";
@@ -221,13 +223,13 @@ function TransportThread(props: ThreadProps & {myId:string}) {
     // The secure document has its own CSP. It may read canonical metadata,
     // but no ordinary composer, Matrix continuation or alternate route mounts
     // here, even for an attacker-selected channel/legacy conversation ID.
-    const privateHuman=(conversation.type==="dm"||(!nativeProductionDmEnabled()&&conversation.type==="group"))&&conversation.isPublic!==true;
+    const privateHuman=(conversation.type==="dm"||((!nativeProductionDmEnabled()||productionGroupEnabled())&&conversation.type==="group"))&&conversation.isPublic!==true;
     if (!secureDocumentLoaded() || !nativeGroupEnabled() || !privateHuman || props.compact)
       return <p role="alert" className="p-4 text-sm text-muted-foreground">{nativeRequiredCopy(language).unavailable}</p>;
     if (mode==="legacy") {
       if (conversation.transport!=="legacy" || conversation.plaintextWritesClosed!==false || conversation.myStatus!=="active" || !nativeGroupCutoverEnabled() || conversationCutoverBuild)
         return <p role="alert" className="p-4 text-sm text-muted-foreground">{nativeCutoverCopy(language).unavailable}</p>;
-      return <section className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4"><h2 className="font-semibold">{conversationName(conversation,myId)||t("contentUi.unnamedConversation")}</h2><NativeCutoverGate ownerId={myId} conversationId={conversationId} closedNative={false} onNativeClosed={onNativeClosed} onCutoverChanged={onChanged}/></section>;
+      return <section className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4"><h2 className="font-semibold">{conversationName(conversation,myId)||t("contentUi.unnamedConversation")}</h2><NativeCutoverGate ownerId={myId} conversationId={conversationId} productionGroup={conversation.type==="group"&&productionGroupEnabled()} participants={conversation.participants} closedNative={false} onNativeClosed={onNativeClosed} onCutoverChanged={onChanged}/></section>;
     }
     if (mode!=="native-required" && mode!=="native-policy-required" && mode!=="native")
       return <p role="alert" className="p-4 text-sm text-muted-foreground">{nativeCutoverCopy(language).unavailable}</p>;
@@ -556,7 +558,8 @@ function ScopedThread({
   // the account’s encrypted default is active or its read is unresolved.
   // This is a local UX guard, never a substitute for the server cutover fence.
   const requiresAdmission=requiresProductionDmAdmission(nativeProductionDmEnabled(),conversation);
-  const canWriteLegacy=!requiresAdmission||legacyWriterAllowed;
+  const groupAdmission=conversation.type==="group" && conversation.isPublic!==true && conversation.myStatus==="active" && productionGroupEnabled();
+  const canWriteLegacy=!(requiresAdmission||groupAdmission)||legacyWriterAllowed;
   const nativeCopy = nativeDmCopy(language);
   const subtitle = conversation.type === "dm"
     ? (peer?.username ? `@${peer.username}` : null)
@@ -663,6 +666,7 @@ function ScopedThread({
       </header>
 
       {continuationPanel}
+      {groupAdmission&&<NativeProductionGroupControls ownerId={myId} conversationId={conversationId} participants={conversation.participants} onLegacyWriterChange={setLegacyWriterAllowed}/>}
       {requiresAdmission&&<NativeProductionAdmissionPanel ownerId={myId} conversationId={conversationId} onLegacyWriterChange={setLegacyWriterAllowed}/>}
       {nativeGroupCutoverEnabled() && !conversationCutoverBuild && !compact && (conversation.type==="dm"||conversation.type==="group") && conversation.isPublic!==true && conversation.myStatus==="active" && <NativeCutoverSetup ownerId={myId} conversationId={conversationId} onNativeClosed={onNativeClosed} onCutoverChanged={onCutoverChanged}/>}
       {!nativeProductionBuild && !nativeGroupCutoverEnabled() && !nativeGroupEnabled() && nativeDmEnabled() && conversation.type === "dm" && conversation.myStatus === "active" && !conversation.plaintextWritesClosed && peer && (

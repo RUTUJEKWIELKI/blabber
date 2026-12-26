@@ -7,11 +7,12 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { verifiedPreviewOrigin, type NativeMlsPreviewAdmission } from "./native-mls-preview";
 import { nativeMlsProductionRequestHost, nativeMlsProductionRoomAllowed } from "./native-mls-production";
+import { nativeMlsProductionGroupDeviceAllowed } from "./native-mls-production-group-lifecycle";
 import { nativeMlsProductionDeviceAllowed } from "./native-mls-production-lifecycle";
 
 type Actor = { userId: string; sessionId: string };
 type Tx = Omit<Database, "$connect" | "$disconnect" | "$on" | "$transaction" | "$use" | "$extends">;
-type Options = { db: Database; origin: string; session(req: FastifyRequest): Promise<Actor | null>; redis?: RedisEvalClient | null; productionTextOnly?: boolean; productionDmLifecycle?: boolean };
+type Options = { db: Database; origin: string; session(req: FastifyRequest): Promise<Actor | null>; redis?: RedisEvalClient | null; productionTextOnly?: boolean; productionDmLifecycle?: boolean; productionGroupLifecycle?: boolean };
 const DEVICE_PREFIX = "/api/secure-messages/mls/device/";
 const proofLabel = "incommon:native-mls-device:v1";
 const expiryMs = 120_000;
@@ -101,8 +102,8 @@ function candidate(accountUuid: string, device: { id: string; claimedMlsPublicKe
  * A claimed MLS signature public key must later be verified against actual MLS
  * client credentials and independently approved by peers before encryption.
  */
-export function registerNativeMlsDevicePilot(app: FastifyInstance, { db, origin, session, redis, productionTextOnly = false, productionDmLifecycle = false }: Options) {
-  if(productionTextOnly&&productionDmLifecycle)throw Error("NATIVE_MLS_PRODUCTION_MODE_CONFLICT");
+export function registerNativeMlsDevicePilot(app: FastifyInstance, { db, origin, session, redis, productionTextOnly = false, productionDmLifecycle = false, productionGroupLifecycle = false }: Options) {
+  if((productionTextOnly&&productionDmLifecycle)||(productionGroupLifecycle&&!productionDmLifecycle))throw Error("NATIVE_MLS_PRODUCTION_MODE_CONFLICT");
   const production=productionTextOnly||productionDmLifecycle;
   const limit = (name: string, quota: number) => createSharedRateLimiter({
     name: "native-mls-candidate-" + (production ? "production-" : "") + name,
@@ -127,7 +128,10 @@ export function registerNativeMlsDevicePilot(app: FastifyInstance, { db, origin,
           // Check every operation, not just enrollment or a cached session.
           // Keep the approved DM/owners locked before the account lock below.
           if (productionTextOnly && !await nativeMlsProductionRoomAllowed(tx, actor.userId)) reject(404, "not_found");
-          if (productionDmLifecycle && !await nativeMlsProductionDeviceAllowed(tx, actor)) reject(404, "not_found");
+          // Check exact group scope before the account-only path takes an owner lock.
+          // Simultaneous members enrolling must all lock group -> owners in the same order.
+          if (productionDmLifecycle && !(productionGroupLifecycle && await nativeMlsProductionGroupDeviceAllowed(tx,actor)) &&
+            !await nativeMlsProductionDeviceAllowed(tx, actor)) reject(404, "not_found");
           const authoritativeSession = await liveAccount(tx, actor);
           const owner = actor.userId;
           const [{ now }] = await tx.$queryRaw<[{ now: Date }]>`SELECT (clock_timestamp() AT TIME ZONE 'UTC') AS now`;

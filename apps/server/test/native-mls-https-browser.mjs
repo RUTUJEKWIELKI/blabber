@@ -314,6 +314,10 @@ async function exchange(a, b, index) {
     mimeType: "text/plain",
     buffer: Buffer.from(file.body),
   });
+  const selection=panel(a.page).getByRole("group").filter({hasText:file.name});
+  await expect(selection).toBeVisible();
+  await selection.getByRole("button",{name:/^Send:/}).click();
+  await expect(selection).toHaveCount(0);
   await expect(panel(a.page).getByText(file.name, { exact: true })).toBeVisible(
     { timeout: 30000 },
   );

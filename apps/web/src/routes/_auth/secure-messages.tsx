@@ -55,7 +55,7 @@ function SecureMessagesPage() {
   const rawSearch = useLocation({select:location=>location.searchStr});
   const canonicalThread = readNativeThreadSelector(rawSearch);
   if (nativeProductionDmBuild) {
-    // This audience can only open the canonical ordinary-DM thread and its
+    // Only the canonical private thread (DM or separately admitted group) and its
     // account device management after authoritative admission. No group/DM
     // pilot selector, Matrix inbox, ordinary thread alias or plaintext fallback.
     const ownerId=session.data?.user.id;

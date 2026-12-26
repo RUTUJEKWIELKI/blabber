@@ -2,6 +2,7 @@
 /// account, device, session or conversation deletion until private GC succeeds.
 /// No plaintext descriptor, filename, MIME, key, IV or storage URL is recorded.
 model NativeMlsMediaObject {
+  productionFileSlot NativeMlsProductionFileSlotV1?
   id String @id
   protocol Int @default(2)
   conversationId String
@@ -35,6 +36,7 @@ model NativeMlsMediaObject {
 /// Separate media action nonces. The same binding key must prove each exact
 /// canonical media action; possession of a reservation ID is not a capability.
 model NativeMlsMediaChallenge {
+  fileGrantTag String?
   id String @id
   protocol Int @default(2)
   ownerId String
@@ -49,4 +51,24 @@ model NativeMlsMediaChallenge {
   @@index([ownerId, expiresAt], map: "native_media_challenge_owner_idx")
   @@index([expiresAt], map: "native_media_challenge_expiry_idx")
   @@map("native_mls_media_challenge")
+}
+
+/// Account-level permission for encrypted private attachments, distinct from text.
+model NativeMlsProductionFileGrantV1 {
+  ownerId String @id
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  enabled Boolean
+  revision BigInt @default(1)
+  changedAt DateTime @default(now())
+  @@map("native_mls_production_file_grant_v1")
+}
+
+/// Bounded private bytes. A reserved slot is empty. Retirement removes the
+/// blob atomically, leaving the existing immutable metadata tombstone.
+model NativeMlsProductionFileSlotV1 {
+  id String @id
+  metadata NativeMlsMediaObject @relation(fields: [id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  fileGrantTag String
+  ciphertext Bytes?
+  @@map("native_mls_production_file_slot_v1")
 }

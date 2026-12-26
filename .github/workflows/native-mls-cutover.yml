@@ -19,6 +19,7 @@ on:
       - "scripts/native-mls-production-lifecycle.pg.test.mjs"
       - "scripts/native-mls-hosted-boundary.browser.test.mjs"
       - "scripts/native-mls-production-browser-boundary.browser.test.mjs"
+      - "scripts/native-mls-media-csp.browser.test.mjs"
       - "scripts/native-mls-preview-build.test.mjs"
       - "vercel.json"
       - "docs/third-party/native-mls/**"
@@ -120,7 +121,7 @@ jobs:
         run: |
           NATIVE_MLS_PLAYWRIGHT_MODULE="$PWD/node_modules/.pnpm/playwright@1.66.1/node_modules/playwright/index.mjs" \
           NATIVE_MLS_TYPESCRIPT_MODULE="$PWD/node_modules/.pnpm/typescript@6.0.3/node_modules/typescript/lib/typescript.js" \
-          node --test scripts/native-mls-production-browser-boundary.browser.test.mjs
+          node --test scripts/native-mls-production-browser-boundary.browser.test.mjs scripts/native-mls-media-csp.browser.test.mjs
       - name: Verify native cutover from ordinary Messages across real browsers
         if: matrix.mode == 'cutover'
         run: |

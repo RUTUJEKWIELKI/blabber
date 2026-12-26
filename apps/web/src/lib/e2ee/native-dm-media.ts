@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { exactNativeProductionOrigin } from "./native-preview-origin";
+import { nativeGroupMediaEnabled } from "./native-dm-config";
 import { NATIVE_ATTACHMENT_CONTENT_TYPE, type NativeAttachmentPort } from "./native-attachments";
 import { base64url, type DeviceHandle } from "./native-dm-device.mjs";
 export const NATIVE_DM_MEDIA_MAX_BYTES=3*1024*1024;
@@ -12,7 +14,7 @@ export type MediaScope={protocol?:2|3;conversationId:string;generation:number;gr
 type Delivery={id:string;receipt:string;seq:number};
 type Signer=Pick<DeviceHandle,"identity"|"signOperation">;
 
-/** Authenticated native v2 port. The only file bytes sent to the API are
+/** Authenticated native V2 loopback / V3 port. The only file bytes sent to the API are
  * ciphertext and its length/digest; filename, MIME, key, IV and descriptor
  * are never accepted as a transport argument. No storage URL or redirect. */
 export function nativeDmMediaPort(options:{device:Signer;scope:MediaScope;apiOrigin:()=>string;delivery?:Delivery}):NativeAttachmentPort {
@@ -21,10 +23,22 @@ export function nativeDmMediaPort(options:{device:Signer;scope:MediaScope;apiOri
   const PREFIX=`/api/secure-messages/mls/media-v${protocol}/`;
   const exactScope={generation:scope.generation,groupId:scope.groupId,rosterHash:scope.rosterHash,epoch:scope.epoch};
   const fixedOrigin=apiOrigin();
-  function active(signal?:AbortSignal){if(signal?.aborted||apiOrigin()!==fixedOrigin)invalid();}
+  const production=exactNativeProductionOrigin(fixedOrigin)!==null;
+  function loopback(raw:string) {
+    try {
+      const url=new URL(raw);
+      return url.origin===raw && ["http:","https:"].includes(url.protocol) && ["localhost","127.0.0.1","[::1]"].includes(url.hostname);
+    } catch { return false; }
+  }
+  function active(signal?:AbortSignal){
+    if(signal?.aborted||apiOrigin()!==fixedOrigin)invalid();
+    if(production) {
+      if(protocol!==3 || device.identity.origin!==fixedOrigin || !nativeGroupMediaEnabled())invalid();
+    } else if(!loopback(fixedOrigin)||!loopback(device.identity.origin))invalid();
+  }
   async function send(path:string,body:BodyInit,headers:Record<string,string>,signal?:AbortSignal){
     active(signal);
-    const response=await fetch(fixedOrigin+PREFIX+path,{method:"POST",body,headers,credentials:"include",cache:"no-store",redirect:"error",
+    const response=await fetch(fixedOrigin+PREFIX+path,{method:"POST",body,headers,credentials:production?"same-origin":"include",cache:"no-store",redirect:"error",referrerPolicy:"no-referrer",
       signal:AbortSignal.any([AbortSignal.timeout(20000),...(signal?[signal]:[])])});
     active(signal);
     if(!response.ok||response.redirected)invalid();

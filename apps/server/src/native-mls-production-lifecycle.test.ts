@@ -27,6 +27,19 @@ test("ordinary production lifecycle remains explicit, canonical and incompatible
   assert.equal(nativeMlsProductionPilotOrigin({...config,E2EE_NATIVE_MLS_PRODUCTION_PILOT:"true"},[origin],origin),undefined);
 });
 
+test("group and media production capability flags cannot widen an older hosted audience",()=>{
+  const cohort={...config,E2EE_NATIVE_MLS_PRODUCTION_DM_PILOT:"false",E2EE_NATIVE_MLS_PRODUCTION_PILOT:"true"};
+  for(const key of ["E2EE_NATIVE_MLS_PRODUCTION_GROUP_PILOT","E2EE_NATIVE_MLS_PRODUCTION_MEDIA_PILOT"]){
+    assert.equal(nativeMlsProductionPilotOrigin({...cohort,[key]:"false"},[origin],origin),origin);
+    for(const value of ["true","1","TRUE"])assert.equal(nativeMlsProductionPilotOrigin({...cohort,[key]:value},[origin],origin),undefined);
+    assert.equal(nativeMlsProductionDmOrigin({...config,[key]:"true"},[origin],origin),origin);
+    assert.equal(nativeMlsProductionDmOrigin({...config,[key]:"invalid"},[origin],origin),undefined);
+    assert.equal(nativeMlsProductionDmOrigin({...config,VERCEL_ENV:"preview",[key]:"true"},[origin],origin),undefined);
+  }
+  assert.equal(nativeMlsProductionDmOrigin({...config,E2EE_NATIVE_MLS_PRODUCTION_GROUP_PILOT:"true",
+    E2EE_NATIVE_MLS_PRODUCTION_MEDIA_PILOT:"true"},[origin],origin),origin);
+});
+
 test("explicit account and room consent uses authenticated current owner/session; read-only status never approves",async()=>{
   const app=Fastify();let transactions=0,stale=false,accountApproved=false,roomApproved=false,retired=false;
   const calls:{query:string,parameters:unknown[]}[]=[];
