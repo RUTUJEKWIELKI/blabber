@@ -16,6 +16,7 @@ import { NativeGroupPanel, NATIVE_GROUP_POLL_MS } from "./native-group-panel";
 const mock = vi.hoisted(() => ({
   nativeGroup: vi.fn(),
   cutoverEnabled: vi.fn(() => false),
+  productionDm: vi.fn(() => false),
   mediaEnabled: vi.fn(() => false),
   stepUp: vi.fn(),
   lease: vi.fn(),
@@ -28,6 +29,7 @@ vi.mock("@/lib/e2ee/native-attachments", async (original) => ({
 vi.mock("@/lib/e2ee/native-dm-config", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/e2ee/native-dm-config")>()),
   nativeGroupCutoverEnabled: mock.cutoverEnabled,
+  nativeProductionDmEnabled: mock.productionDm,
   nativeGroupMediaEnabled: mock.mediaEnabled,
 }));
 vi.mock("@/lib/step-up", () => ({ requestStepUp: mock.stepUp }));
@@ -92,6 +94,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   cache = new QueryClient();setCachedViewer(cache,owner);
   mock.cutoverEnabled.mockReturnValue(false);
+  mock.productionDm.mockReturnValue(false);
   mock.mediaEnabled.mockReturnValue(false);
   mock.eventHandler = undefined;
 });
@@ -706,4 +709,128 @@ it("discards a decrypted attachment completing during a viewer switch before sta
  await act(async()=>{setCachedViewer(cache,"different-owner");finish({...fixture,download:{name:"private fixture.txt",blob:new Blob(["private"])}});await pending;});
  expect(mock.lease).not.toHaveBeenCalled();expect(screen.queryByText("private fixture.txt")).not.toBeInTheDocument();
  expect(mock.nativeGroup).toHaveBeenCalledTimes(2);
+});
+
+it("never suggests a directory fingerprint as independent proof in a production DM", async () => {
+  mock.productionDm.mockReturnValue(true);
+  const base = snapshot("pending");
+  mock.nativeGroup.mockResolvedValue({
+    ...base,
+    status: { ...base.status, eligibleMembers: eligibleMembers.slice(0, 2), roster: [self, peer] },
+    peers: [{ record: peer, fingerprint: fp }],
+  });
+  render(<NativeGroupPanel ownerId={owner} conversationId={conversation} />);
+  fireEvent.click(screen.getByRole("button", { name: "Check device and refresh" }));
+  expect(await screen.findByRole("button", { name: "Copy fingerprint" })).toBeVisible();
+  expect(screen.getByLabelText("Your device fingerprint")).toHaveValue(base.fingerprint);
+  expect(screen.getByRole("textbox", { name: nativeGroupCopy("en").verify + ": " + peer.deviceId })).toHaveValue("");
+  expect(screen.queryByDisplayValue(fp)).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Agree to this encrypted test conversation" })).toBeDisabled();
+  expect(mock.nativeGroup.mock.calls.every(([, , a]) => a.kind === "refresh")).toBe(true);
+});
+
+it("discloses asynchronous setup deadlines only for a new eligible request or a signed asynchronous generation", async () => {
+  mock.productionDm.mockReturnValue(true);
+  const base = snapshot();
+  mock.nativeGroup.mockResolvedValueOnce({ ...base, status: { ...base.status, asyncSetupAvailable: true } });
+  const {unmount} = render(<NativeGroupPanel ownerId={owner} conversationId={conversation} />);
+  fireEvent.click(screen.getByRole("button", { name: "Check device and refresh" }));
+  expect(await screen.findByText(/up to 7 days.*up to 24 hours/)).toBeVisible();
+  expect(screen.queryByText(/signed approval to close ordinary sending/)).toBeNull();
+  unmount();
+  const older = snapshot("pending");
+  mock.nativeGroup.mockResolvedValueOnce({ ...older, status: { ...older.status, asyncSetupAvailable: true } });
+  render(<NativeGroupPanel ownerId={owner} conversationId={conversation} />);
+  fireEvent.click(screen.getByRole("button", { name: "Check device and refresh" }));
+  await screen.findByRole("button", { name: "Copy fingerprint" });
+  expect(screen.queryByText(/up to 7 days/)).toBeNull();
+});
+
+it.each([true, false])("binds the signed 24-hour disclosure to its checkbox, not generic availability (async-v1=%s)", async (asyncGeneration) => {
+  mock.productionDm.mockReturnValue(true);
+  mock.cutoverEnabled.mockReturnValue(true);
+  mock.nativeGroup.mockResolvedValue(activeSnapshot({}, { asyncSetupAvailable: true, ...(asyncGeneration ? { asyncSetup: "async-v1" } : {}) }));
+  render(<NativeGroupPanel ownerId={owner} conversationId={conversation} />);
+  fireEvent.click(screen.getByRole("button", { name: "Check device and refresh" }));
+  const checkbox = await screen.findByRole("checkbox", { name: "I understand that ordinary sending cannot be reopened." });
+  expect(checkbox).not.toBeChecked();
+  expect(screen.getByRole("button", { name: "Approve closing ordinary messages" })).toBeDisabled();
+  if (asyncGeneration) expect(checkbox).toHaveAccessibleDescription(/signed approval.*up to 24 hours/);
+  else expect(screen.queryByText(/signed approval.*up to 24 hours/)).toBeNull();
+});
+
+describe("asynchronous setup progress in production DMs", () => {
+  function pendingProgress(extra: Record<string, unknown> = {}) {
+    const base = snapshot("pending");
+    return {
+      ...base,
+      status: {
+        ...base.status,
+        asyncSetup: "async-v1",
+        eligibleMembers: eligibleMembers.slice(0, 2),
+        roster: [self, peer],
+        coordinatorDeviceId: self.deviceId,
+        consentedDeviceIds: [self.deviceId],
+        confirmedDeviceIds: [],
+        publishedDeviceIds: [],
+        hasPackage: false,
+        plaintextWritesClosed: false,
+        ...extra,
+      },
+    };
+  }
+  async function mountProgress(status: Record<string, unknown> = {}) {
+    mock.productionDm.mockReturnValue(true);
+    mock.nativeGroup.mockResolvedValue(pendingProgress(status));
+    render(<NativeGroupPanel ownerId={owner} conversationId={conversation} />);
+    fireEvent.click(screen.getByRole("button", { name: "Check device and refresh" }));
+    return await screen.findByRole("status", {name: "Setup progress"});
+  }
+  function count(label: string) {
+    return screen.getByText(label).nextElementSibling;
+  }
+  it("reports selected-device setup counts without displaying recipient presence or treating progress as encryption readiness", async () => {
+    await mountProgress();
+    expect(count("Signed consents recorded")).toHaveTextContent("1/2");
+    expect(count("Public key packages deposited")).toHaveTextContent("0/1");
+    expect(count("Group confirmations recorded")).toHaveTextContent("0/2");
+    expect(screen.getByText(/leave and return at different times/)).toHaveTextContent(/do not prove device trust or that encryption is ready/);
+    expect(screen.queryByText("A key package has expired.", {exact: false})).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", {name: "Send"})).not.toBeInTheDocument();
+    expect(mock.nativeGroup.mock.calls.every(([, , action]) => action.kind === "refresh")).toBe(true);
+  });
+
+  it("warns when every expected package is deposited but no longer live, and leaves restart explicit", async () => {
+    await mountProgress({
+      consentedDeviceIds: [self.deviceId, peer.deviceId],
+      publishedDeviceIds: [peer.deviceId],
+    });
+    expect(count("Signed consents recorded")).toHaveTextContent("2/2");
+    expect(count("Public key packages deposited")).toHaveTextContent("1/1");
+    expect(screen.getByText(/A key package has expired/)).toHaveTextContent(/cannot be renewed.*Restart setup explicitly/);
+    expect(mock.nativeGroup.mock.calls.every(([, , action]) => action.kind === "refresh")).toBe(true);
+  });
+
+  it("does not claim expiration when a deposited package is still live", async () => {
+    await mountProgress({
+      consentedDeviceIds: [self.deviceId, peer.deviceId],
+      publishedDeviceIds: [peer.deviceId],
+      hasPackage: true,
+    });
+    expect(count("Public key packages deposited")).toHaveTextContent("1/1");
+    expect(screen.queryByText(/A key package has expired/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", {name: "Send"})).not.toBeInTheDocument();
+  });
+
+  it("reports quarantined group confirmations without mistaking consumed packages for expired packages", async () => {
+    await mountProgress({
+      state: "quarantined",
+      consentedDeviceIds: [self.deviceId, peer.deviceId],
+      publishedDeviceIds: [peer.deviceId],
+      confirmedDeviceIds: [peer.deviceId],
+    });
+    expect(count("Group confirmations recorded")).toHaveTextContent("1/2");
+    expect(screen.queryByText(/A key package has expired/)).not.toBeInTheDocument();
+    expect(mock.nativeGroup.mock.calls.every(([, , action]) => action.kind === "refresh")).toBe(true);
+  });
 });

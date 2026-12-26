@@ -94,6 +94,22 @@ describe("V3 group journal scope isolation", () => {
     await journal.ready("send", JSON.stringify(current), receipt);
     expect(journal.pendingOutbox?.payload).toBe(JSON.stringify(current));
   });
+  it("persists only a canonical async V3 KeyPackage deadline and never attaches it to messages", async () => {
+    const db = new Memory(), journal = await DurableDmJournal.open(db, scope, true);
+    const receipt = await journal.begin("publishPackage");
+    const {receipt: _, ...base} = payload(scope, receipt);
+    const signed = {...base, signature: Buffer.alloc(64, 42).toString("base64url")};
+    const deadline = "2026-12-27T01:00:00.000Z";
+    await expect(journal.ready("publishPackage", JSON.stringify({...signed, packageExpiresAt:"tomorrow"}), receipt)).rejects.toThrow();
+    await journal.ready("publishPackage", JSON.stringify({...signed, packageExpiresAt:deadline}), receipt);
+    expect((await DurableDmJournal.open(db, scope, false)).pendingOutbox?.payload).toBe(JSON.stringify({...signed,packageExpiresAt:deadline}));
+    const v2 = await DurableDmJournal.open(db, {...scope,protocol:2}, true);
+    const priorReceipt = await v2.begin("publishPackage");
+    await expect(v2.ready("publishPackage", JSON.stringify({...signed,packageExpiresAt:deadline}),priorReceipt)).rejects.toThrow();
+    const message = await DurableDmJournal.open(db, next, true);
+    const sendReceipt = await message.begin("send");
+    await expect(message.ready("send", JSON.stringify({...payload(next,sendReceipt),packageExpiresAt:deadline}),sendReceipt)).rejects.toThrow();
+  });
   it("binds one V3 opaque media reference to the encrypted descriptor cache and exact receipt, never V2 or successor state",async()=>{
     const db=new Memory(),journal=await DurableDmJournal.open(db,scope,true),receipt=await journal.begin("send");
     const id=Buffer.alloc(32,12).toString("base64url"),other=Buffer.alloc(32,13).toString("base64url");

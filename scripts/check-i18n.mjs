@@ -118,6 +118,7 @@ const ALLOWLIST = new Map([
   ["SELECT public.incommon_native_production_withdraw_dm_consent( , , ) AS changed", "parameterized PostgreSQL production DM consent/ACL capability query; not rendered copy"],
   ["SELECT public.incommon_native_production_record_account_consent( , ) AS changed", "parameterized PostgreSQL production DM consent/ACL capability query; not rendered copy"],
   ["SELECT public.incommon_native_production_withdraw_account_consent( , ) AS changed", "parameterized PostgreSQL production DM consent/ACL capability query; not rendered copy"],
+  ["SELECT set_config('incommon.ordinary_dm_async_session_id', ,true)", "parameterized transaction-local SQL session binding for ordinary DM async admission; not rendered copy"],
   // API enum values; only their labels are translated (docs/i18n.md).
   ["Hate speech", "report-reason enum value"],
   ["Prefer not to say", "gender enum value"],

@@ -20,9 +20,10 @@ assert.equal(env.VITE_E2EE_NATIVE_MLS_GROUP_PILOT,"true");
 assert.equal(env.E2EE_NATIVE_MLS_CUTOVER_PILOT,"true");
 assert.equal(env.VITE_E2EE_NATIVE_MLS_CUTOVER_PILOT,"true");
 assert.equal(env.E2EE_MATRIX_CONVERSATION_CUTOVER_ENABLED,"false");
-assert.equal(env.E2EE_NATIVE_MLS_GROUP_MEDIA_PILOT,"true");
-assert.equal(env.VITE_E2EE_NATIVE_MLS_GROUP_MEDIA_PILOT,"true");
-assert.equal(env.S3_ENDPOINT,"http://127.0.0.1:38349");
+const textOnly=env.NATIVE_MLS_LOCAL_DM_CUTOVER_ONLY==="1";
+assert.equal(env.E2EE_NATIVE_MLS_GROUP_MEDIA_PILOT,textOnly?"false":"true");
+assert.equal(env.VITE_E2EE_NATIVE_MLS_GROUP_MEDIA_PILOT,textOnly?"false":"true");
+assert.equal(env.S3_ENDPOINT,textOnly?undefined:"http://127.0.0.1:38349");
 const api = new URL(env.BETTER_AUTH_URL).origin, web = new URL(env.CORS_ORIGIN).origin, dbUrl = new URL(env.DATABASE_URL);
 for(const value of [api,web,dbUrl]) assert.ok(["localhost","127.0.0.1"].includes(new URL(value).hostname));
 assert.equal(env.E2EE_NATIVE_MLS_WEB_ORIGIN,web);
@@ -33,10 +34,11 @@ const db = createPrismaClient({DATABASE_URL:env.DATABASE_URL});
 const browser = await chromium.launch({headless:true,...(env.NATIVE_MLS_CHROMIUM_PATH?{executablePath:env.NATIVE_MLS_CHROMIUM_PATH}:{}),args:["--disable-gpu","--disable-dev-shm-usage","--no-sandbox"]});
 const suffix=randomBytes(4).toString("hex");
 const firstText="Native MLS first synthetic message "+suffix, secondText="Native MLS encrypted reply "+suffix;
+const queuedText="Native MLS second queued synthetic message "+suffix;
 const successorText="Native MLS successor message "+suffix, successorReply="Native MLS successor reply "+suffix;
 const removedAttempt="Removed member must never send this "+suffix;
 const attachments=[{name:"Native private file "+suffix+".txt",body:"Native first private attachment "+suffix},{name:"Native successor file "+suffix+".txt",body:"Native successor private attachment "+suffix}];
-const canaries=[firstText,secondText,successorText,successorReply,removedAttempt,...attachments.flatMap(file=>[file.name,file.body])];
+const canaries=[firstText,queuedText,secondText,successorText,successorReply,removedAttempt,...attachments.flatMap(file=>[file.name,file.body])];
 const uploadKinds=[];
 const unexpected=[];
 const requests=[];
@@ -48,7 +50,7 @@ const groupName="Disposable canonical encrypted group";
 const password="Disposable-native-browser-test1234";
 async function makeAccount(label,mobile=false) {
   const context=await browser.newContext({serviceWorkers:"block",locale:"en-US",viewport:mobile?{width:390,height:844}:{width:1280,height:900},...(mobile?{isMobile:true,hasTouch:true}:{})});
-  await context.addInitScript(()=>{localStorage.setItem("incommon:language","en");localStorage.setItem("vite-ui-theme","light");localStorage.setItem("incommon:beta7-tour",JSON.stringify({step:0,dismissed:true,completed:true}));});
+  await context.addInitScript(origin=>{if(location.origin!==origin)return;localStorage.setItem("incommon:language","en");localStorage.setItem("vite-ui-theme","light");localStorage.setItem("incommon:beta7-tour",JSON.stringify({step:0,dismissed:true,completed:true}));},web);
   const deviceRequests=[];
   await context.route("**/*",route=>{
     const url=new URL(route.request().url());
@@ -61,15 +63,15 @@ async function makeAccount(label,mobile=false) {
     }
     return route.continue();
   });
-  const page=await context.newPage();
-  page.on("pageerror",error=>console.log("browser application error",String(error.message).slice(0,200)));
-  page.on("response",async response=>{
+  context.on("page",tab=>tab.on("pageerror",error=>console.log("browser application error",String(error.message).slice(0,200))));
+  context.on("response",async response=>{
     const url=new URL(response.url());if(url.origin!==api||!url.pathname.startsWith("/api/secure-messages/mls/"))return;
     if(response.status()>=400){
       const item={path:url.pathname,status:response.status(),code:"unknown"};statuses.push(item);
       try{const body=await response.json();if(typeof body.error==="string"&&/^[a-z0-9_]{1,48}$/.test(body.error))item.code=body.error;}catch{/* No response body details in the fixture log. */}
     }
   });
+  const page=await context.newPage();
   await page.goto(web+"/register");
   await page.getByLabel("Name",{exact:true}).fill("Native "+label);
   await page.getByLabel("Username",{exact:true}).fill(label+"_"+suffix);
@@ -177,6 +179,23 @@ async function openCanonical(account,conversationId,title=groupName){
   await account.page.goto(web+"/messages/"+conversationId);
   await expect(account.page).toHaveURL(web+"/messages/"+conversationId);
   await expect(account.page.getByRole("heading",{name:title,exact:true})).toBeVisible({timeout:30000});
+}
+// Drop the entire renderer (including timers/worker locks) and disconnect its
+// context. Preserve origin storage in that context, as on a returning device.
+// Reading two clients in different tabs while both stay online is not an
+// offline delivery test.
+async function disconnectDevice(account){
+  await account.context.setOffline(true);
+  for(const tab of account.context.pages())await tab.close();
+  assert.equal(account.context.pages().length,0,"offline peer has no running app tab");
+}
+async function reconnectDevice(account,conversationId,closed=false){
+  assert.equal(account.context.pages().length,0);
+  await account.context.setOffline(false);
+  account.page=await account.context.newPage();
+  await account.page.goto(web+"/messages/"+conversationId);
+  if(closed)await expect(account.page.locator("[data-native-closed-thread=true]")).toBeVisible({timeout:30000});
+  await openNative(account);
 }
 async function isFenced(conversationId){return (await db.conversation.findUniqueOrThrow({where:{id:conversationId},select:{plaintextWritesClosed:true}})).plaintextWritesClosed;}
 async function cutoverApproval(account){
@@ -309,18 +328,58 @@ async function runDmLifecycle(){
     await expect(field(region,writeName)).toHaveCount(0);
   }
   assert.notEqual(a.fingerprint,b.fingerprint);
+  // The fingerprints above stand in for an independent exchange that need
+  // not be simultaneous. Request, each consent and cutover stay explicit.
+  // After that point, only *one* application peer is online at a time.
+  await disconnectDevice(b);
   await refresh(a);await selectRoster(a,peers);await approve(a,requestName,peers);
-  await refresh(b);await approve(b,agreeName,peers);await approve(a,agreeName,peers);await waitReady(peers);
-  // A verified experimental group and partial one-device approval must not
-  // be confused with ordinary Messages encryption.
+  const generation=await db.nativeMlsV3Generation.findUniqueOrThrow({where:{conversationId_generation:{conversationId,generation:1}},select:{createdAt:true,expiresAt:true,requestPayload:true}});
+  assert.equal(JSON.parse(generation.requestPayload).asyncSetup,"async-v1");
+  const day=24*60*60*1000;
+  assert.equal(generation.expiresAt-generation.createdAt,7*day,"only the signed async generation gets the seven-day setup window");
+  assert.equal(await db.nativeMlsV3Approval.count({where:{conversationId,action:"consent"}}),0,"the request itself is not a device consent");
+  assert.equal(await db.nativeMlsV3Package.count({where:{conversationId}}),0);
   assert.equal(await isFenced(conversationId),false);
-  await refresh(a);await cutoverApproval(a);
+
+  await disconnectDevice(a);await reconnectDevice(b,conversationId);
+  // Opening the thread alone does not accept or pin keys on the user's behalf.
+  await refresh(b);
+  assert.equal(await db.nativeMlsV3Approval.count({where:{conversationId,action:"consent"}}),0);
+  await approve(b,agreeName,peers);
+  // A responder who explicitly pinned the peer can leave now. Their key
+  // package persists without prematurely creating a group or claiming any key.
+  const offered=await db.nativeMlsV3Package.findFirstOrThrow({where:{conversationId,deviceId:b.deviceId,claimedAt:null},select:{expiresAt:true}});
+  const remaining=offered.expiresAt.getTime()-Date.now();
+  assert.ok(remaining>23*60*60*1000&&remaining<=day,"relay enforces the signed, bounded offline offer deadline");
+  assert.equal(await db.nativeMlsV3Approval.count({where:{conversationId,action:"consent"}}),1);
+  assert.equal(await db.nativeMlsV3Envelope.count({where:{conversationId}}),0);
+  assert.equal(await isFenced(conversationId),false);
+  console.log("Recipient independently verified and published the scoped key package without the requester online.");
+  await disconnectDevice(b);await reconnectDevice(a,conversationId);
+  // A's returning page cannot silently approve itself or consume that key.
+  await refresh(a);
+  assert.equal(await db.nativeMlsV3Package.count({where:{conversationId,claimedAt:null}}),1);
+  assert.equal(await db.nativeMlsV3Envelope.count({where:{conversationId}}),0);
+  await approve(a,agreeName,peers);
+  await expect.poll(()=>db.nativeMlsV3Approval.count({where:{conversationId,deviceId:a.deviceId,action:"confirm"}}),{timeout:90000}).toBe(1);
+  assert.equal(await db.nativeMlsV3Envelope.count({where:{conversationId,kind:"commit"}}),1);
+  assert.equal(await db.nativeMlsV3Package.count({where:{conversationId,claimedAt:{not:null}}}),1);
+  await disconnectDevice(a);await reconnectDevice(b,conversationId);await refresh(b);
+  await expect(field(nativeRegion(b.page),writeName)).toBeVisible({timeout:90000});
   assert.equal(await isFenced(conversationId),false);
   const stillLegacy=await trpc(b,"chat.sendMessage",{conversationId,content:"Synthetic ordinary message before final consent"});
   const before=await trpc(b,"chat.getConversation",{conversationId},true);
   assert.equal(before.transport,"legacy");assert.equal(before.plaintextWritesClosed,false);
-  await refresh(b);await cutoverApproval(b);
+  await cutoverApproval(b);
+  assert.equal(await isFenced(conversationId),false);
+  const [vote]=await db.nativeMlsCutoverApproval.findMany({where:{conversationId,invalidatedAt:null},select:{payload:true,approvedAt:true,expiresAt:true}});
+  assert.equal(JSON.parse(vote.payload).approvalWindow,"24h");
+  assert.equal(vote.expiresAt-vote.approvedAt,day,"a live longer session does not enlarge the signed cutover window");
+  console.log("Welcome/confirm passed in separate visits; one explicit vote does not close ordinary sending.");
+  await disconnectDevice(b);await reconnectDevice(a,conversationId);await refresh(a);
+  await cutoverApproval(a);
   await expect.poll(()=>isFenced(conversationId),{timeout:30000}).toBe(true);
+  await reconnectDevice(b,conversationId,true);
   // Stop new admission WITHOUT stopping the physical room's lifecycle. The
   // actual local V3/browser send path below must remain available, and the
   // separate production capability must continue to authorize this room.
@@ -354,12 +413,39 @@ async function runDmLifecycle(){
     await expectClosed(account,"chat.sendMessage",{conversationId,content:bypassText,replyToId:stillLegacy.id});
     await expectClosed(account,"upload.createPresignedUpload",{purpose:"chat",conversationId,contentType:"image/png",size:64});
   }
-  await send(a,firstText);await refresh(b);await expect(nativeRegion(b.page).getByText(firstText,{exact:true})).toBeVisible();
-  await send(b,secondText);await refresh(a);await expect(nativeRegion(a.page).getByText(secondText,{exact:true})).toBeVisible();
+  await disconnectDevice(b);
+  const committedCount=await db.nativeMlsV3Envelope.count({where:{conversationId,kind:"application"}});
+  await send(a,firstText);await send(a,queuedText);
+  assert.equal(b.context.pages().length,0);
+  const backlog=await db.nativeMlsV3Envelope.findMany({where:{conversationId,kind:"application"},orderBy:{seq:"asc"},select:{seq:true,bytes:true,receipt:true}});
+  assert.equal(backlog.length,committedCount+2,"both messages are stored while the recipient is disconnected");
+  const pending=backlog.slice(-2);
+  assert.equal(pending[1].seq,pending[0].seq+1);
+  assert.notEqual(pending[0].receipt,pending[1].receipt);
+  for(const row of pending)assert.ok(!canaries.some(text=>Buffer.from(row.bytes,"base64url").includes(Buffer.from(text))),"server stores opaque bytes");
+  assert.equal(await db.message.count({where:{conversationId}}),2,"no plaintext fallback while the peer is away");
+
+  await disconnectDevice(a);await reconnectDevice(b,conversationId,true);
+  // The sender is now offline. A fresh renderer must replay from storage with
+  // the recipient's own persisted device, not from either open page's memory.
+  const received=nativeRegion(b.page);
+  await expect(received.getByText(firstText,{exact:true})).toBeVisible({timeout:60000});
+  await expect(received.getByText(queuedText,{exact:true})).toBeVisible({timeout:60000});
+  const firstBubble=received.getByText(firstText,{exact:true}),nextBubble=received.getByText(queuedText,{exact:true});
+  await expect(firstBubble).toHaveCount(1);await expect(nextBubble).toHaveCount(1);
+  assert.ok((await firstBubble.boundingBox()).y<(await nextBubble.boundingBox()).y,"replayed messages follow envelope sequence");
+  await send(b,secondText);
   await b.page.reload();await openNative(b);await refresh(b);
-  await expect(nativeRegion(b.page).getByText(firstText,{exact:true})).toBeVisible();
-  await expect(nativeRegion(b.page).getByText(secondText,{exact:true})).toBeVisible();
+  for(const text of [firstText,queuedText,secondText])await expect(nativeRegion(b.page).getByText(text,{exact:true})).toHaveCount(1);
+  await reconnectDevice(a,conversationId,true);
+  await expect(nativeRegion(a.page).getByText(secondText,{exact:true})).toBeVisible({timeout:60000});
   const head=await db.nativeMlsV3Generation.findUniqueOrThrow({where:{conversationId_generation:{conversationId,generation:1}},select:{generation:true,groupId:true,rosterHash:true}});
+  // Age the disposable challenge without waiting out production wall-clock
+  // expiry. This cannot produce a new signature or authorize an account.
+  const expired=await prepareOldRead(b,conversationId,head);
+  const past=new Date(Date.now()-60000);
+  await db.nativeMlsV3Challenge.update({where:{id:expired.challengeId},data:{createdAt:new Date(past.getTime()-120000),expiresAt:past}});
+  assert.equal(await executeOldRead(b,expired),409,"expired read challenge is denied on reconnect");
   const held=await prepareOldRead(b,conversationId,head);
   const foreign=await outsider.page.evaluate(async ({api,proof,ownerId})=>(await fetch(api+"/api/secure-messages/mls/conversation-v3/execute",{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify({...proof,expectedOwnerId:ownerId})})).status,{api,proof:held,ownerId:outsider.ownerId});
   assert.ok([403,404,409].includes(foreign),"unrelated account cannot consume another device's proof");
@@ -375,7 +461,7 @@ async function runDmLifecycle(){
   await expectClosed(a,"chat.sendMessage",{conversationId,content:bypassText});
   assert.equal(await db.message.count({where:{conversationId}}),2);
   const events=await db.nativeMlsV3Envelope.findMany({where:{conversationId},select:{bytes:true,welcome:true,kind:true}});
-  assert.equal(events.filter(x=>x.kind==="application").length,2);
+  assert.equal(events.filter(x=>x.kind==="application").length,3);
   for(const event of events)for(const opaque of [event.bytes,event.welcome].filter(Boolean))
     assert.ok(!canaries.some(text=>Buffer.from(opaque,"base64url").includes(Buffer.from(text))),"server stores opaque encrypted envelopes");
   assert.equal((await trpc(a,"chat.getConversation",{conversationId:sibling},true)).transport,"legacy");
@@ -404,7 +490,7 @@ async function runDmLifecycle(){
   assert.match(logPath,/^\/tmp\/incommon-native-mls-fixture\.[A-Za-z0-9]+\/api\.log$/);
   const log=await readFile(logPath);
   assert.ok(!canaries.some(text=>log.includes(Buffer.from(text))),"encrypted text is absent from API logs");
-  console.log("Local existing ordinary DM lifecycle passed: real verified text, separate legacy history, unanimous closure, direct/replay writer denial, outsider and revoked-device proof denial, stopped enrollment and withdrawn account consent preserving the converted DM, permanent retirement on leave/rejoin, and unaffected ordinary sibling.");
+  console.log("Local existing ordinary DM lifecycle passed: non-overlapping device setup and key checks, ordered ciphertext delivery to closed tabs in both directions, persistent replay, expired challenge rejection, separate legacy history, unanimous closure, direct/replay writer denial, outsider and revoked-device proof denial, stopped enrollment and withdrawn account consent preserving the converted DM, permanent retirement on leave/rejoin, and unaffected ordinary sibling.");
 }
 
 try {

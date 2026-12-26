@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   CUTOVER_APPROVAL_MS,
+  ASYNC_CUTOVER_APPROVAL_MS,
   CutoverLedger,
   type CutoverRecord,
   type CutoverStore,
@@ -75,6 +76,20 @@ describe("explicit native cutover approval ledger", () => {
     );
     expect(fresh.receipt).toBe(other);
     expect(reload.expired).toBe(false);
+  });
+  it("persists only an explicitly longer signed asynchronous closure vote", async () => {
+    const store = new Memory();
+    let ledger = await open(store);
+    const vote = await ledger.begin(head, tag, receipt, now, "24h");
+    ledger = await open(store);
+    await ledger.observe(null, head, null, now + CUTOVER_APPROVAL_MS + 1);
+    expect(ledger.pending).toEqual(vote);
+    await ledger.observe(null, head, null, now + ASYNC_CUTOVER_APPROVAL_MS);
+    expect(ledger.pending).toBeNull();
+    expect(ledger.expired).toBe(true);
+    const fresh = await open(new Memory());
+    await fresh.begin(head, tag, receipt, now, "24h");
+    await expect(fresh.observe(null, head, {...vote, approvalWindow:undefined}, now+1)).rejects.toThrow();
   });
   it("retires an old intent when the exact MLS generation changes", async () => {
     const ledger = await open(new Memory());

@@ -8,6 +8,7 @@ import type {
 } from "./native-dm-generation";
 import type { GroupGenerationState, GroupGenerationStore } from "./native-group-generation";
 import type { CutoverRecord, CutoverStore } from "./native-cutover-ledger";
+import { canonicalPolicyTime } from "./native-legacy-policy";
 export type Scope = {
   protocol?: 2 | 3;
   ownerId: string;
@@ -323,6 +324,12 @@ function checkedPayload(
         : ["generation", "receipt", "bytes"];
   const keys =
     scope.protocol ? [...baseKeys, "groupId", "rosterHash"] : baseKeys;
+  if (Object.hasOwn(fields, "packageExpiresAt")) {
+    fail(scope.protocol === 3 && action === "publishPackage" &&
+      typeof fields.packageExpiresAt === "string" && canonicalPolicyTime(fields.packageExpiresAt),
+      "NATIVE_OUTBOX_PACKAGE_DEADLINE_INVALID");
+    keys.push("packageExpiresAt");
+  }
   const attachmentIds = fields.attachmentIds;
   if (Object.hasOwn(fields, "attachmentIds")) {
     fail((scope.protocol === 2 || scope.protocol === 3) && action === "send" && Array.isArray(attachmentIds) && attachmentIds.length === 1 && canonicalBase64url(attachmentIds[0],32,32), "NATIVE_OUTBOX_ATTACHMENT_INVALID");

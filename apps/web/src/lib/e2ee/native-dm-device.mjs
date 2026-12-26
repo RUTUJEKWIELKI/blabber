@@ -13,6 +13,8 @@ const ecdsa = { name: "ECDSA", hash: "SHA-256" };
 // Wire 12's UniFFI Duration FFI accepts milliseconds, not seconds.
 // The relay has its own shorter admission TTL; the SDK still enforces the signed lifetime.
 export const NATIVE_KEY_PACKAGE_LIFETIME_MS = 60 * 60 * 1000;
+// The production DM relay accepts a shorter, independently bounded lifetime.
+export const NATIVE_ASYNC_KEY_PACKAGE_LIFETIME_MS = 48 * 60 * 60 * 1000;
 const historyDisabled = {
   async sendCommitBundle() {
     throw Error("Commit transport not configured");
@@ -520,11 +522,12 @@ async function withNativeDeviceInternal(
               ensureOpen();
               return signScopedOperation(record, offer, action, conversationId, payloadDigest, protocol);
             },
-            async signKeyPackage(scope) {
+            async signKeyPackage(scope, asyncSetup) {
               ensureOpen();
+              requireThat(asyncSetup === undefined || (asyncSetup === "async-v1" && scope?.protocol === 3), "Unsupported MLS KeyPackage lifetime");
               // bounded package lifetime; no history-shared clients.
               const kp = await handle.engine.transaction((ctx) =>
-                ctx.generateKeyPackage(handle.credential, NATIVE_KEY_PACKAGE_LIFETIME_MS),
+                ctx.generateKeyPackage(handle.credential, asyncSetup === "async-v1" ? NATIVE_ASYNC_KEY_PACKAGE_LIFETIME_MS : NATIVE_KEY_PACKAGE_LIFETIME_MS),
               );
               const ref = await kp.ref();
               requireThat(

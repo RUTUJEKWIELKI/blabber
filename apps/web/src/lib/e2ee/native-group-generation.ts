@@ -18,6 +18,7 @@ import {
 export const MAX_NATIVE_GROUP_DEVICES = 8;
 export const MAX_WIDE_GROUP_DEVICES = 16;
 export type NativeGroupCapacityTier = "wide16";
+export type NativeAsyncSetup = "async-v1";
 export function capacityForSelection(ownerCount: number, deviceCount: number): NativeGroupCapacityTier | undefined {
   if (!Number.isSafeInteger(ownerCount) || !Number.isSafeInteger(deviceCount) ||
       ownerCount < 2 || ownerCount > 8 || deviceCount < ownerCount || deviceCount > ownerCount * 2)
@@ -26,6 +27,7 @@ export function capacityForSelection(ownerCount: number, deviceCount: number): N
 }
 const selectionLimit = (tier?: NativeGroupCapacityTier) => tier === "wide16" ? MAX_WIDE_GROUP_DEVICES : MAX_NATIVE_GROUP_DEVICES;
 export type GroupGenerationRequest = {
+  asyncSetup?: NativeAsyncSetup;
   capacityTier?: NativeGroupCapacityTier;
   selectedDeviceIds: string[];
   receipt: string;
@@ -33,6 +35,7 @@ export type GroupGenerationRequest = {
   nativeRequiredLegacyPolicy?: NativeRequiredLegacyPolicy;
 };
 export type GroupGenerationObservation = {
+  asyncSetup?: NativeAsyncSetup;
   capacityTier?: NativeGroupCapacityTier;
   restartFrom: GenerationHead | null;
   previous: GenerationHead | null;
@@ -50,6 +53,7 @@ const rank: Record<GroupGenerationObservation["state"], Rank> = {
   invalidated: 4,
 };
 export type GroupGenerationState = {
+  asyncSetup?: NativeAsyncSetup;
   capacityTier?: NativeGroupCapacityTier;
   version: 1;
   key: string;
@@ -166,6 +170,7 @@ export class GroupGenerationLedger {
     fail(
       existing.version === 1 &&
         (existing.capacityTier === undefined || existing.capacityTier === "wide16") &&
+        (existing.asyncSetup === undefined || (existing.asyncSetup === "async-v1" && !existing.capacityTier)) &&
         existing.key === key &&
         validHead(existing.head) &&
         validHead(existing.previous) &&
@@ -184,6 +189,7 @@ export class GroupGenerationLedger {
         (!existing.pending ||
           (validSelection(existing.pending.selectedDeviceIds, deviceId, existing.pending.capacityTier) &&
             (!existing.pending.capacityTier || !!existing.pending.nativeRequiredLegacyPolicy) &&
+            (existing.pending.asyncSetup === undefined || (existing.pending.asyncSetup === "async-v1" && !existing.pending.capacityTier && !existing.pending.nativeRequiredLegacyPolicy)) &&
             validReceipt(existing.pending.receipt) &&
             validHead(existing.pending.previous) &&
             (existing.pending.nativeRequiredLegacyPolicy === undefined ||
@@ -238,6 +244,7 @@ export class GroupGenerationLedger {
       !validHead(previous) ||
       nextRank === undefined ||
       (value.capacityTier !== undefined && (value.capacityTier !== "wide16" || !selected)) ||
+      (value.asyncSetup !== undefined && (value.asyncSetup !== "async-v1" || !selected || value.capacityTier !== undefined)) ||
       (selected
         ? !receipt ||
           !validReceipt(receipt) ||
@@ -260,7 +267,7 @@ export class GroupGenerationLedger {
       if (
         !sameGeneration(previous, this.state.previous) ||
         nextRank < this.state.rank ||
-        (selected && this.state.receipt !== null && value.capacityTier !== this.state.capacityTier) ||
+        (selected && this.state.receipt !== null && (value.capacityTier !== this.state.capacityTier || value.asyncSetup !== this.state.asyncSetup)) ||
         (receipt !== null &&
           this.state.receipt !== null &&
           receipt !== this.state.receipt) ||
@@ -274,6 +281,7 @@ export class GroupGenerationLedger {
           ...this.state,
           rank: nextRank,
           ...(selected && value.capacityTier ? { capacityTier: value.capacityTier } : {}),
+          ...(selected && value.asyncSetup ? { asyncSetup: value.asyncSetup } : {}),
           receipt: receipt ?? this.state.receipt,
           coordinator: coordinator ?? this.state.coordinator,
         });
@@ -305,6 +313,7 @@ export class GroupGenerationLedger {
       (!sameGeneration(previous, intent.previous) ||
         value.coordinatorDeviceId !== this.deviceId ||
         value.capacityTier !== intent.capacityTier ||
+        value.asyncSetup !== intent.asyncSetup ||
         !sameSelection(
           value.roster.map((r) => r.deviceId).sort(),
           intent.selectedDeviceIds,
@@ -315,6 +324,7 @@ export class GroupGenerationLedger {
       ...this.state,
       head: copy(head),
       capacityTier: value.capacityTier,
+      asyncSetup: value.asyncSetup,
       previous: copy(previous),
       rank: nextRank,
       receipt,
@@ -352,6 +362,7 @@ export class GroupGenerationLedger {
     receipt: string = crypto.randomUUID(),
     policy?: NativeRequiredLegacyPolicy,
     capacityTier?: NativeGroupCapacityTier,
+    asyncSetup?: NativeAsyncSetup,
   ) {
     fail(
       !this.state.blocked &&
@@ -361,6 +372,7 @@ export class GroupGenerationLedger {
         (expected?.generation ?? 0) < MAX_NATIVE_DM_GENERATIONS &&
         validSelection(selectedDeviceIds, this.deviceId, capacityTier) &&
         (!capacityTier || !!policy) &&
+        (asyncSetup === undefined || (asyncSetup === "async-v1" && !policy && !capacityTier)) &&
         validReceipt(receipt) &&
         (policy === undefined || validNativeRequiredLegacyPolicy(policy)),
       "NATIVE_GENERATION_REQUEST_NOT_CURRENT",
@@ -371,6 +383,7 @@ export class GroupGenerationLedger {
       previous: copy(expected),
       ...(policy ? { nativeRequiredLegacyPolicy: copy(policy) } : {}),
       ...(capacityTier ? { capacityTier } : {}),
+      ...(asyncSetup ? { asyncSetup } : {}),
     };
     await this.commit({ ...this.state, pending });
     return copy(pending);

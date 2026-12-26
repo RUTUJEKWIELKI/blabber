@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { nativeMlsDevicePilotOrigin } from "./native-mls-device";
-import { nativeMlsWide16RequestCapabilities, nativeMlsWide16PilotEnabled, nativeMlsDmV3PilotEnabled, nativeMlsCutoverPilotEnabled, nativeMlsRequiredPilotEnabled, nativeMlsExistingPolicyPilotEnabled } from "./native-mls-dm-v3";
+import { isolatedAsyncDmBrowserFixture, nativeMlsWide16RequestCapabilities, nativeMlsWide16PilotEnabled, nativeMlsDmV3PilotEnabled, nativeMlsCutoverPilotEnabled, nativeMlsRequiredPilotEnabled, nativeMlsExistingPolicyPilotEnabled } from "./native-mls-dm-v3";
 const origin="http://localhost:3001";
 const env:NodeJS.ProcessEnv={NODE_ENV:"test",E2EE_NATIVE_MLS_DEVICE_PILOT:"true",E2EE_NATIVE_MLS_DM_PILOT:"true",
   E2EE_NATIVE_MLS_DM_RESTART_PILOT:"true",E2EE_NATIVE_MLS_GROUP_PILOT:"true",E2EE_NATIVE_MLS_WEB_ORIGIN:origin};
@@ -98,4 +98,17 @@ test("same-origin GET may advertise a wide group without making any originless r
   assert.deepEqual(caps("GET", undefined, "same-origin", false), off);
   assert.deepEqual(caps("GET", undefined, "same-origin", true, env), off);
   assert.deepEqual(caps("GET", undefined, "same-origin", true, { ...values, VERCEL_ENV: "production" }), off);
+});
+
+test("async browser fixture cannot widen hosted or ordinary local capability",()=>{
+  const base={NODE_ENV:"test",CI:"true",NATIVE_MLS_LOCAL_SMOKE:"1",NATIVE_MLS_LOCAL_CUTOVER_SMOKE:"1",NATIVE_MLS_LOCAL_DM_CUTOVER_ONLY:"1",SERVER_LISTEN_SCOPE:"local",
+    DATABASE_URL:"postgresql://blabber@127.0.0.1:38319/blabber_test?schema=public"};
+  const argv=["--import","../../packages/db/test/local-postgres.mjs"];
+  assert.equal(isolatedAsyncDmBrowserFixture(base,origin,argv),true);
+  for(const key of Object.keys(base))assert.equal(isolatedAsyncDmBrowserFixture({...base,[key]:undefined},origin,argv),false);
+  for(const url of ["https://www.incommon.rocks","https://preview.example","http://127.0.0.1:3001"])
+    assert.equal(isolatedAsyncDmBrowserFixture(base,url,argv),false);
+  for(const override of [{VERCEL:"1"},{VERCEL_ENV:"preview"},{NODE_ENV:"production"},{DATABASE_URL:"postgresql://blabber@db.example/blabber_test"}])
+    assert.equal(isolatedAsyncDmBrowserFixture({...base,...override},origin,argv),false);
+  assert.equal(isolatedAsyncDmBrowserFixture(base,origin,[]),false);
 });

@@ -101,6 +101,26 @@ describe("native MLS full roster successor ledger", () => {
     expect(ledger.pending).toBeNull();
     expect(ledger.head).toEqual(first);
   });
+  it("binds async setup to the exact durable signed generation intent", async () => {
+    const store = new Memory();
+    let ledger = await open(store);
+    const intent = await ledger.begin([self, bob], null, receipts[0], undefined, undefined, "async-v1");
+    ledger = await open(store);
+    expect(ledger.pending).toEqual(intent);
+    const accepted = {...observed(first, null, "pending", receipts[0], self, [self,bob]), asyncSetup:"async-v1" as const};
+    await ledger.observe(accepted);
+    expect(ledger.pending).toBeNull();
+    ledger = await open(store);
+    await expect(ledger.observe({...accepted, asyncSetup:undefined})).rejects.toThrow("NATIVE_GENERATION_TRANSITION_QUARANTINED");
+  });
+  it("rejects a missing async marker in a receipt response and a legacy/wide request", async () => {
+    const store = new Memory();
+    const ledger = await open(store);
+    await ledger.begin([self,bob], null, receipts[0], undefined, undefined, "async-v1");
+    await expect(ledger.observe(observed(first, null, "pending", receipts[0], self, [self,bob]))).rejects.toThrow();
+    const fresh = await open(new Memory());
+    await expect(fresh.begin([self,bob], null, receipts[0], undefined, "wide16", "async-v1")).rejects.toThrow();
+  });
   it.each(
     [
       [self],
