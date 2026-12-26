@@ -8,9 +8,11 @@ import { nativeMlsDevicePilotOrigin, registerNativeMlsDevicePilot } from "./nati
 import { nativeMlsHistoryArchivePilotEnabled, registerNativeMlsHistoryArchive } from "./native-mls-history-archive";
 import { registerNativeMlsDmPilot } from "./native-mls-dm";
 import { nativeMlsDmV2PilotEnabled, registerNativeMlsDmV2Pilot } from "./native-mls-dm-v2";
-import { nativeMlsMediaV2Store, nativeMlsMediaV3Store, registerNativeMlsMediaV2, registerNativeMlsMediaV3 } from "./native-mls-media";
+import { createProductionNativeMediaStore } from "./native-mls-production-files";
+import { registerNativeMlsProductionMedia, nativeMlsMediaV2Store, nativeMlsMediaV3Store, registerNativeMlsMediaV2, registerNativeMlsMediaV3 } from "./native-mls-media";
 import { nativeMlsWide16PilotEnabled, nativeMlsDmV3PilotEnabled, nativeMlsCutoverPilotEnabled, registerNativeMlsDmV3Pilot } from "./native-mls-dm-v3";
 import { nativeMlsProductionPilotOrigin, nativeMlsProductionDmOrigin } from "./native-mls-production";
+import { registerNativeMlsProductionGroupLifecycle } from "./native-mls-production-group-lifecycle";
 import { registerNativeMlsProductionLifecycle } from "./native-mls-production-lifecycle";
 import { parseOrigins } from "@blabber/auth";
 import { fastifyTrustProxy, resolveClientIp } from "@blabber/api/lib/client-ip";
@@ -186,16 +188,20 @@ if (productionTextOrigin) {
 // Keep route mount separate from new-enrollment policy. Stopping enrollment
 // must not strand existing protected DMs or reopen server-readable writes.
 const productionDmOrigin = nativeMlsProductionDmOrigin(process.env, configuredOrigins, authOrigin);
+const productionMediaStorage=productionDmOrigin&&process.env.E2EE_NATIVE_MLS_PRODUCTION_MEDIA_PILOT==="true"?createProductionNativeMediaStore(db):undefined;
+const productionGroupLifecycle=Boolean(productionDmOrigin&&process.env.E2EE_NATIVE_MLS_PRODUCTION_GROUP_PILOT==="true");
 if (productionDmOrigin) {
-  const nativeOptions = { db, origin:productionDmOrigin, productionDmLifecycle:true,
+  const nativeOptions = { db, origin:productionDmOrigin, productionDmLifecycle:true, productionGroupLifecycle,
     session: async (req:import("fastify").FastifyRequest) => {
       const current=await auth.api.getSession({headers:fromNodeHeaders(req.headers),query:{disableCookieCache:true}});
       return current?{userId:current.user.id,sessionId:current.session.id}:null;
     },
   };
   registerNativeMlsProductionLifecycle(fastify,nativeOptions);
+  if(productionGroupLifecycle)registerNativeMlsProductionGroupLifecycle(fastify,nativeOptions);
   registerNativeMlsDevicePilot(fastify,nativeOptions);
-  registerNativeMlsDmV3Pilot(fastify,{...nativeOptions,cutoverEnabled:true});
+  registerNativeMlsDmV3Pilot(fastify,{...nativeOptions,cutoverEnabled:true,productionMediaEnabled:!!productionMediaStorage});
+  if(productionMediaStorage)registerNativeMlsProductionMedia(fastify,{...nativeOptions,storage:productionMediaStorage,productionGroupLifecycle});
 }
 
 registerBotInbox(fastify, db);

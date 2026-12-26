@@ -22,6 +22,12 @@ export function nativeMlsProductionDmOrigin(env: NodeJS.ProcessEnv, allowed: rea
 }
 
 function productionOrigin(env: NodeJS.ProcessEnv, allowed: readonly string[], authOrigin: string, selected: string, competing: string): string | undefined {
+  // Optional hosted capabilities extend only ordinary production. Neither a
+  // malformed value nor a stale one-room-cohort flag may select that audience.
+  for (const capability of ["PRODUCTION_GROUP_PILOT", "PRODUCTION_MEDIA_PILOT"]) {
+    const value = env[prefix + capability];
+    if (!disabled(value) && (value !== "true" || selected !== "PRODUCTION_DM_PILOT")) return;
+  }
   if (env.VERCEL !== "1" || env.VERCEL_ENV !== "production" || env.NODE_ENV !== "production" ||
     (env.VERCEL_TARGET_ENV && env.VERCEL_TARGET_ENV !== "production") ||
     !vercelHost.test(env.VERCEL_URL ?? "") ||

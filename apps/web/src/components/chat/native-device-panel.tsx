@@ -3,6 +3,7 @@ import { Button } from "@blabber/ui/components/button";
 import { NativeHistoryArchiveEntry } from "./native-history-archive-entry";
 import { ConfirmAccountAction } from "@/components/account/confirm-account-action";
 import { nativeDmAccountCopy } from "@/lib/i18n/native-dm-account";
+import { nativeRequiredCopy } from "@/lib/i18n/native-required";
 import { nativeDeviceCopy } from "@/lib/i18n/native-device";
 import { NativeOwnFingerprint } from "./native-own-fingerprint";
 import { nativeProductionDmEnabled } from "@/lib/e2ee/native-dm-config";
@@ -93,7 +94,7 @@ export function NativeDevicePanel({ ownerId }: { ownerId: string }) {
       {canForget && <ConfirmAccountAction key={local!.deviceId} label={copy.forget} question={copy.forgetWarning} disabled={busy} onConfirm={() => void run("forget", local!.deviceId)}/>}
     </section>
     {devices !== null && <section className="space-y-3 rounded-xl border border-border bg-card p-4">
-      <h2 className="font-semibold">{copy.title}</h2>
+      <h2 className="font-semibold">{production?nativeRequiredCopy(language).deviceTitle:copy.title}</h2>
       {devices.length === 0 && <p className="text-sm text-muted-foreground">{copy.empty}</p>}
       <ul className="divide-y divide-border">
         {devices.map(device => <li key={device.id} className="flex flex-col gap-3 py-3 sm:flex-row sm:items-start sm:justify-between">

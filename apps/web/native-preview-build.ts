@@ -19,6 +19,16 @@ export function nativeBuildGate(env: Environment, isProductionBuild: boolean): N
   const preview = flag(env,prefix+"PREVIEW_PILOT");
   const production = flag(env,prefix+"PRODUCTION_PILOT");
   const productionDm = flag(env,prefix+"PRODUCTION_DM_PILOT");
+  // An ordinary hosted group is not a local group, a preview fixture, or the
+  // older one-room production cohort. Reject misplaced build flags early.
+  const group = env[prefix+"PRODUCTION_GROUP_PILOT"];
+  if (group !== undefined && group !== "" && group !== "false" && (group !== "true" || !productionDm))
+    throw Error("Native MLS production groups require the ordinary production audience");
+  // Production media is an independent capability for the ordinary private
+  // V3 audience. The older cohort, preview and local flags cannot enable it.
+  const media = env[prefix+"PRODUCTION_MEDIA_PILOT"];
+  if (media !== undefined && media !== "" && media !== "false" && (media !== "true" || !productionDm))
+    throw Error("Native MLS production media requires the ordinary production audience");
   const hosted = env.VERCEL === "1" || !!env.VERCEL_ENV || !!env.VERCEL_URL || !!env.VERCEL_TARGET_ENV;
   if (Number(preview)+Number(production)+Number(productionDm)>1) throw Error("Native MLS hosted audiences are mutually exclusive");
   if (!production && !productionDm && env[prefix+"PRODUCTION_ORIGIN"]) throw Error("Production origin configured without native production pilot");

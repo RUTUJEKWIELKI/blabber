@@ -10,6 +10,8 @@ import { nativeCutoverCopy } from "@/lib/i18n/native-cutover";
 import { canShowNativeLegacyArchive, type ThreadTransport } from "@/lib/e2ee/native-thread-transport";
 import { mergeMessages } from "@/lib/chat-ui";
 import { isHttpUrl } from "@/lib/safe-url";
+import { NativeProductionGroupControls } from "./native-production-group-controls";
+import { productionGroupEnabled } from "@/lib/e2ee/native-production-group-admission";
 import { chatClient, conversationName, type ChatMessage, type ConversationDetail } from "./chat-api";
 import { NativeCutoverGate } from "./native-cutover-gate";
 
@@ -60,7 +62,8 @@ export function NativeClosedThread({ownerId,conversationId,conversation,mode,sho
       <div className="min-w-0 flex-1"><h2 className="truncate font-semibold">{conversationName(conversation,ownerId)||t("contentUi.unnamedConversation")}</h2><p className="text-xs text-muted-foreground">{mode==="native"?copy.list:knownClosed?copy.closed:t("chat.loadError")}</p></div>
     </header>
     <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-3 sm:p-4">
-      {mode==="native"?<NativeCutoverGate ownerId={ownerId} conversationId={conversationId} closedNative onCutoverChanged={onChanged}/>:<p role="alert" className="rounded-lg border border-border p-3 text-sm text-muted-foreground">{knownClosed?copy.unavailable:t("chat.loadError")}</p>}
+      {mode==="native"&&conversation.type==="group"&&productionGroupEnabled()&&<NativeProductionGroupControls ownerId={ownerId} conversationId={conversationId} participants={conversation.participants}/>}
+      {mode==="native"?<NativeCutoverGate ownerId={ownerId} conversationId={conversationId} productionGroup={conversation.type==="group"&&productionGroupEnabled()} participants={conversation.participants} closedNative onCutoverChanged={onChanged}/>:<p role="alert" className="rounded-lg border border-border p-3 text-sm text-muted-foreground">{knownClosed?copy.unavailable:t("chat.loadError")}</p>}
       {mayReadArchive?<NativeLegacyArchiveDisclosure ownerId={ownerId} conversationId={conversationId}/>:<p className="rounded-lg border border-border p-3 text-sm text-muted-foreground">{copy.archiveUnavailable}</p>}
     </div>
   </section>;

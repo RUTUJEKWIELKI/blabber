@@ -3,7 +3,7 @@ import { z } from "zod";
 import {
   nativeApiOrigin,
   nativeGroupEnabled,
-  nativeGroupMediaEnabled,
+  nativeGroupMediaStatusAllowed,
   nativeGroupCutoverEnabled,
   nativeGroupWide16Enabled,
   nativeProductionDmEnabled,
@@ -99,6 +99,7 @@ const activationApprovalSchema = approvalSchema.extend({
   action: z.literal("approveCutover"),
 });
 const statusSchema = z.object({
+  mediaV1Available: z.literal(true).optional(),
   asyncSetupAvailable: z.literal(true).optional(),
   asyncSetup: z.literal("async-v1").optional(),
   wide16Available: z.literal(true).optional(),
@@ -1312,7 +1313,7 @@ export async function nativeGroup(
           action.kind === "downloadAttachment"
         )
           insist(
-            nativeGroupMediaEnabled() && !value.legacyUploadDrainPending && !action.signal?.aborted,
+            nativeGroupMediaStatusAllowed(value) && !action.signal?.aborted,
             "NATIVE_MLS_MEDIA_UNAVAILABLE",
           );
         async function snapshot(
@@ -1825,8 +1826,7 @@ export async function nativeGroup(
                 attachmentId: string | undefined;
               if (action.kind === "sendAttachment") {
                 insist(
-                  nativeGroupMediaEnabled() &&
-                    !value.legacyUploadDrainPending &&
+                  nativeGroupMediaStatusAllowed(value) &&
                     action.file.size > 0 &&
                     action.file.size <= NATIVE_DM_MEDIA_MAX_BYTES &&
                     !action.signal?.aborted,
@@ -1851,7 +1851,7 @@ export async function nativeGroup(
                   cacheText = decode.decode(plaintext);
                   // Revalidate ALL group state tags/selected leaves after storage.
                   value = await refreshStatus(scope);
-                  insist(value.state === "active" && !value.legacyUploadDrainPending && !action.signal?.aborted);
+                  insist(value.state === "active" && nativeGroupMediaStatusAllowed(value) && !action.signal?.aborted);
                   await verifyLocalReadiness(value, true);
                 } catch (error) {
                   plaintext.fill(0);
@@ -1938,8 +1938,7 @@ export async function nativeGroup(
             let download: NativeGroupSnapshot["download"];
             if (action.kind === "downloadAttachment") {
               insist(
-                nativeGroupMediaEnabled() &&
-                  !value.legacyUploadDrainPending &&
+                nativeGroupMediaStatusAllowed(value) &&
                   !action.signal?.aborted &&
                   Number.isSafeInteger(action.seq) &&
                   !recoveredPending,
@@ -1973,6 +1972,8 @@ export async function nativeGroup(
               value = await refreshStatus(scope);
               insist(value.state === "active");
               await verifyLocalReadiness(value, true);
+              if (download) insist(nativeGroupMediaStatusAllowed(value) && action.kind === "downloadAttachment" &&
+                !action.signal?.aborted, "NATIVE_MLS_MEDIA_UNAVAILABLE");
             }
             const result = await snapshot(
               true,

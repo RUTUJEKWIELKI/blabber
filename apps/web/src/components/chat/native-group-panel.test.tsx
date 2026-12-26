@@ -911,3 +911,45 @@ it("makes a stale-login generation request recoverable without automatically rep
   await waitFor(()=>expect(mock.nativeGroup).toHaveBeenCalledTimes(2));
   expect(mock.nativeGroup.mock.calls.every(([, , a])=>a.kind==="refresh")).toBe(true);
 });
+
+it("keeps a file selection local until explicitly sent, and rejects it after a roster generation changes", async()=>{
+ mock.mediaEnabled.mockReturnValue(true);
+ mock.nativeGroup.mockResolvedValue(activeSnapshot());
+ const mounted=render(<NativeGroupPanel ownerId={owner} conversationId={conversation}/>);
+ fireEvent.click(screen.getByRole("button",{name:"Check device and refresh"}));
+ await screen.findByRole("button",{name:"Attach a file"});
+ const file=new File(["opaque fixture"],"private-note.txt");
+ const input=()=>mounted.container.querySelector('input[type="file"]') as HTMLInputElement;
+ fireEvent.change(input(),{target:{files:[file]}});
+ expect(await screen.findByText(file.name)).toBeVisible();
+ expect(mock.nativeGroup.mock.calls.every(([, , action])=>action.kind!=="sendAttachment")).toBe(true);
+ const nextHead={...head,generation:2,groupId:"icmls_"+"b".repeat(32),rosterHash:"B".repeat(43)};
+ mock.nativeGroup.mockResolvedValue(activeSnapshot({},{restartFrom:nextHead}));
+ fireEvent.click(screen.getByRole("button",{name:"Check device and refresh"}));
+ await waitFor(()=>expect(screen.queryByText(file.name)).toBeNull());
+ expect(mock.nativeGroup.mock.calls.every(([, , action])=>action.kind!=="sendAttachment")).toBe(true);
+ await screen.findByRole("button",{name:"Attach a file"});
+ fireEvent.change(input(),{target:{files:[file]}});
+ const preview=await screen.findByRole("group",{name:"Encrypted attachments"});
+ const send=screen.getByRole("button",{name:"Send: Encrypted attachments"});
+ expect(preview).toContainElement(send);
+ fireEvent.click(send);
+ await waitFor(()=>expect(mock.nativeGroup).toHaveBeenCalledWith(owner,conversation,expect.objectContaining({kind:"sendAttachment",expectedHead:nextHead,file})));
+});
+
+it("uses exact local peer verification for a private group without DM autostart or sender selection",async()=>{
+ mock.productionDm.mockReturnValue(true);
+ const fixture=snapshot(), list=[self,peer,third];
+ mock.nativeGroup.mockResolvedValue({...fixture,status:{...fixture.status,eligibleMembers:list.map(r=>({ownerId:r.expectedOwnerId,devices:[r]}))},pinnedDeviceIds:[peer.deviceId]});
+ render(<NativeGroupPanel ownerId={owner} conversationId={conversation} productionGroup participants={[
+   {id:owner,name:"Same",username:"owner"},{id:peer.expectedOwnerId,name:"Same",username:null},{id:third.expectedOwnerId,name:"Same",username:null}]}/>);
+ const request=await screen.findByRole("button",{name:"Request an encrypted test conversation"});
+ expect(mock.accountAdmission).not.toHaveBeenCalled();
+ expect(request).toBeDisabled();
+ expect(screen.queryByLabelText(nativeGroupCopy("en").verify+": "+peer.deviceId)).toBeNull();
+ fireEvent.change(screen.getByLabelText(nativeGroupCopy("en").verify+": "+third.deviceId),{target:{value:fp}});
+ expect(request).toBeEnabled();
+ expect(screen.getByText("("+third.expectedOwnerId+")")).toBeVisible();
+ fireEvent.click(request);
+ await waitFor(()=>expect(mock.nativeGroup).toHaveBeenCalledWith(owner,conversation,expect.objectContaining({kind:"request",selectedDeviceIds:list.map(d=>d.deviceId).sort(),fingerprints:{[third.deviceId]:fp}})));
+});

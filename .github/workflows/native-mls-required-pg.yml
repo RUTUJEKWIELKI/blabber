@@ -7,6 +7,12 @@ on:
   pull_request:
     paths:
       - "apps/server/**"
+      - "apps/web/src/lib/e2ee/**"
+      - "apps/web/test/native-mls-group-media-*.mjs"
+      - "apps/web/native-preview-build.ts"
+      - "apps/web/vite.config.ts"
+      - "apps/web/.env.schema"
+      - "vercel.json"
       - "packages/api/**"
       - "packages/auth/**"
       - "packages/db/**"
@@ -19,6 +25,12 @@ on:
     branches: [master, main]
     paths:
       - "apps/server/**"
+      - "apps/web/src/lib/e2ee/**"
+      - "apps/web/test/native-mls-group-media-*.mjs"
+      - "apps/web/native-preview-build.ts"
+      - "apps/web/vite.config.ts"
+      - "apps/web/.env.schema"
+      - "vercel.json"
       - "packages/api/**"
       - "packages/auth/**"
       - "packages/db/**"
@@ -76,6 +88,9 @@ jobs:
           - suite: wide-group-capacity
             directory: apps/server
             file: src/native-mls-capacity.pg.test.ts
+          - suite: production-group-files-browser
+            directory: apps/server
+            file: test/native-mls-production-group-media-browser.mjs
           - suite: existing-api
             directory: packages/api
             file: src/routers/chat-native-existing.pg.test.ts
@@ -114,7 +129,16 @@ jobs:
           pnpm exec prisma migrate deploy
           pnpm exec prisma migrate status
           pnpm exec prisma migrate diff --from-config-datasource --to-schema prisma/schema --exit-code
+      - name: Verify canonical production group lifecycle and encrypted file delivery
+        if: matrix.suite == 'production-group-files-browser'
+        env:
+          RUN_NATIVE_MLS_PRODUCTION_GROUP_MEDIA_BROWSER: "1"
+        run: |
+          pnpm exec playwright install --with-deps chromium
+          cd apps/server
+          node --import tsx --import ../../packages/db/test/local-postgres.mjs test/native-mls-production-group-media-browser.mjs
       - name: Exercise irreversible policy and hostile concurrent writers
+        if: matrix.suite != 'production-group-files-browser'
         working-directory: ${{ matrix.directory }}
         env:
           RUN_NATIVE_MLS_REQUIRED_PG: "1"

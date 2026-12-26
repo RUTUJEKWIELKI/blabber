@@ -56,7 +56,9 @@ model User {
   nativeMlsProductionCohortsFirst NativeMlsProductionTextCohort[] @relation("NativeMlsProductionCohortFirstOwner")
   nativeMlsProductionCohortsSecond NativeMlsProductionTextCohort[] @relation("NativeMlsProductionCohortSecondOwner")
   nativeMlsProductionAccountConsent NativeMlsProductionAccountConsent?
+  nativeMlsProductionGroupVotes NativeMlsProductionGroupVote[]
   nativeMlsAccountDefaultFence NativeMlsAccountDefaultFenceV1?
+  nativeMlsProductionFileGrant NativeMlsProductionFileGrantV1?
   nativeMlsProductionDmFirst NativeMlsProductionDmConsent[] @relation("NativeProductionDmFirstOwner")
   nativeMlsProductionDmSecond NativeMlsProductionDmConsent[] @relation("NativeProductionDmSecondOwner")
   nativeMlsHistoryArchive NativeMlsHistoryArchive?

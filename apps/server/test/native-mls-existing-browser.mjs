@@ -226,6 +226,10 @@ async function sendAttachment(account,file){
   const region=nativeRegion(account.page),chooser=account.page.waitForEvent("filechooser");
   await button(region,"Attach a file").click();
   await (await chooser).setFiles({name:file.name,mimeType:"text/plain",buffer:Buffer.from(file.body)});
+  const selection=region.getByRole("group").filter({hasText:file.name});
+  await expect(selection).toBeVisible();
+  await selection.getByRole("button",{name:/^Send:/}).click();
+  await expect(selection).toHaveCount(0);
   await expect(region.getByText(file.name,{exact:true})).toBeVisible({timeout:30000});
 }
 async function readAttachment(account,file){

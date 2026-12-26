@@ -6,6 +6,8 @@ import { createPrismaClient } from "@blabber/db";
 import { uploadRouter } from "@blabber/api/routers/upload";
 import { registerNativeMlsProductionLifecycle } from "./native-mls-production-lifecycle";
 import { registerNativeMlsDevicePilot } from "./native-mls-device";
+import { createProductionNativeMediaStore, prepareProductionFileBudget } from "./native-mls-production-files";
+import { registerNativeMlsProductionMedia } from "./native-mls-media";
 import { registerNativeMlsDmV3Pilot } from "./native-mls-dm-v3";
 
 const run=process.env.RUN_NATIVE_MLS_CUTOVER_PG==="1";
@@ -40,11 +42,19 @@ for(const asyncSetup of [false,true])test(`production DM lifecycle (async=${asyn
     id,type:"dm",isPublic:false,createdById:a,participants:{create:[{userId:a,role:"owner",status:"active"},{userId:peer,role:"member",status:"active"}]},
   }});
   const old=await db.message.create({data:{conversationId:chosen,senderId:a,content:"Synthetic pre-existing history"}});
+  let duringRead:(()=>Promise<void>)|undefined;
+  let attachedFile:string|undefined;
   for(const [i,app] of apps.entries()){
     const options={db,origin,session:async()=>actors[i]!,redis:{eval:async()=>1},productionDmLifecycle:true};
     registerNativeMlsProductionLifecycle(app,options);
     registerNativeMlsDevicePilot(app,options);
-    registerNativeMlsDmV3Pilot(app,{...options,cutoverEnabled:true});
+    registerNativeMlsDmV3Pilot(app,{...options,cutoverEnabled:true,productionMediaEnabled:asyncSetup});
+    if(asyncSetup){
+      const store=createProductionNativeMediaStore(db);
+      registerNativeMlsProductionMedia(app,{...options,storage:{...store,async get(...args){
+        const bytes=await store.get(...args);const change=duringRead;duringRead=undefined;await change?.();return bytes;
+      }}});
+    }
   }
   const api=(owner:string,path:string,body:object)=>apps[owners.indexOf(owner)]!.inject({method:"POST",url:base+path,headers:{origin,host,"content-type":"application/json"},payload:body});
   const account=(owner:string,decision="approve")=>api(owner,"production-consent",{expectedOwnerId:owner,decision});
@@ -152,6 +162,71 @@ for(const asyncSetup of [false,true])test(`production DM lifecycle (async=${asyn
     assert.equal((await op(alice,"approveCutover",{...approval(),approvalWindow:"24h"})).plaintextWritesClosed,true);
   }else assert.equal((await op(bob,"approveCutover",bApproval)).plaintextWritesClosed,true);
   assert.equal(checked(await state(a,chosen)).mode,"active");
+  if(asyncSetup){
+    // The existing TEXT grant does not opt either account into media. Browser
+    // crypto is tested separately; this uses real signed device operations,
+    // mounted HTTP boundaries and PostgreSQL BYTEA (not an in-memory store).
+    const preference=(owner:string,decision?:"approve"|"withdraw")=>api(owner,"production-media-preference",{expectedOwnerId:owner,...(decision?{decision}:{})});
+    // A service-wide nonstandard repeatable-read default must not turn the
+    // cross-function budget into a stale snapshot protected only by a lock.
+    await assert.rejects(db.$transaction(tx=>prepareProductionFileBudget(tx,64),{isolationLevel:"RepeatableRead"}),/unavailable/);
+    const ciphertext=randomBytes(217), cipherDigest=hash(ciphertext);
+    const reserve={...scope,epoch:1,receipt:randomUUID(),size:ciphertext.length,cipherDigest};
+    function mediaSelectors(d:Device,action:string,v:object){return {...input(d,action,v),payload:JSON.stringify(v)};}
+    async function mediaProof(d:Device,action:string,v:object){
+      const sel=mediaSelectors(d,action,v),ch=checked(await api(d.owner,"media-v3/challenge",sel));
+      return {...sel,challengeId:ch.challengeId,signature:await d.sign(JSON.stringify(["incommon:native-mls-operation:v3",action,origin,d.owner,ch.challengeId,d.deviceId,chosen,ch.expiresAt,sel.payloadDigest]))};
+    }
+    checked(await api(a,"media-v3/challenge",mediaSelectors(alice,"mediaReserve",reserve)),409);
+    assert.deepEqual(checked(await preference(a)),{enabled:false});
+    checked(await api(a,"production-media-preference",{expectedOwnerId:b,decision:"approve"}),403);
+    const wrongHost=await apps[0]!.inject({method:"POST",url:base+"production-media-preference",
+      headers:{host:"preview.example.test",origin,"content-type":"application/json"},payload:{expectedOwnerId:a,decision:"approve"}});
+    checked(wrongHost,403);
+    await db.user.update({where:{id:c},data:{suspendedUntil:new Date(Date.now()+60000)}});
+    checked(await preference(c,"approve"),403);
+    await db.user.update({where:{id:c},data:{suspendedUntil:null}});
+    checked(await preference(a,"approve"));assert.equal((await op(alice,"status",{})).mediaV1Available,undefined);
+    checked(await api(a,"media-v3/challenge",mediaSelectors(alice,"mediaReserve",reserve)),409);
+    checked(await preference(b,"approve"));assert.equal((await op(alice,"status",{})).mediaV1Available,true);
+    const stale=await mediaProof(alice,"mediaReserve",reserve);
+    checked(await preference(b,"withdraw"));checked(await preference(b,"approve"));
+    checked(await api(a,"media-v3/reserve",stale),409); // an earlier acknowledgment cannot outlive a grant change
+    const reserved=checked(await api(a,"media-v3/reserve",await mediaProof(alice,"mediaReserve",reserve)));
+    const fileId=reserved.id as string;attachedFile=fileId;
+    assert.match(fileId,/^[A-Za-z0-9_-]{43}$/);
+    const fileProof=await mediaProof(alice,"mediaUpload",{...scope,epoch:1,id:fileId,size:ciphertext.length,cipherDigest});
+    const uploaded=await apps[0]!.inject({method:"POST",url:base+"media-v3/upload",headers:{host,origin,"content-type":"application/octet-stream",
+      "content-length":String(ciphertext.length),"x-incommon-native-media-proof":Buffer.from(JSON.stringify(fileProof)).toString("base64url")},payload:ciphertext});
+    checked(uploaded);
+    const event={...scope,bytes:opaque(),receipt:randomUUID(),attachmentIds:[fileId]};
+    const get=(seq:number)=>({...scope,epoch:1,id:fileId,receipt:event.receipt,seq});
+    const notBound=await mediaProof(bob,"mediaRead",get(2));
+    checked(await api(b,"media-v3/read",notBound),404);
+    const published=await op(alice,"send",event);
+    assert.deepEqual(await op(alice,"send",event),published);
+    const downloaded=await api(b,"media-v3/read",await mediaProof(bob,"mediaRead",get(published.seq)));
+    assert.equal(downloaded.statusCode,200,downloaded.body);assert.equal(downloaded.headers["content-disposition"],"attachment");
+    assert.equal(downloaded.headers["content-type"],"application/octet-stream");assert.equal(downloaded.headers["cache-control"],"private, no-store");
+    assert.deepEqual(downloaded.rawPayload,ciphertext);
+    const stored=await db.nativeMlsProductionFileSlotV1.findUniqueOrThrow({where:{id:fileId}});
+    assert.deepEqual(Buffer.from(stored.ciphertext!),ciphertext);
+    assert.equal(await db.message.count({where:{conversationId:chosen}}),1);
+    const late=await mediaProof(bob,"mediaRead",get(published.seq));
+    checked(await preference(a,"withdraw"));checked(await api(b,"media-v3/read",late),409);
+    assert.equal((await op(bob,"status",{})).mediaV1Available,undefined);
+    checked(await preference(a,"approve"));
+    // Previously published data is available again only via fresh proof from
+    // a currently authorized leaf; former grants cannot be replayed.
+    checked(await api(b,"media-v3/read",late),409);
+    const again=await api(b,"media-v3/read",await mediaProof(bob,"mediaRead",get(published.seq)));
+    assert.equal(again.statusCode,200);assert.deepEqual(again.rawPayload,ciphertext);
+    // A real preference change commits between DB fetch and the final access
+    // check. Even an immediate reapproval cannot release this in-flight buffer.
+    duringRead=async()=>{checked(await preference(a,"withdraw"));checked(await preference(a,"approve"));};
+    const changed=await api(b,"media-v3/read",await mediaProof(bob,"mediaRead",get(published.seq)));
+    checked(changed,404);assert.notDeepEqual(changed.rawPayload,ciphertext);
+  }
   await assert.rejects(db.message.create({data:{conversationId:chosen,senderId:a,content:"must never become plaintext"}}));
   assert.equal((await db.message.findUniqueOrThrow({where:{id:old.id}})).content,"Synthetic pre-existing history");
   await policy(false);
@@ -181,6 +256,14 @@ for(const asyncSetup of [false,true])test(`production DM lifecycle (async=${asyn
   const inaccessible=await api(a,"conversation-v3/challenge",input(alice,"read",{...scope,after:1}));
   assert.ok([403,404,409].includes(inaccessible.statusCode),inaccessible.body);
   assert.equal((await db.conversation.findUniqueOrThrow({where:{id:chosen}})).plaintextWritesClosed,true);
+  if(attachedFile){
+    // Membership invalidation retires attached metadata and erases actual
+    // private bytes in the same DB transaction. No reaper/service is running.
+    await db.conversationParticipant.delete({where:{conversationId_userId:{conversationId:chosen,userId:b}}});
+    const retired=await db.nativeMlsMediaObject.findUniqueOrThrow({where:{id:attachedFile}});
+    assert.equal(retired.state,"retired");assert.ok(retired.deletedAt);
+    assert.equal(await db.nativeMlsProductionFileSlotV1.count({where:{id:attachedFile}}),0);
+  }
 });
 
 test("versioned account-wide DM enrollment: mutual scopes, offline recipient, no invented device vote or automatic closure", {skip:!run},async t=>{

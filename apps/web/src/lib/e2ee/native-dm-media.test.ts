@@ -11,7 +11,7 @@ function fixture(){
   const device={identity:{origin,expectedOwnerId:"owner",deviceId:"0000000000000001",accountUuid:"00000000-0000-4000-8000-000000000001",bindingPublicKey:"key",mlsPublicKey:"mls"},signOperation:vi.fn(async(_offer:unknown,_action:string,_conversation:string,_digest:string,_protocol?:1|2|3)=>Buffer.alloc(64,7).toString("base64url"))};
   const send=vi.fn(async(url:string,init:RequestInit)=>{
     const path=new URL(url).pathname.split("/").at(-1);const headers=new Headers(init.headers);
-    expect(new URL(url).origin).toBe(origin);expect(init.redirect).toBe("error");expect(init.cache).toBe("no-store");expect(init.credentials).toBe("include");
+    expect(new URL(url).origin).toBe(origin);expect(init.redirect).toBe("error");expect(init.referrerPolicy).toBe("no-referrer");expect(init.cache).toBe("no-store");expect(init.credentials).toBe("include");
     const raw=typeof init.body==="string"?init.body:Buffer.from(init.body as Uint8Array).toString("latin1");
     observed.push(raw+JSON.stringify([...headers.entries()])+url);
     if(path==="challenge") {const selectors=JSON.parse(raw);return Response.json({...selectors,challengeId:Buffer.alloc(32,4).toString("base64url"),expiresAt:new Date(Date.now()+60_000).toISOString()});}
@@ -53,6 +53,27 @@ describe("native fixed-pair media browser port",()=>{
     f.send.mockImplementation(async(url,init)=>url.endsWith("/reserve")?Response.json({id,url:"https://foreign.invalid"}):original(url,init));
     await expect(nativeDmMediaPort(f.options).uploadCiphertext(randomBytes(31) as Uint8Array<ArrayBuffer>)).rejects.toThrow();
     expect(f.send.mock.calls.some(([url])=>url.endsWith("/upload"))).toBe(false);
+  });
+  it.each(["https://incommon.rocks","http://www.incommon.rocks","https://other.vercel.app","http://127.0.0.1:38349/api","https://untrusted.invalid"])("refuses nonlocal and noncanonical storage origin %s before any request",async api=>{
+    const f=fixture(),port=nativeDmMediaPort({...f.options,scope:{...scope,protocol:3},apiOrigin:()=>api});
+    await expect(port.uploadCiphertext(new Uint8Array([1]))).rejects.toThrow("NATIVE_MLS_MEDIA_UNAVAILABLE");
+    expect(f.send).not.toHaveBeenCalled();
+  });
+  it("rejects switching the API origin after a challenge was issued",async()=>{
+    const f=fixture();let api=origin;
+    const send=f.send.getMockImplementation()!;
+    f.send.mockImplementation(async(url,init)=>{const res=await send(url,init);api="https://other.invalid";return res;});
+    const port=nativeDmMediaPort({...f.options,apiOrigin:()=>api});
+    await expect(port.uploadCiphertext(new Uint8Array([1]))).rejects.toThrow();
+    expect(f.send).toHaveBeenCalledOnce();expect(f.device.signOperation).not.toHaveBeenCalled();
+  });
+  it("refuses a loopback device or V2 protocol at the production hostname",async()=>{
+    const f=fixture(),api="https://www.incommon.rocks";
+    for(const protocol of [2,3] as const){
+      const port=nativeDmMediaPort({...f.options,scope:{...scope,protocol},apiOrigin:()=>api});
+      await expect(port.uploadCiphertext(new Uint8Array([1]))).rejects.toThrow();
+    }
+    expect(f.send).not.toHaveBeenCalled();
   });
   it("uses V3 signed operation domain and endpoint only for exact group scope",async()=>{
     const f=fixture(),v3={...f.options,scope:{...scope,protocol:3 as const}};

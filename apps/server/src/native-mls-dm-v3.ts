@@ -10,7 +10,9 @@ import { stepUpState } from "@blabber/api/lib/step-up";
 import { nativeMlsDmV2PilotEnabled } from "./native-mls-dm-v2";
 import { verifiedPreviewOrigin, type NativeMlsPreviewAdmission } from "./native-mls-preview";
 import { nativeMlsProductionRequestHost, nativeMlsProductionRoomAllowed } from "./native-mls-production";
+import { nativeMlsProductionGroupCapability } from "./native-mls-production-group-lifecycle";
 import { nativeMlsProductionDmCapability } from "./native-mls-production-lifecycle";
+import { currentFileGrantTag } from "./native-mls-production-files";
 import { bindNativeMlsV3Media } from "./native-mls-media-binding";
 import { verifyNativeMlsBinding, nativeMlsDeviceRecord, requireNativeMls as require,
   NativeMlsFault as Fault, nativeMlsAdmissionTransaction, type NativeMlsTx as Tx, type NativeMlsActor as Actor,
@@ -384,7 +386,7 @@ async function approveCutover(tx:Tx,s:Scope,g:Group,q:ActivationPayload,input:z.
   }
   return status(tx,s,g.conversationId,origin,cutoverEnabled);
 }
-async function apply(tx:Tx,s:Scope,input:z.infer<typeof executeSchema>,transcript:string,origin:string,actor:Actor,mediaEnabled:boolean,cutoverEnabled:boolean,changed:{value:boolean}){
+async function apply(tx:Tx,s:Scope,input:z.infer<typeof executeSchema>,transcript:string,origin:string,actor:Actor,mediaEnabled:boolean,cutoverEnabled:boolean,changed:{value:boolean},productionMediaEnabled=false){
   const {conversationId,action,payload,signature}=input;
   let raw:unknown;try{raw=JSON.parse(payload);}catch{throw new Fault(400,"invalid_request");}
   const parsed=bodies[action].safeParse(raw);require(parsed.success&&JSON.stringify(raw)===payload,400,"invalid_request");
@@ -394,7 +396,13 @@ async function apply(tx:Tx,s:Scope,input:z.infer<typeof executeSchema>,transcrip
     const invalidated=await tx.nativeMlsCutoverApproval.updateMany({where:{conversationId,generation:s.current.generation,deviceId:s.caller.id,sessionId:{not:actor.sessionId},invalidatedAt:null},data:{invalidatedAt:s.now}});
     if(invalidated.count>0)changed.value=true;
   }
-  if(action==="status")return status(tx,s,conversationId,origin,cutoverEnabled);
+  if(action==="status"){
+    const value=await status(tx,s,conversationId,origin,cutoverEnabled);
+    if(productionMediaEnabled&&value.state==="active"&&s.cutover&&s.plaintextWritesClosed&&!s.nativeRequired&&!s.nativeRequiredLegacy&&
+      value.epoch===1&&value.nativeCutover&&s.current&&await all(tx,s,"consent")&&await all(tx,s,"confirm")&&await currentFileGrantTag(tx,s.owners))
+      return {...value,mediaV1Available:true as const};
+    return value;
+  }
   if(action==="request"){
     const q=bodies.request.parse(raw), roster=s.rows.filter(d=>q.selectedDeviceIds.includes(d.id)).sort(rosterOrder);
     require(s.existingMarker?q.nativeRequiredLegacyPolicy?.policyId===s.existingMarker.policyId&&q.nativeRequiredLegacyPolicy.archiveClosedAt===s.existingMarker.archiveClosedAt.toISOString():q.nativeRequiredLegacyPolicy===undefined,409,"invalid_state");
@@ -503,7 +511,15 @@ async function apply(tx:Tx,s:Scope,input:z.infer<typeof executeSchema>,transcrip
   const prior=await tx.nativeMlsV3Envelope.findUnique({where:receiptKey});
   const kind=action==="commit"?"commit":"application",welcome=action==="commit"?bodies.commit.parse(raw).welcome:null;
   const attachmentIds=action==="send"?(bodies.send.parse(raw).attachmentIds??[]):[];
-  if(attachmentIds.length){require(mediaEnabled,409,"invalid_state");await requireCurrentNativeMlsV3Media(tx,s,{...scopeOf(g)!,epoch:1});}
+  if(attachmentIds.length){
+    require(mediaEnabled||productionMediaEnabled,409,"invalid_state");
+    await requireCurrentNativeMlsV3Media(tx,s,{...scopeOf(g)!,epoch:1});
+    if(productionMediaEnabled){
+      const grant=await currentFileGrantTag(tx,s.owners);
+      require(s.cutover&&s.plaintextWritesClosed&&grant,409,"media_consent_required");
+      require(await tx.nativeMlsProductionFileSlotV1.count({where:{id:attachmentIds[0]!,fileGrantTag:grant}})===1,409,"invalid_state");
+    }
+  }
   if(prior){require(prior.generation===generation&&prior.kind===kind&&prior.bytes===q.bytes&&prior.welcome===welcome&&JSON.stringify(prior.attachmentIds)===JSON.stringify(attachmentIds));return {seq:prior.seq};}
   require(!await tx.nativeMlsDmEnvelope.findUnique({where:receiptKey,select:{seq:true}})&&!await tx.nativeMlsDmV2Envelope.findUnique({where:receiptKey,select:{seq:true}}));
   if(action==="commit"){
@@ -570,9 +586,11 @@ export function isolatedAsyncDmBrowserFixture(env:NodeJS.ProcessEnv,origin:strin
 }
 /** Local candidate or separately verified hosted text preview. New ordinary-chat closure requires an additional
  * explicit gate and per-leaf irreversible activation decision. */
-export function registerNativeMlsDmV3Pilot(app:FastifyInstance,{db,origin,session,redis,mediaEnabled=false,cutoverEnabled=false,wide16Enabled=false,productionTextOnly=false,productionDmLifecycle=false}:Options&{mediaEnabled?:boolean;cutoverEnabled?:boolean;wide16Enabled?:boolean;productionTextOnly?:boolean;productionDmLifecycle?:boolean}){
+export function registerNativeMlsDmV3Pilot(app:FastifyInstance,{db,origin,session,redis,mediaEnabled=false,cutoverEnabled=false,wide16Enabled=false,productionTextOnly=false,productionDmLifecycle=false,productionGroupLifecycle=false,productionMediaEnabled=false}:Options&{mediaEnabled?:boolean;cutoverEnabled?:boolean;wide16Enabled?:boolean;productionTextOnly?:boolean;productionDmLifecycle?:boolean;productionGroupLifecycle?:boolean;productionMediaEnabled?:boolean}){
+  if(productionMediaEnabled&&(!productionDmLifecycle||productionTextOnly||mediaEnabled||wide16Enabled))throw new Error("INVALID_PRODUCTION_MEDIA_CONFIG");
   if(productionTextOnly&&(mediaEnabled||cutoverEnabled||wide16Enabled))throw new Error("NATIVE_MLS_PRODUCTION_TEXT_ONLY");
   if(productionDmLifecycle&&(productionTextOnly||mediaEnabled||wide16Enabled||!cutoverEnabled))throw new Error("NATIVE_MLS_PRODUCTION_DM_ONLY");
+  if(productionGroupLifecycle&&!productionDmLifecycle)throw new Error("NATIVE_MLS_PRODUCTION_GROUP_REQUIRES_LIFECYCLE");
   const production=productionTextOnly||productionDmLifecycle;
   const ordinaryDmAdmission=productionDmLifecycle||(!production&&cutoverEnabled&&!wide16Enabled&&!mediaEnabled&&isolatedAsyncDmBrowserFixture(process.env,origin,process.execArgv));
   const limiter=(name:string,limit:number)=>createSharedRateLimiter({name:"native-mls-dm-v3-"+(production?"production-":"")+name,limit,windowMs:60_000,redis,requireRedis:production});
@@ -586,27 +604,29 @@ export function registerNativeMlsDmV3Pilot(app:FastifyInstance,{db,origin,sessio
       const parsed=(route==="challenge"?requestSchema:executeSchema).safeParse(req.body);require(parsed.success,400,"invalid_request");
       const input=parsed.data;require(input.expectedOwnerId===actor.userId,403,"forbidden");
       const result=await nativeMlsAdmissionTransaction(db,async tx=>{
-        let effectiveCutover=cutoverEnabled;
-        let normalConverted=false,asyncSetupAvailable=false;
+        let effectiveCutover=cutoverEnabled,canUseProductionMedia=false;
+        let normalConverted=false,asyncSetupAvailable=false,groupAdmission=false;
         if(productionTextOnly){
           require(await nativeMlsProductionRoomAllowed(tx,actor.userId,input.conversationId),404,"not_found");
           require(input.action!=="approveCutover",403,"cutover_disabled");
         }
         if(ordinaryDmAdmission){
-          const current=await nativeMlsProductionDmCapability(tx,actor,input.conversationId);
+          const dm=await nativeMlsProductionDmCapability(tx,actor,input.conversationId);
+          groupAdmission=!dm.eligible&&productionGroupLifecycle;
+          const current=groupAdmission?await nativeMlsProductionGroupCapability(tx,actor,input.conversationId):dm;
           require(current.eligible,404,"not_found");
           const reading=input.action==="status"||input.action==="read";
           // A stopped cohort never initiates new encryption or closure. An
           // already converted room can still read, send and replace devices.
           effectiveCutover=current.can_cutover||current.converted;
           require(input.action==="approveCutover"?effectiveCutover:reading?(current.can_read||current.can_start):current.can_start,409,"enrollment_unavailable");
-          normalConverted=current.converted;asyncSetupAvailable=current.can_start;
+          normalConverted=current.converted;canUseProductionMedia=current.eligible&&current.converted&&current.can_start;asyncSetupAvailable=!groupAdmission&&current.can_start;
           // No application-message ciphertext before physical closure; no
           // scattered parallel histories under the ordinary thread label.
           require(input.action!=="send"||normalConverted,409,"cutover_required");
         }
-        const s=await lockNativeMlsV3Scope(tx,actor,input.deviceId,input.conversationId,origin,wide16Enabled,ordinaryDmAdmission,asyncSetupAvailable);
-        if(ordinaryDmAdmission)require(normalConverted===Boolean(s.cutover)&&normalConverted===s.plaintextWritesClosed&&s.owners.length===2,404,"not_found");
+        const s=await lockNativeMlsV3Scope(tx,actor,input.deviceId,input.conversationId,origin,wide16Enabled,ordinaryDmAdmission&&!groupAdmission,asyncSetupAvailable);
+        if(ordinaryDmAdmission)require(normalConverted===Boolean(s.cutover)&&normalConverted===s.plaintextWritesClosed&&(groupAdmission?s.owners.length>=2&&s.owners.length<=4:s.owners.length===2),404,"not_found");
         await tx.nativeMlsV3Challenge.deleteMany({where:{deviceId:input.deviceId,expiresAt:{lte:s.now}}});
         if(route==="challenge"){
           require(await tx.nativeMlsV3Challenge.count({where:{deviceId:input.deviceId}})<8,429,"rate_limited");
@@ -623,7 +643,7 @@ export function registerNativeMlsDmV3Pilot(app:FastifyInstance,{db,origin,sessio
         const consumed=await tx.$executeRaw`DELETE FROM "native_mls_v3_challenge" WHERE id=${c.id} AND "expiresAt">(clock_timestamp() AT TIME ZONE 'UTC')`;
         require(consumed===1,409,"binding_invalid");
         const changed={value:false};
-        const value=await apply(tx,s,data,transcript,origin,actor,mediaEnabled,effectiveCutover,changed);
+        const value=await apply(tx,s,data,transcript,origin,actor,mediaEnabled,effectiveCutover,changed,productionMediaEnabled&&normalConverted&&canUseProductionMedia);
         return {value,hintOwners:changed.value?s.owners:[]};
       });
       // Publish only after commit, to the admitted current account roster.

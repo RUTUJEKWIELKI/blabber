@@ -45,6 +45,24 @@ describe("limited production native build admission",()=>{
     expect(()=>nativeBuildGate({...ordinary,VITE_E2EE_NATIVE_MLS_REQUIRED_PILOT:"true"},true)).toThrow();
     expect(()=>nativeBuildGate({...ordinary,VERCEL_ENV:"preview"},true)).toThrow();
   });
+  it("admits V3 files only as an explicit ordinary production capability",()=>{
+    const key="VITE_E2EE_NATIVE_MLS_PRODUCTION_MEDIA_PILOT";
+    const ordinary={...flags,VITE_E2EE_NATIVE_MLS_PRODUCTION_PILOT:"false",VITE_E2EE_NATIVE_MLS_PRODUCTION_DM_PILOT:"true"};
+    expect(nativeBuildGate({...ordinary,[key]:"true"},true)).toBe("production-dm");
+    for(const other of [flags,{}, {...ordinary,VERCEL_ENV:"preview"},{...ordinary,VITE_SERVER_URL:"https://other.invalid"},
+      {...ordinary,VITE_E2EE_NATIVE_MLS_MEDIA_PILOT:"true"},{...ordinary,VITE_E2EE_NATIVE_MLS_GROUP_MEDIA_PILOT:"true"}])
+      expect(()=>nativeBuildGate({...other,[key]:"true"},true)).toThrow();
+    expect(()=>nativeBuildGate({...ordinary,[key]:"yes"},true)).toThrow();
+  });
+  it("admits ordinary production groups independently of media and rejects mixed audiences",()=>{
+    const key="VITE_E2EE_NATIVE_MLS_PRODUCTION_GROUP_PILOT";
+    const ordinary={...flags,VITE_E2EE_NATIVE_MLS_PRODUCTION_PILOT:"false",VITE_E2EE_NATIVE_MLS_PRODUCTION_DM_PILOT:"true"};
+    for(const media of [undefined,"false","true"])expect(nativeBuildGate({...ordinary,[key]:"true",VITE_E2EE_NATIVE_MLS_PRODUCTION_MEDIA_PILOT:media},true)).toBe("production-dm");
+    for(const other of [flags,{}, {...ordinary,VERCEL_ENV:"preview"},{...ordinary,VERCEL_TARGET_ENV:"custom"},
+      {...ordinary,VITE_E2EE_NATIVE_MLS_PRODUCTION_ORIGIN:"https://incommon.rocks"}, {...ordinary,VITE_E2EE_NATIVE_MLS_REQUIRED_PILOT:"true"}])
+      expect(()=>nativeBuildGate({...other,[key]:"true"},true)).toThrow();
+    expect(()=>nativeBuildGate({...ordinary,[key]:"1"},true)).toThrow();
+  });
   it("rejects production origin configured in an otherwise OFF build",()=>{
     expect(()=>nativeBuildGate({VITE_E2EE_NATIVE_MLS_PRODUCTION_ORIGIN:origin},true)).toThrow();
   });

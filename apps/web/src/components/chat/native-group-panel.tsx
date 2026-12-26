@@ -16,6 +16,7 @@ import { NativeDmSetupProgress } from "./native-dm-setup-progress";
 import { nativeDmOfflineCopy } from "@/lib/i18n/native-dm-offline";
 import { nativeDmAccountCopy } from "@/lib/i18n/native-dm-account";
 import { readProductionAdmission } from "@/lib/e2ee/native-production-admission";
+import { groupReleaseCopy } from "@/lib/i18n/native-group-release";
 import { nativeGroupCopy } from "@/lib/i18n/native-group";
 import { nativeDmCopy, nativeDmRestartCopy } from "@/lib/i18n/native-dm";
 import { nativeDeviceCopy } from "@/lib/i18n/native-device";
@@ -23,13 +24,13 @@ import { secureInboxCopy } from "@/lib/i18n/secure-inbox";
 import {
   nativeDevicePath,
   nativeProductionDmEnabled,
-  nativeGroupMediaEnabled,
+  nativeGroupMediaEnabled, nativeGroupMediaStatusAllowed,
   nativeGroupCutoverEnabled,
 } from "@/lib/e2ee/native-dm-config";
 import { secureRecoveryCopy } from "@/lib/i18n/secure-recovery";
 import { nativeAttachmentObjectUrl } from "@/lib/e2ee/native-attachments";
 import { NATIVE_DM_MEDIA_MAX_BYTES } from "@/lib/e2ee/native-dm-media";
-import { sameGeneration } from "@/lib/e2ee/native-dm-generation";
+import { sameGeneration, type GenerationHead } from "@/lib/e2ee/native-dm-generation";
 import { MAX_NATIVE_GROUP_DEVICES, MAX_WIDE_GROUP_DEVICES, capacityForSelection } from "@/lib/e2ee/native-group-generation";
 import {
   NATIVE_HISTORY_MAX,
@@ -50,6 +51,8 @@ export const NATIVE_GROUP_POLL_MS = 15_000;
 type NativeGroupPanelProps = {
   ownerId: string;
   conversationId: string;
+  productionGroup?:boolean;
+  participants?:{id:string;name:string;username:string|null}[];
   closedNative?: boolean;
   requiredPending?: boolean;
   requiredLegacy?: boolean;
@@ -66,7 +69,7 @@ export function NativeGroupPanel(props: NativeGroupPanelProps) {
 function ScopedNativeGroupPanel({
   ownerId,
   conversationId,
-  closedNative = false,
+  productionGroup = false, participants = [], closedNative = false,
   requiredPending = false,
   requiredLegacy = false,
   onNativeClosed,
@@ -84,7 +87,7 @@ function ScopedNativeGroupPanel({
   const productionDm = nativeProductionDmEnabled();
   const offlineCopy = nativeDmOfflineCopy(language);
   const accountCopy = nativeDmAccountCopy(language);
-  const mediaEnabled = nativeGroupMediaEnabled(),
+  const mediaBuild = nativeGroupMediaEnabled(),
     mediaCopy = secureRecoveryCopy(language);
   const requiredCopy = nativeRequiredCopy(language);
   const requiredLegacyCopy = nativeRequiredLegacyCopy(language);
@@ -94,9 +97,16 @@ function ScopedNativeGroupPanel({
     operationAbort = useRef<AbortController | null>(null);
   const leases = useRef(new Set<{ revoke: () => void }>());
   const [snapshot, setSnapshot] = useState<NativeGroupSnapshot | null>(null);
+  const mediaEnabled=mediaBuild && !!snapshot?.locallyVerified && (!productionDm || nativeGroupMediaStatusAllowed(snapshot.status));
+  const memberLabel=(id:string)=>{
+    const user=participants.find(person=>person.id===id);
+    return user?.name ? <><bdi>{user.name}</bdi> <small dir="ltr">({user.username?"@"+user.username:id})</small></> : <bdi>{id}</bdi>;
+  };
   const [busy, setBusy] = useState(false),
     [failed, setFailed] = useState(false);
   const [policyWaiting, setPolicyWaiting] = useState(false);
+  const [fileChoice,setFileChoice]=useState<{file:File;head:GenerationHead}|null>(null);
+  const [badSize,setBadSize]=useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [fingerprints, setFingerprints] = useState<Record<string, string>>({});
   const [restartOpen, setRestartOpen] = useState(false),
@@ -317,19 +327,19 @@ function ScopedNativeGroupPanel({
   const stateRef = useRef(snapshot);
   stateRef.current = snapshot;
   useEffect(() => {
-    if (!productionDm || closedNative) return;
+    if (!productionDm || productionGroup || closedNative) return;
     let live = true;
     const controller = new AbortController();
     void readProductionAdmission(ownerId, conversationId, controller.signal).then(result => {
       if (live && currentOwner()) setAccountDefault(result.eligible && result.acceptingNew && result.accountWideDm === true && result.mode === "ready");
     }, () => { if (live) setAccountDefault(false); });
     return () => { live = false; controller.abort(); };
-  }, [productionDm, closedNative, ownerId, conversationId]);
+  }, [productionDm, productionGroup, closedNative, ownerId, conversationId]);
   useEffect(() => {
-    if (!closedNative && !requiredPending && !requiredLegacy && !accountDefault) return;
+    if (!closedNative && !requiredPending && !requiredLegacy && !accountDefault && !productionGroup) return;
     const timer = setTimeout(() => void runRef.current({ kind: "poll" }), 0);
     return () => clearTimeout(timer);
-  }, [closedNative, requiredPending, requiredLegacy, accountDefault, ownerId, conversationId]);
+  }, [closedNative, requiredPending, requiredLegacy, accountDefault, productionGroup, ownerId, conversationId]);
   const hasSnapshot = Boolean(snapshot);
   const pollHint = useRef<() => void>(() => {});
   useChatEvents((event) => {
@@ -416,15 +426,16 @@ function ScopedNativeGroupPanel({
   const allCandidates = eligible.flatMap((member) => member.devices);
   // With exactly one device for each participant, no device picker is needed.
   // Never pick a new device automatically if the other member has several.
-  const singlePeer = productionDm && eligible.length === 2 &&
+  const singlePeer = productionDm && !productionGroup && eligible.length === 2 &&
     eligible.every(member => member.devices.length === 1) &&
     allCandidates.some(record => record.deviceId === self)
     ? allCandidates.find(record => record.deviceId !== self)?.deviceId : undefined;
+  const singleGroupRoster=productionGroup && eligible.length>=2 && eligible.length<=4 && eligible.every(m=>m.devices.length===1) && allCandidates.some(d=>d.deviceId===self);
   const pinned = new Set(productionDm ? snapshot?.pinnedDeviceIds ?? [] : []);
   const selectedIds = allCandidates
     .filter(
       (record) =>
-        record.deviceId === self || record.deviceId === singlePeer || selected.includes(record.deviceId),
+        record.deviceId === self || record.deviceId === singlePeer || singleGroupRoster || selected.includes(record.deviceId),
     )
     .map((record) => record.deviceId)
     .sort();
@@ -487,6 +498,14 @@ function ScopedNativeGroupPanel({
     !busy &&
     !restartOpen,
   );
+  // Never retarget a chosen file to a new generation/roster. Keep the
+  // browser File only in memory, and never read or upload it on selection.
+  const fileReady=mediaEnabled && !uploadDraining && !!snapshot?.canSend && !!head && !blocked && !restartOpen;
+  const selectedFile=fileReady && fileChoice && sameGeneration(head,fileChoice.head)?fileChoice:null;
+  useEffect(()=>{
+    if(!fileReady || !head || (fileChoice && !sameGeneration(head,fileChoice.head)))setFileChoice(null);
+  },[fileReady,head?.generation,head?.groupId,head?.rosterHash,fileChoice]);
+  const maxFileLabel=new Intl.NumberFormat(language).format(NATIVE_DM_MEDIA_MAX_BYTES / (1024*1024))+" MiB";
   const showRestart =
     !policyWaiting &&
     snapshot?.restartAllowed &&
@@ -550,7 +569,7 @@ function ScopedNativeGroupPanel({
     singlePeer, snapshot, request, head, validRequest, needsConsent, validConsent]);
   return (
     <section
-      aria-label={group.title}
+      aria-label={productionGroup?groupReleaseCopy(language).group:group.title}
       className="space-y-4 rounded-xl border border-border bg-card p-4"
       aria-busy={busy}
     >
@@ -628,7 +647,7 @@ function ScopedNativeGroupPanel({
               (restartOpen && status?.asyncSetupAvailable)) && (
               <p className="text-sm text-muted-foreground">{offlineCopy.setupWindow}</p>
           )}
-          {productionDm && status && !restartOpen && !failed && !pending && !blocked && !snapshot.locallyBlocked && (
+          {productionDm && !productionGroup && status && !restartOpen && !failed && !pending && !blocked && !snapshot.locallyBlocked && (
             <NativeDmSetupProgress status={status}/>
           )}
           {pending && (
@@ -675,9 +694,9 @@ function ScopedNativeGroupPanel({
                   </p>
                 )}
                 <p className="text-sm text-muted-foreground">
-                  {request && !singlePeer ? group.select : unverifiedIds.length > 0 ? group.verify : ""}
+                  {request && !singlePeer && !singleGroupRoster ? group.select : unverifiedIds.length > 0 ? group.verify : ""}
                 </p>
-                {request && !singlePeer &&
+                {request && !singlePeer && !singleGroupRoster &&
                   eligible.map((member, index) => (
                     <fieldset
                       key={member.ownerId}
@@ -688,7 +707,7 @@ function ScopedNativeGroupPanel({
                         {group.member} {index + 1}
                       </legend>
                       <code className="block break-all text-xs text-muted-foreground">
-                        {member.ownerId}
+                        {productionGroup?memberLabel(member.ownerId):member.ownerId}
                       </code>
                       {member.devices.length === 0 && (
                         <p className="text-sm text-muted-foreground">
@@ -732,7 +751,8 @@ function ScopedNativeGroupPanel({
                     </legend>
                     {unverifiedIds.map((id) => (
                       <label key={id} className="block space-y-1 text-sm">
-                        {(!productionDm || unverifiedIds.length > 1) && <code className="block break-all font-medium">{id}</code>}
+                        {productionGroup && <bdi className="block font-semibold">{memberLabel((allCandidates.find(r=>r.deviceId===id) ?? status?.roster.find(r=>r.deviceId===id))?.expectedOwnerId ?? id)}</bdi>}
+                        {(!productionDm || unverifiedIds.length > 1 || productionGroup) && <code className="block break-all font-medium">{id}</code>}
                         <textarea
                           aria-label={`${group.verify}: ${id}`}
                           value={fingerprints[id] ?? ""}
@@ -896,7 +916,7 @@ function ScopedNativeGroupPanel({
             <p role="status" className="text-sm text-muted-foreground">
               {mandatoryEncryption ? requiredCopy.invalidated : dm.invalidated}
             </p>
-          ) : !snapshot.canSend ||
+          ) : !snapshot.canSend || (productionGroup && !nativeClosed) ||
             restartOpen ||
             pending ||
             blocked ||
@@ -908,7 +928,7 @@ function ScopedNativeGroupPanel({
           ) : (
             <section className="@container/native-composer space-y-3">
               <p role="status" className="text-sm text-muted-foreground">
-                {productionDm && status?.state === "active" && status.plaintextWritesClosed && snapshot.locallyVerified
+                {productionDm && !productionGroup && status?.state === "active" && status.plaintextWritesClosed && snapshot.locallyVerified
                   ? offlineCopy.delivery
                   : mandatoryEncryption ? requiredCopy.ready : inbox.ready}
               </p>
@@ -949,6 +969,7 @@ function ScopedNativeGroupPanel({
                     className={`flex ${message.deviceId === self ? "justify-end" : "justify-start"}`}
                   >
                     <div className="min-w-0 max-w-[85%] space-y-1 rounded-xl bg-muted p-3">
+                      {productionGroup && <bdi className="block text-xs font-medium">{memberLabel(status?.roster.find(r=>r.deviceId===message.deviceId)?.expectedOwnerId ?? message.deviceId)}</bdi>}
                       {!productionDm && <code className="block break-all text-xs text-muted-foreground">{message.deviceId}</code>}
                       {message.attachment ? (
                         <div className="space-y-2">
@@ -1066,19 +1087,16 @@ function ScopedNativeGroupPanel({
                       onChange={(event) => {
                         const file = event.target.files?.[0];
                         event.target.value = "";
-                        if (!file || busy || uploadDraining) return;
+                        if (!file || !fileReady || busy || !head) return;
+                        setBadSize(false);
                         if (
                           file.size < 1 ||
                           file.size > NATIVE_DM_MEDIA_MAX_BYTES
                         ) {
-                          setFailed(true);
+                          setFileChoice(null);setBadSize(true);
                           return;
                         }
-                        void run({
-                          kind: "sendAttachment",
-                          file,
-                          expectedHead: head,
-                        });
+                        setFileChoice({file,head});
                       }}
                     />
                     <Button
@@ -1100,18 +1118,26 @@ function ScopedNativeGroupPanel({
                   {inbox.send}
                 </Button>
               </form>
+              {selectedFile && <div role="group" aria-label={groupReleaseCopy(language).files} className="flex min-w-0 flex-wrap items-center gap-2 rounded-lg border p-2 text-sm">
+                <bdi className="min-w-0 flex-1 break-all">{selectedFile.file.name}</bdi>
+                <span className="text-xs text-muted-foreground">{new Intl.NumberFormat(language,{style:"unit",unit:"byte",unitDisplay:"short"}).format(selectedFile.file.size)}</span>
+                <Button type="button" variant="ghost" disabled={busy} onClick={()=>setFileChoice(null)}>{t("common.cancel")}</Button>
+                <Button type="button" aria-label={inbox.send+": "+groupReleaseCopy(language).files} disabled={busy} onClick={()=>{
+                  if(busy||!currentOwner()||!selectedFile||!fileReady||!sameGeneration(head,selectedFile.head))return;
+                  setFileChoice(null);
+                  void run({kind:"sendAttachment",file:selectedFile.file,expectedHead:selectedFile.head});
+                }}>{inbox.send}</Button>
+              </div>}
+              {mediaBuild && productionDm && status?.plaintextWritesClosed && snapshot.locallyVerified && !mediaEnabled &&
+                <a className="inline-flex min-h-11 items-center text-sm text-primary-text underline" href="/settings?section=account#settings-account-encrypted-files">{groupReleaseCopy(language).files}</a>}
               {mediaEnabled && uploadDraining && (
                 <p role="status" className="text-xs text-muted-foreground">
                   {requiredLegacyCopy.uploadDraining}
                 </p>
               )}
               {mediaEnabled && (
-                <p className="text-xs text-muted-foreground">
-                  {new Intl.NumberFormat(language, {
-                    style: "unit",
-                    unit: "megabyte",
-                    unitDisplay: "short",
-                  }).format(3)}
+                <p role={badSize?"alert":undefined} className="text-xs text-muted-foreground">
+                  {t("chat.attach")}: 1 – {maxFileLabel}
                 </p>
               )}
             </section>

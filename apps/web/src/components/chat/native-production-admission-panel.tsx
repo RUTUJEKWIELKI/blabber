@@ -5,6 +5,8 @@ import { ChevronDown, KeyRound, LockKeyholeOpen, ShieldCheck } from "lucide-reac
 import { Button } from "@blabber/ui/components/button";
 import { useI18n } from "@/lib/i18n";
 import { nativeProductionAdmissionCopy } from "@/lib/i18n/native-production-admission";
+import { groupReleaseCopy } from "@/lib/i18n/native-group-release";
+import { productionFilePreferenceEnabled } from "@/lib/e2ee/native-production-group-admission";
 import { nativeDmAccountCopy } from "@/lib/i18n/native-dm-account";
 import { nativeDmOfflineCopy } from "@/lib/i18n/native-dm-offline";
 import { nativeCutoverCopy } from "@/lib/i18n/native-cutover";
@@ -35,6 +37,7 @@ function Panel({ownerId, conversationId, onLegacyWriterChange}: Props) {
   const cache = useQueryClient();
   const {language,t} = useI18n();
   const copy = nativeProductionAdmissionCopy(language), labels = nativeDmAccountCopy(language);
+  const filePreference = productionFilePreferenceEnabled() ? groupReleaseCopy(language) : null;
   const [snapshot,setSnapshot] = useState<ProductionAdmission|null>(null);
   const [busy,setBusy] = useState(false);
   const [problem,setProblem] = useState<ProductionAdmissionError["code"]|null>(null);
@@ -166,7 +169,7 @@ function Panel({ownerId, conversationId, onLegacyWriterChange}: Props) {
         {conversationId?<span className="font-medium">{active?labels.title:labels.plain}</span>:<h3 id="settings-account-e2ee" tabIndex={-1} className="font-semibold">{labels.title}</h3>}
         {status&&problem!=="unavailable"&&<p role="status" className="mt-1 text-xs text-muted-foreground">{status}</p>}
       </div>
-      {!conversationId&&canEnable&&<p id={disclosureId} className="w-full pb-1 text-sm leading-relaxed text-muted-foreground">{labels.scope}</p>}
+      {!conversationId&&canEnable&&<p id={disclosureId} className="w-full pb-1 text-sm leading-relaxed text-muted-foreground">{labels.scope}{filePreference&&<> <a href="#settings-account-encrypted-files" className="text-primary-text underline">{filePreference.files}</a></>}</p>}
       {primary}
       <button type="button" aria-expanded={expanded} aria-controls={detailsId} aria-label={labels.details} title={labels.details}
         onClick={()=>{setExpanded(!expanded);setConfirmWithdrawal(false);}}
@@ -177,7 +180,7 @@ function Panel({ownerId, conversationId, onLegacyWriterChange}: Props) {
     {problem==="pending_legacy_writes"&&<p role="alert" className="pb-2 text-sm text-muted-foreground">{labels.pendingWrites}</p>}
     {problem==="unavailable"&&<p role="alert" className="pb-2 text-sm text-muted-foreground">{t("chat.loadError")}</p>}
     <div id={detailsId} hidden={!expanded} className="space-y-2 border-t border-border py-3 text-sm text-muted-foreground">
-      <p>{copy.description}</p><p>{nativePolicyIntroCopy(language).backupUnavailable}</p><p>{copy.pilotLimits}</p>
+      <p>{filePreference?labels.scope:copy.description}</p>{filePreference&&<a className="inline-flex min-h-11 items-center text-primary-text underline" href="/settings?section=account#settings-account-encrypted-files">{filePreference.allowFiles}</a>}<p>{nativePolicyIntroCopy(language).backupUnavailable}</p><p>{copy.pilotLimits}</p>
       <p>{nativeDmOfflineCopy(language).delivery}</p>
       {canWithdraw&&!confirmWithdrawal&&<Button type="button" variant="outline" className="min-h-11" disabled={busy||!!problem} onClick={()=>setConfirmWithdrawal(true)}>{copy.withdraw}</Button>}
       {canWithdraw&&confirmWithdrawal&&<div className="space-y-2">

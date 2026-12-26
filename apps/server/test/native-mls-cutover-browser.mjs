@@ -231,6 +231,10 @@ async function sendAttachment(account,file){
   const region=nativeRegion(account.page), chooser=account.page.waitForEvent("filechooser");
   await button(region,"Attach a file").click();
   await (await chooser).setFiles({name:file.name,mimeType:"text/plain",buffer:Buffer.from(file.body)});
+  const selection=region.getByRole("group").filter({hasText:file.name});
+  await expect(selection).toBeVisible();
+  await selection.getByRole("button",{name:/^Send:/}).click();
+  await expect(selection).toHaveCount(0);
   await expect(region.getByText(file.name,{exact:true})).toBeVisible({timeout:30000});
 }
 async function readAttachment(account,file){
@@ -601,7 +605,16 @@ try {
   assert.deepEqual((await db.message.findMany({where:{conversationId},select:{id:true},orderBy:{id:"asc"}})).map(row=>row.id),[legacy.id,poll.id].sort());
   await send(a,firstText);for(const account of [b,c]){await refresh(account);await expect(nativeRegion(account.page).getByText(firstText,{exact:true})).toBeVisible();}
   await send(c,secondText);for(const account of [a,b]){await refresh(account);await expect(nativeRegion(account.page).getByText(secondText,{exact:true})).toBeVisible();}
-  await sendAttachment(a,attachments[0]);await readAttachment(b,attachments[0]);await readAttachment(c,attachments[0]);
+  // Once the group is active, uploading/sending a file must not require a
+  // connected recipient renderer, including when the mobile client is gone.
+  const firstMediaBefore=await db.nativeMlsMediaObject.count({where:{conversationId,protocol:3,state:"attached"}});
+  await disconnectDevice(b);
+  await sendAttachment(a,attachments[0]);
+  assert.equal(b.context.pages().length,0);
+  assert.equal(await db.nativeMlsMediaObject.count({where:{conversationId,protocol:3,state:"attached"}}),firstMediaBefore+1);
+  await readAttachment(c,attachments[0]);
+  await reconnectDevice(b,conversationId,true);
+  await readAttachment(b,attachments[0]);
   console.log("Canonical Messages cutover: all devices explicitly consented, immutable closure recorded, read-only legacy archive and old writer denial, genuine three-member native encrypted text and file download.");
   const firstHead=await db.nativeMlsV3Generation.findUniqueOrThrow({where:{conversationId_generation:{conversationId,generation:1}},select:{generation:true,groupId:true,rosterHash:true}});
   const heldRead=await prepareOldRead(c,conversationId,firstHead);
@@ -631,7 +644,13 @@ try {
   await approve(a,agreeName,survivors);await waitReady(survivors);
   await send(a,successorText);await refresh(b);await expect(nativeRegion(b.page).getByText(successorText,{exact:true})).toBeVisible();
   await send(b,successorReply);await refresh(a);await expect(nativeRegion(a.page).getByText(successorReply,{exact:true})).toBeVisible();
-  await sendAttachment(b,attachments[1]);await readAttachment(a,attachments[1]);
+  // Repeat in the opposite direction with a fresh group after removal. The
+  // returning member must not need a peer to publish any new encryption key.
+  await disconnectDevice(a);
+  await sendAttachment(b,attachments[1]);
+  assert.equal(a.context.pages().length,0);
+  await reconnectDevice(a,conversationId,true);
+  await readAttachment(a,attachments[1]);
   await b.page.reload();await openNative(b);await refresh(b);
   for(const account of survivors){
     const region=nativeRegion(account.page);
@@ -670,6 +689,8 @@ try {
   await expect(newcomer.page.getByText("Legacy history is not available to this account.",{exact:true})).toBeVisible({timeout:30000});
   await expect(newcomer.page.getByText(archiveName,{exact:true})).toHaveCount(0);
   await expect(newcomer.page.getByText(oldText,{exact:true})).toHaveCount(0);
+  for(const file of attachments)await expect(newcomer.page.getByText(file.name,{exact:true})).toHaveCount(0);
+  await expect(button(newcomer.page,"Download file")).toHaveCount(0);
   await expect(field(newcomer.page,writeName)).toHaveCount(0);
   assert.equal(await isFenced(conversationId),true);
   await expectClosed(newcomer,"chat.sendMessage",{conversationId,content:bypassText});
@@ -685,7 +706,7 @@ try {
   const logPath=await realpath(env.NATIVE_MLS_LOCAL_API_LOG_FILE);assert.equal(logPath,env.NATIVE_MLS_LOCAL_API_LOG_FILE);
   const log=await readFile(logPath);assert.ok(!canaries.some(text=>log.includes(Buffer.from(text))),"private text is absent from disposable API logs");
   console.log("Native fixture rejected-operation summary: "+JSON.stringify(statuses));
-  console.log("Native MLS canonical Messages browser acceptance passed: unanimous separate cutover approvals, closed ordinary writers, read-only archive, real three-account text and attachment encryption, removal/rotation and successor-only history on desktop/mobile, no plaintext fallback or external browser requests.");
+  console.log("Native MLS canonical Messages browser acceptance passed: unanimous separate cutover approvals, closed ordinary writers, read-only archive, real three-account text and bidirectional offline attachment delivery, removal/rotation and successor-only history on desktop/mobile, no plaintext fallback or external browser requests.");
   }
 } catch(error){
   // Report only synthetic state counters, stable status codes and route names.

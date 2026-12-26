@@ -69,6 +69,24 @@ describe("browser-specific native preparation and PWA isolation",()=>{
     document("https://incommon.rocks/secure-messages");expect(await policy.prepareNativeProductionBrowser()).toBe(false);
     expect(storage.has(KEY)).toBe(false);
   });
+  it("enables production files only for an active, closed and separately admitted V3 generation in a prepared document",async()=>{
+    storage.set(KEY,MARKER);
+    vi.stubEnv("PROD",true);
+    for(const flag of ["DM_PILOT","DM_RESTART_PILOT","GROUP_PILOT","PRODUCTION_DM_PILOT","PRODUCTION_MEDIA_PILOT"])
+      vi.stubEnv("VITE_E2EE_NATIVE_MLS_"+flag,"true");
+    vi.stubGlobal("__INCOMMON_NATIVE_PRODUCTION_ORIGIN__",origin);
+    const config=await import("./native-dm-config"),browser=await import("./native-production-browser");
+    const ready={state:"active",plaintextWritesClosed:true,nativeCutover:{},legacyUploadDrainPending:false,mediaV1Available:true as const};
+    expect(config.nativeGroupMediaStatusAllowed(ready)).toBe(false);
+    expect(await browser.confirmNativeProductionBrowserDocument()).toBe(true);
+    expect(config.nativeGroupMediaStatusAllowed(ready)).toBe(true);
+    for(const status of [undefined,{...ready,state:"pending"},{...ready,nativeCutover:null},
+      {...ready,plaintextWritesClosed:false},{...ready,legacyUploadDrainPending:true},{...ready,mediaV1Available:undefined}])
+      expect(config.nativeGroupMediaStatusAllowed(status)).toBe(false);
+    vi.stubEnv("VITE_E2EE_NATIVE_MLS_PRODUCTION_MEDIA_PILOT","false");expect(config.nativeGroupMediaStatusAllowed(ready)).toBe(false);
+    vi.stubEnv("VITE_E2EE_NATIVE_MLS_PRODUCTION_MEDIA_PILOT","true");
+    storage.delete(KEY);expect(config.nativeGroupMediaStatusAllowed(ready)).toBe(false);
+  });
   it("fails closed if a stale tab later gains control; removal never resurrects the same document",async()=>{
     storage.set(KEY,MARKER);const policy=await import("./native-production-browser");
     expect(await policy.confirmNativeProductionBrowserDocument()).toBe(true);

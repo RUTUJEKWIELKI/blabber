@@ -161,6 +161,21 @@ test("actual limited production and ordinary-DM builds preserve their separate V
     assert.ok(ordinarySource.every(code=>!code.includes(hostname)));
     assert.ok(ordinarySource.some(code=>code.includes("incommon:native-browser-boundary:v1")),"Durable browser opt-out must ship with the active worker");
 
+    // The separate private file opt-in must build the maintained file codec
+    // on the canonical production app, while keeping it and both crypto WASMs
+    // outside the ordinary shell cache. Never make the older media flags legal.
+    const files=build("ordinary-private-files",{...dmMode,VITE_E2EE_NATIVE_MLS_PRODUCTION_MEDIA_PILOT:"true"});
+    assert.equal(files.status,0,files.log.slice(-2400));
+    const fileAssets=await readdir(join(files.outDir,"assets"));
+    const fileWorker=await readFile(join(files.outDir,"sw.js"),"utf8");
+    const descriptor=fileWorker.split("\n").find(line=>line.startsWith(productionDmAssetDeclaration));
+    assert.ok(descriptor?.endsWith(");"));
+    const protectedFiles=JSON.parse(descriptor.slice(productionDmAssetDeclaration.length,-2));
+    const fileWasm=fileAssets.filter(name=>/matrix.*crypto.*\.wasm$/i.test(name));
+    assert.ok(fileWasm.length>0,"Attachment WASM must be emitted by the production files build");
+    for(const asset of fileWasm)assert.ok(protectedFiles.includes("/assets/"+asset),"Private file WASM must be network-only");
+    await reject("groups-with-legacy-cohort",{VITE_E2EE_NATIVE_MLS_PRODUCTION_GROUP_PILOT:"true"},/groups require the ordinary production audience/);
+    await reject("files-with-legacy-cohort",{VITE_E2EE_NATIVE_MLS_PRODUCTION_MEDIA_PILOT:"true"},/media requires the ordinary production audience/);
     const targetError=/Native MLS production candidate requires explicit Vercel production build metadata/;
     const originError=/Native MLS production requires the explicitly pinned canonical origin/;
     const scopeError=/Native MLS production supports only the limited V3 text candidate/;

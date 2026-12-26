@@ -4,9 +4,9 @@
  * The file's encryption metadata is authenticated by the *MLS application
  * message*, not by an ordinary upload, object ID, or this parser.
  *
- * This module is deliberately not mounted in the app. A future native media
- * transport must bind every reservation/read to a verified device, exact
- * logical conversation generation, current membership and a private bucket.
+ * A native media transport must bind every reservation/read to a verified
+ * device, exact logical conversation generation, current membership and a
+ * private bucket. Neither a descriptor nor its ID grants storage access.
  */
 export const MAX_NATIVE_ATTACHMENT_BYTES = 8 * 1024 * 1024;
 export const MAX_NATIVE_ATTACHMENT_ENVELOPE_BYTES = 2048;
