@@ -6,16 +6,23 @@ import { expect, test } from "@playwright/test";
 // disposable origin, not fake-indexeddb or the production application.
 test("V3 journal migrates one generation, commits bounded rows and fails closed on write failure", async ({ page }) => {
   const origin = "http://127.0.0.1:34731";
-  const journal = stripTypeScriptTypes(
-    readFileSync(new URL("../apps/web/src/lib/e2ee/native-dm-journal.ts", import.meta.url), "utf8"),
+  const actualModule = (file: string) => stripTypeScriptTypes(
+    readFileSync(new URL(`../apps/web/src/lib/e2ee/${file}`, import.meta.url), "utf8"),
   );
-  const fixture = readFileSync(new URL("./fixtures/native-mls-journal-check.mjs", import.meta.url), "utf8");
+  // The actual journal now imports the shared safe vault-opening helper.
+  // Serve both production modules with JavaScript MIME on this fixture-only
+  // origin; type stripping does not rewrite extensionless import specifiers.
+  const modules = new Map([
+    ["/journal.mjs", actualModule("native-dm-journal.ts")],
+    ["/native-storage-open", actualModule("native-storage-open.ts")],
+    ["/fixture.mjs", readFileSync(new URL("./fixtures/native-mls-journal-check.mjs", import.meta.url), "utf8")],
+  ]);
   await page.route(origin + "/**", route => {
     const path = new URL(route.request().url()).pathname;
-    if (path === "/journal.mjs" || path === "/fixture.mjs") {
-      return route.fulfill({ contentType: "text/javascript", body: path === "/journal.mjs" ? journal : fixture });
-    }
-    return route.fulfill({ contentType: "text/html", body: "<!doctype html><title>Local journal test</title>" });
+    const body = modules.get(path);
+    if (body !== undefined) return route.fulfill({ contentType: "text/javascript", body });
+    if (path === "/") return route.fulfill({ contentType: "text/html", body: "<!doctype html><title>Local journal test</title>" });
+    return route.fulfill({ status: 404, contentType: "text/plain", body: "Unknown fixture asset" });
   });
   await page.goto(origin);
   const result = await page.evaluate(async () => {
