@@ -190,5 +190,2285 @@
         ]
       }
     ]
+  },
+  "de": {
+    "title": "Nutzungsbedingungen",
+    "lead": "Dies ist ein Entwurf für incommon.rocks, keine derzeit geltende Fassung. Er erklärt, was passiert, wenn du etwas veröffentlichst, eine App verbindest oder dein Konto schließt.",
+    "sections": [
+      {
+        "id": "service",
+        "title": "incommon nutzen",
+        "paragraphs": [
+          "Auf incommon.rocks kannst du öffentliche Beiträge lesen, eigene veröffentlichen, Personen folgen und an Spaces und Gesprächen teilnehmen. Zum Veröffentlichen und zum Öffnen privater Gespräche brauchst du ein Konto. Nutze einen aktuellen Browser mit aktiviertem JavaScript. Für die Anmeldung muss er das Sitzungscookie akzeptieren.",
+          "Dieser Entwurf betrifft incommon.rocks. Andere können die quelloffene Software nach Maßgabe der Lizenz im Repository auf eigenen Domains betreiben. Sie entscheiden selbst, welche Funktionen sie aktivieren, und sind für ihre eigenen Bedingungen verantwortlich."
+        ],
+        "links": [
+          {
+            "label": "Hilfe zu incommon",
+            "href": "/help"
+          }
+        ]
+      },
+      {
+        "id": "account",
+        "title": "Dein Konto",
+        "paragraphs": [
+          "Wähle einen Benutzernamen, den du verwenden darfst, und behalte den Zugang zu deiner Anmeldemethode. Ein Anzeigename beweist nicht, dass jemand eine Person oder Organisation vertritt. Gib niemals Passwörter, Wiederherstellungscodes oder API-Token an jemanden weiter, der dich per Nachricht darum bittet."
+        ]
+      },
+      {
+        "id": "content",
+        "title": "Was mit deinen geteilten Inhalten geschieht",
+        "paragraphs": [
+          "Deine Rechte an deinen Werken bleiben bei dir. Wenn du etwas teilst, erteilst du dem Betreiber die nicht ausschließliche Erlaubnis, es zu speichern, sein Format oder seine Größe anzupassen und es dem von dir gewählten Publikum bereitzustellen, damit die Funktion genutzt werden kann. Bei einem Foto darf der Dienst etwa eine kleinere Vorschau erstellen. Das Eigentum geht dadurch nicht über.",
+          "Teile nur Material, das du verwenden darfst. Prüfe den Empfängerkreis vor dem Veröffentlichen oder Weitergeben eines Einladungslinks. Wurde ein öffentlicher Beitrag bereits kopiert, lässt sich die Kopie durch Löschen des Originals nicht zurückholen."
+        ],
+        "links": [
+          {
+            "label": "Datenschutzerklärung",
+            "href": "/privacy"
+          }
+        ]
+      },
+      {
+        "id": "conduct",
+        "title": "Gemeinschaftsräume nutzen",
+        "paragraphs": [
+          "Veröffentliche nichts Rechtswidriges und nutze incommon nicht, um andere zu belästigen, dich als jemand anderes auszugeben, zu betrügen oder andere zu gefährden. Sammle keine Zugangsdaten, umgehe keine Zugriffskontrollen und versende mit Bots keine unerwünschten Nachrichten. Spaces können genauere Regeln haben; verbotenes Verhalten wird dadurch nicht erlaubt."
+        ],
+        "links": [
+          {
+            "label": "Community-Richtlinien",
+            "href": "/community-guidelines"
+          }
+        ]
+      },
+      {
+        "id": "integrations",
+        "title": "Spiele öffnen oder Bots verbinden",
+        "paragraphs": [
+          "Ein externes Spiel öffnet sich auf der Website eines anderen Betreibers. Lies dessen Bedingungen, bevor du dort Informationen teilst. Prüfe beim Verbinden eines Bots die angeforderten Berechtigungen und erteile nur den benötigten Zugriff. Widerrufe nicht mehr gewünschten Zugriff. Bereits übermittelte Informationen werden dadurch nicht zurückgeholt."
+        ]
+      },
+      {
+        "id": "moderation",
+        "title": "Meldungen, Einschränkungen und Einsprüche",
+        "paragraphs": [
+          "Angemeldete Personen können Beiträge über deren Menü melden. Beschreibe den Vorfall und nenne das Original, statt den Inhalt erneut zu veröffentlichen. Manche Texte und Links werden automatisch geprüft. Eine Meldung beweist kein Fehlverhalten. Die Moderation kann den Kontext prüfen, eine Meldung verwerfen, Beiträge ausblenden oder entfernen, verwarnen oder ein Konto sperren.",
+          "Hältst du eine Entscheidung für falsch, melde dich an und öffne das Einspruchsformular. Nenne die Entscheidung und erkläre, welcher Kontext unberücksichtigt blieb. Dort siehst du deine Einsprüche und etwaige Prüfvermerke. Das Formular ist nicht für allgemeine Beschwerden über den Dienst bestimmt."
+        ],
+        "links": [
+          {
+            "label": "Einspruchsformular öffnen (Anmeldung erforderlich)",
+            "href": "/admin"
+          }
+        ]
+      },
+      {
+        "id": "closing",
+        "title": "incommon verlassen",
+        "paragraphs": [
+          "In den Kontoeinstellungen kannst du dein Konto deaktivieren oder die Löschung beantragen. Bei Deaktivierung wird dein Profil ausgeblendet; erneutes Anmelden aktiviert es wieder. Einen Löschantrag kannst du 30 Tage lang zurücknehmen. Diese Bedenkzeit ist keine Zusage, dass am 30. Tag jede Sicherung oder externe Kopie verschwindet."
+        ],
+        "links": [
+          {
+            "label": "Kontoeinstellungen öffnen (Anmeldung erforderlich)",
+            "href": "/settings?section=account"
+          }
+        ]
+      },
+      {
+        "id": "before-publication",
+        "title": "Bevor diese Bedingungen in Kraft treten",
+        "paragraphs": [
+          "Die rechtlichen Angaben zum Betreiber, die öffentliche Kontaktstelle für Beschwerden über den Dienst, die Voraussetzungen für ein Konto und das Datum des Inkrafttretens sind für diesen Entwurf noch nicht bestätigt. Durch das Lesen schließt du keinen Vertrag. Deine gesetzlichen Rechte und Rechtsbehelfe einschließlich zwingender Verbraucherschutzrechte bleiben unberührt."
+        ]
+      }
+    ]
+  },
+  "es": {
+    "title": "Condiciones de uso",
+    "lead": "Este borrador para incommon.rocks no está en vigor. Explica qué ocurre cuando publicas algo, conectas una aplicación o cierras tu cuenta.",
+    "sections": [
+      {
+        "id": "service",
+        "title": "Usar incommon",
+        "paragraphs": [
+          "En incommon.rocks puedes leer publicaciones públicas, publicar las tuyas, seguir a otras personas y participar en espacios y conversaciones. Necesitas una cuenta para publicar y abrir conversaciones privadas. Usa un navegador actualizado con JavaScript activado; para iniciar sesión, también debe aceptar la cookie de sesión.",
+          "Este borrador se refiere a incommon.rocks. Otras personas pueden alojar el software de código abierto en sus propios dominios conforme a la licencia del repositorio. Sus operadores deciden qué funciones activar y son responsables de sus propias condiciones."
+        ],
+        "links": [
+          {
+            "label": "Ayuda del servicio",
+            "href": "/help"
+          }
+        ]
+      },
+      {
+        "id": "account",
+        "title": "Tu cuenta",
+        "paragraphs": [
+          "Elige un nombre de usuario que tengas derecho a usar y conserva el acceso a tu método de inicio de sesión. El nombre visible no demuestra que alguien represente a una persona u organización. Nunca entregues contraseñas, códigos de recuperación ni tokens de API a quien te los pida por mensaje."
+        ]
+      },
+      {
+        "id": "content",
+        "title": "Qué ocurre con lo que compartes",
+        "paragraphs": [
+          "Conservas los derechos que tengas sobre tus obras. Al compartir algo, das al operador permiso no exclusivo para almacenarlo, adaptar su formato o tamaño y entregarlo al público que elijas para que la función pueda operar. Por ejemplo, al publicar una foto permites crear una vista previa más pequeña. Este permiso no transfiere la propiedad.",
+          "Comparte solo material que tengas derecho a usar. Comprueba el público antes de publicar o difundir un enlace de invitación. Si alguien ya ha copiado una publicación pública, eliminar el original no retira su copia."
+        ],
+        "links": [
+          {
+            "label": "Política de privacidad",
+            "href": "/privacy"
+          }
+        ]
+      },
+      {
+        "id": "conduct",
+        "title": "Convivencia en los espacios",
+        "paragraphs": [
+          "No publiques material ilegal ni uses incommon para acosar, suplantar identidades, estafar o poner en peligro a otras personas. No recopiles credenciales, eludas controles de acceso ni uses bots para enviar mensajes no solicitados. Las normas de cada espacio pueden ser más específicas, pero no permiten conductas prohibidas."
+        ],
+        "links": [
+          {
+            "label": "Normas de la comunidad",
+            "href": "/community-guidelines"
+          }
+        ]
+      },
+      {
+        "id": "integrations",
+        "title": "Al abrir un juego o conectar un bot",
+        "paragraphs": [
+          "Un juego externo se abre en el sitio de otro operador. Lee sus condiciones antes de compartir información allí. Al conectar un bot, revisa los permisos que solicita. Concede solo el acceso necesario y revoca el que ya no quieras dar. Esto no retira la información que ya haya recibido el otro servicio."
+        ]
+      },
+      {
+        "id": "moderation",
+        "title": "Denuncias, restricciones y recursos",
+        "paragraphs": [
+          "Con la sesión iniciada puedes denunciar una publicación desde su menú. Explica qué pasó e identifica el original; no publiques de nuevo el material. Algunos textos y enlaces se revisan automáticamente. Una denuncia no demuestra una infracción. El equipo de moderación puede revisar el contexto, desestimar una denuncia, ocultar o retirar una publicación, emitir una advertencia o suspender una cuenta.",
+          "Si crees que una decisión de moderación es incorrecta, inicia sesión y abre el formulario de recursos. Identifica la decisión y explica qué contexto no se tuvo en cuenta. En esa misma página verás tus recursos y las notas de revisión, si las hay. No es un formulario de reclamaciones generales sobre el servicio."
+        ],
+        "links": [
+          {
+            "label": "Abrir el formulario de recursos (requiere iniciar sesión)",
+            "href": "/admin"
+          }
+        ]
+      },
+      {
+        "id": "closing",
+        "title": "Dejar incommon",
+        "paragraphs": [
+          "En los ajustes puedes desactivar tu cuenta o solicitar su eliminación. La desactivación oculta tu perfil; al volver a iniciar sesión se reactiva. Tienes 30 días para cancelar una solicitud de eliminación. Es un plazo para cambiar de opinión, no una garantía de que todas las copias de seguridad o externas desaparezcan el día 30."
+        ],
+        "links": [
+          {
+            "label": "Abrir los ajustes de cuenta (requiere iniciar sesión)",
+            "href": "/settings?section=account"
+          }
+        ]
+      },
+      {
+        "id": "before-publication",
+        "title": "Antes de que entren en vigor estas condiciones",
+        "paragraphs": [
+          "Aún no se han confirmado para este borrador los datos legales del operador, el contacto público para reclamaciones sobre el servicio, los requisitos para tener cuenta ni la fecha de entrada en vigor. Leerlo no implica aceptar un contrato. No limita los derechos ni los recursos que te correspondan según la ley aplicable, incluidas las protecciones obligatorias de los consumidores."
+        ]
+      }
+    ]
+  },
+  "fr": {
+    "title": "Conditions d’utilisation",
+    "lead": "Ce projet pour incommon.rocks n’est pas en vigueur. Il explique ce qui se passe lorsque vous publiez du contenu, connectez une application ou fermez votre compte.",
+    "sections": [
+      {
+        "id": "service",
+        "title": "Utiliser incommon",
+        "paragraphs": [
+          "Sur incommon.rocks, vous pouvez lire des publications publiques, publier les vôtres, suivre des personnes et participer à des espaces et à des conversations. Un compte est nécessaire pour publier et ouvrir une conversation privée. Utilisez un navigateur à jour avec JavaScript activé ; la connexion nécessite également qu’il accepte le cookie de session.",
+          "Ce projet concerne incommon.rocks. D’autres personnes peuvent exploiter le logiciel libre sur leurs propres domaines dans le respect de la licence du dépôt. Ces opérateurs décident des fonctionnalités à activer et sont responsables de leurs propres conditions."
+        ],
+        "links": [
+          {
+            "label": "Aide sur le service",
+            "href": "/help"
+          }
+        ]
+      },
+      {
+        "id": "account",
+        "title": "Votre compte",
+        "paragraphs": [
+          "Choisissez un identifiant que vous avez le droit d’utiliser et conservez l’accès à votre moyen de connexion. Un nom affiché ne prouve pas qu’une personne représente quelqu’un ou un organisme. Ne communiquez jamais un mot de passe, un code de récupération ou un jeton d’API à quelqu’un qui vous le demande par message."
+        ]
+      },
+      {
+        "id": "content",
+        "title": "Que devient votre contenu ?",
+        "paragraphs": [
+          "Vous conservez les droits que vous détenez sur vos œuvres. En partageant un contenu, vous autorisez l’opérateur, à titre non exclusif, à le stocker, à en adapter le format ou la taille et à le transmettre au public choisi pour assurer le fonctionnement du service concerné. Publier une photo permet par exemple de créer un aperçu plus petit. Cette autorisation ne transfère pas la propriété.",
+          "Ne partagez que du contenu que vous avez le droit d’utiliser. Vérifiez le public visé avant de publier ou de diffuser un lien d’invitation. Si quelqu’un a déjà copié une publication publique, supprimer l’original ne permet pas de retirer sa copie."
+        ],
+        "links": [
+          {
+            "label": "Politique de confidentialité",
+            "href": "/privacy"
+          }
+        ]
+      },
+      {
+        "id": "conduct",
+        "title": "Vie dans les espaces partagés",
+        "paragraphs": [
+          "Ne publiez pas de contenu illicite et n’utilisez pas incommon pour harceler, usurper une identité, escroquer ou mettre autrui en danger. Ne collectez pas d’identifiants, ne contournez pas les contrôles d’accès et n’utilisez pas de bots pour envoyer des messages non sollicités. Les règles d’un espace peuvent être plus précises, mais ne permettent pas un comportement interdit."
+        ],
+        "links": [
+          {
+            "label": "Règles de la communauté",
+            "href": "/community-guidelines"
+          }
+        ]
+      },
+      {
+        "id": "integrations",
+        "title": "Ouvrir un jeu ou connecter un bot",
+        "paragraphs": [
+          "Un jeu externe s’ouvre sur le site d’un autre opérateur. Lisez ses conditions avant d’y partager des informations. Lorsque vous connectez un bot, vérifiez les autorisations demandées et n’accordez que les accès nécessaires. Révoquez les accès dont vous ne voulez plus ; cela ne retire pas les informations déjà reçues par l’autre service."
+        ]
+      },
+      {
+        "id": "moderation",
+        "title": "Signalements, restrictions et recours",
+        "paragraphs": [
+          "Une fois connecté, vous pouvez signaler une publication depuis son menu. Décrivez les faits et identifiez l’original sans republier le contenu. Certains textes et liens sont vérifiés automatiquement. Un signalement ne prouve pas une faute. La modération peut examiner le contexte, classer un signalement, masquer ou supprimer une publication, avertir ou suspendre un compte.",
+          "Si vous contestez une décision de modération, connectez-vous et ouvrez le formulaire de recours. Indiquez la décision et le contexte qui n’a pas été pris en compte. Cette page affiche également vos recours et les éventuelles observations à l’issue de leur examen. Ce formulaire n’est pas destiné aux réclamations générales sur le service."
+        ],
+        "links": [
+          {
+            "label": "Ouvrir le formulaire de recours (connexion requise)",
+            "href": "/admin"
+          }
+        ]
+      },
+      {
+        "id": "closing",
+        "title": "Quitter incommon",
+        "paragraphs": [
+          "Dans les paramètres, vous pouvez désactiver votre compte ou en demander la suppression. La désactivation masque votre profil ; vous reconnecter le réactive. Vous avez 30 jours pour annuler une demande de suppression. Ce délai de réflexion ne garantit pas la disparition de toutes les sauvegardes ou copies externes au trentième jour."
+        ],
+        "links": [
+          {
+            "label": "Ouvrir les paramètres du compte (connexion requise)",
+            "href": "/settings?section=account"
+          }
+        ]
+      },
+      {
+        "id": "before-publication",
+        "title": "Avant l’entrée en vigueur",
+        "paragraphs": [
+          "Les mentions légales de l’opérateur, le contact public pour les réclamations, les conditions d’admissibilité à un compte et la date d’entrée en vigueur ne sont pas encore confirmés pour ce projet. Le lire ne vaut pas acceptation d’un contrat. Il ne limite pas vos droits ou recours en vertu du droit applicable, notamment les protections impératives des consommateurs."
+        ]
+      }
+    ]
+  },
+  "uk": {
+    "title": "Умови користування",
+    "lead": "Це проєкт умов для incommon.rocks, а не чинні умови. Він пояснює, що відбувається, коли ви щось публікуєте, підключаєте застосунок або закриваєте обліковий запис.",
+    "sections": [
+      {
+        "id": "service",
+        "title": "Користування incommon",
+        "paragraphs": [
+          "На incommon.rocks можна читати публічні дописи, публікувати власні, стежити за людьми й долучатися до просторів і розмов. Для публікації та відкриття приватних розмов потрібен обліковий запис. Використовуйте актуальний браузер з увімкненим JavaScript; для входу він також має приймати файл cookie сеансу.",
+          "Цей проєкт стосується incommon.rocks. Інші можуть запускати програмне забезпечення з відкритим кодом на власних доменах відповідно до ліцензії репозиторію. Їхні оператори визначають доступні функції та відповідають за власні умови."
+        ],
+        "links": [
+          {
+            "label": "Довідка про сервіс",
+            "href": "/help"
+          }
+        ]
+      },
+      {
+        "id": "account",
+        "title": "Ваш обліковий запис",
+        "paragraphs": [
+          "Обирайте ім’я користувача, на яке маєте право, і зберігайте доступ до свого способу входу. Відображуване ім’я не доводить, що хтось представляє особу чи організацію. Не передавайте пароль, код відновлення чи токен API тому, хто просить це в повідомленні."
+        ]
+      },
+      {
+        "id": "content",
+        "title": "Що відбувається з опублікованим",
+        "paragraphs": [
+          "Ви зберігаєте належні вам права на свої твори. Поширюючи матеріал, ви надаєте оператору невиключний дозвіл зберігати його, змінювати формат або розмір і доставляти обраній вами аудиторії, щоб функція могла працювати. Наприклад, після публікації фото сервіс може створити зменшений попередній перегляд. Право власності не передається.",
+          "Поширюйте лише те, що маєте право використовувати. Перед публікацією чи поширенням посилання-запрошення перевірте аудиторію. Якщо хтось уже скопіював публічний допис, видалення оригіналу не відкличе копію."
+        ],
+        "links": [
+          {
+            "label": "Політика конфіденційності",
+            "href": "/privacy"
+          }
+        ]
+      },
+      {
+        "id": "conduct",
+        "title": "Правила спільних просторів",
+        "paragraphs": [
+          "Не публікуйте незаконних матеріалів і не використовуйте incommon для переслідування, видавання себе за інших, шахрайства чи створення небезпеки для людей. Не збирайте облікові дані, не обходьте контроль доступу й не розсилайте ботами небажані повідомлення. Простори можуть мати докладніші правила, але вони не дозволяють заборонених дій."
+        ],
+        "links": [
+          {
+            "label": "Правила спільноти",
+            "href": "/community-guidelines"
+          }
+        ]
+      },
+      {
+        "id": "integrations",
+        "title": "Відкриття гри або підключення бота",
+        "paragraphs": [
+          "Зовнішня гра відкривається на сайті іншого оператора. Прочитайте його умови, перш ніж ділитися там інформацією. Підключаючи бота, перевіряйте запитані дозволи й надавайте лише необхідний доступ. Відкликайте непотрібний доступ; це не поверне інформації, яку інший сервіс уже отримав."
+        ]
+      },
+      {
+        "id": "moderation",
+        "title": "Скарги на вміст, обмеження й оскарження",
+        "paragraphs": [
+          "Після входу можна поскаржитися на допис у його меню. Опишіть, що сталося, і вкажіть оригінал, не публікуючи матеріал повторно. Деякі тексти й посилання перевіряються автоматично. Скарга не доводить порушення. Модератори можуть вивчити контекст, відхилити скаргу, приховати чи видалити допис, попередити користувача або призупинити дію облікового запису.",
+          "Якщо вважаєте рішення модерації помилковим, увійдіть і відкрийте форму оскарження. Вкажіть рішення й поясніть, якого контексту не врахували. На цій самій сторінці видно ваші звернення та примітки за результатами розгляду, якщо вони є. Це не форма для загальних скарг на сервіс."
+        ],
+        "links": [
+          {
+            "label": "Відкрити форму оскарження (потрібен вхід)",
+            "href": "/admin"
+          }
+        ]
+      },
+      {
+        "id": "closing",
+        "title": "Вихід з incommon",
+        "paragraphs": [
+          "У налаштуваннях можна деактивувати обліковий запис або подати запит на видалення. Деактивація приховує профіль; повторний вхід його відновлює. Запит на видалення можна скасувати протягом 30 днів. Це час на зміну рішення, а не обіцянка, що всі резервні чи зовнішні копії зникнуть на 30-й день."
+        ],
+        "links": [
+          {
+            "label": "Відкрити налаштування облікового запису (потрібен вхід)",
+            "href": "/settings?section=account"
+          }
+        ]
+      },
+      {
+        "id": "before-publication",
+        "title": "До набрання умовами чинності",
+        "paragraphs": [
+          "Для цього проєкту ще не підтверджено юридичні реквізити оператора, публічний контакт для скарг на сервіс, критерії створення облікового запису й дату набрання чинності. Прочитання не означає укладення договору. Проєкт не обмежує ваших прав і засобів правового захисту за застосовним законодавством, зокрема обов’язкових гарантій захисту споживачів."
+        ]
+      }
+    ]
+  },
+  "it": {
+    "title": "Condizioni d’uso",
+    "lead": "Questa bozza per incommon.rocks non è in vigore. Spiega cosa succede quando pubblichi qualcosa, colleghi un’applicazione o chiudi il tuo account.",
+    "sections": [
+      {
+        "id": "service",
+        "title": "Usare incommon",
+        "paragraphs": [
+          "Su incommon.rocks puoi leggere post pubblici, pubblicare i tuoi, seguire persone e partecipare a spazi e conversazioni. Per pubblicare e aprire conversazioni private serve un account. Usa un browser aggiornato con JavaScript attivo; per accedere deve anche accettare il cookie di sessione.",
+          "Questa bozza riguarda incommon.rocks. Altri possono gestire il software open source sui propri domini nel rispetto della licenza del repository. I rispettivi gestori scelgono le funzioni da attivare e rispondono delle proprie condizioni."
+        ],
+        "links": [
+          {
+            "label": "Guida al servizio",
+            "href": "/help"
+          }
+        ]
+      },
+      {
+        "id": "account",
+        "title": "Il tuo account",
+        "paragraphs": [
+          "Scegli un nome utente che hai diritto di usare e conserva l’accesso al tuo metodo di autenticazione. Il nome visualizzato non dimostra che qualcuno rappresenti una persona o un’organizzazione. Non comunicare mai password, codici di recupero o token API a chi te li chiede in un messaggio."
+        ]
+      },
+      {
+        "id": "content",
+        "title": "Cosa succede a ciò che condividi",
+        "paragraphs": [
+          "Conservi i diritti che detieni sulle tue opere. Condividendo un contenuto, autorizzi il gestore, in via non esclusiva, a conservarlo, adattarne formato o dimensioni e distribuirlo al pubblico che scegli affinché la funzione operi. Pubblicare una foto consente ad esempio di crearne un’anteprima ridotta. Il permesso non trasferisce la proprietà.",
+          "Condividi solo materiale che hai diritto di usare. Verifica il pubblico prima di pubblicare o distribuire un link d’invito. Se qualcuno ha già copiato un post pubblico, eliminare l’originale non ritira la sua copia."
+        ],
+        "links": [
+          {
+            "label": "Informativa sulla privacy",
+            "href": "/privacy"
+          }
+        ]
+      },
+      {
+        "id": "conduct",
+        "title": "Vivere gli spazi condivisi",
+        "paragraphs": [
+          "Non pubblicare materiale illecito e non usare incommon per molestare, impersonare, truffare o mettere in pericolo altre persone. Non raccogliere credenziali, aggirare i controlli di accesso o usare bot per inviare messaggi indesiderati. Gli spazi possono avere regole più specifiche, che però non rendono ammesse condotte vietate."
+        ],
+        "links": [
+          {
+            "label": "Linee guida della comunità",
+            "href": "/community-guidelines"
+          }
+        ]
+      },
+      {
+        "id": "integrations",
+        "title": "Aprire un gioco o collegare un bot",
+        "paragraphs": [
+          "Un gioco esterno si apre sul sito di un altro gestore. Leggine le condizioni prima di condividere informazioni. Quando colleghi un bot, controlla le autorizzazioni richieste e concedi solo l’accesso necessario. Revoca gli accessi che non desideri più; ciò non ritira le informazioni già ricevute dall’altro servizio."
+        ]
+      },
+      {
+        "id": "moderation",
+        "title": "Segnalazioni, limitazioni e ricorsi",
+        "paragraphs": [
+          "Dopo l’accesso puoi segnalare un post dal suo menu. Descrivi l’accaduto e identifica l’originale senza ripubblicare il materiale. Alcuni testi e link sono controllati automaticamente. Una segnalazione non dimostra un illecito. I moderatori possono esaminare il contesto, archiviare la segnalazione, nascondere o rimuovere un post, inviare un avvertimento o sospendere un account.",
+          "Se ritieni errata una decisione di moderazione, accedi e apri il modulo per i ricorsi. Indica la decisione e spiega quale contesto non è stato considerato. Nella stessa pagina trovi i tuoi ricorsi e le eventuali note di riesame. Non è un modulo per reclami generici sul servizio."
+        ],
+        "links": [
+          {
+            "label": "Apri il modulo per i ricorsi (accesso richiesto)",
+            "href": "/admin"
+          }
+        ]
+      },
+      {
+        "id": "closing",
+        "title": "Lasciare incommon",
+        "paragraphs": [
+          "Nelle impostazioni puoi disattivare l’account o richiederne la cancellazione. La disattivazione nasconde il profilo; accedere di nuovo lo riattiva. Puoi annullare una richiesta di cancellazione entro 30 giorni. È un periodo per ripensarci, non una garanzia che ogni backup o copia esterna sparisca il trentesimo giorno."
+        ],
+        "links": [
+          {
+            "label": "Apri le impostazioni dell’account (accesso richiesto)",
+            "href": "/settings?section=account"
+          }
+        ]
+      },
+      {
+        "id": "before-publication",
+        "title": "Prima dell’entrata in vigore",
+        "paragraphs": [
+          "Per questa bozza non sono ancora confermati i dati legali del gestore, il contatto pubblico per i reclami sul servizio, i requisiti per avere un account e la data di entrata in vigore. Leggerla non significa accettare un contratto. Non limita i tuoi diritti o rimedi previsti dalla legge applicabile, comprese le tutele inderogabili dei consumatori."
+        ]
+      }
+    ]
+  },
+  "pt-BR": {
+    "title": "Termos de uso",
+    "lead": "Esta é uma minuta para incommon.rocks, não os termos em vigor. Ela explica o que acontece quando você publica algo, conecta um aplicativo ou encerra sua conta.",
+    "sections": [
+      {
+        "id": "service",
+        "title": "Usar o incommon",
+        "paragraphs": [
+          "No incommon.rocks você pode ler publicações públicas, publicar, seguir pessoas e participar de espaços e conversas. É preciso ter conta para publicar e abrir conversas privadas. Use um navegador atualizado com JavaScript ativado; para entrar, ele também deve aceitar o cookie de sessão.",
+          "Esta minuta trata do incommon.rocks. Outras pessoas podem usar o software de código aberto nos próprios domínios, conforme a licença do repositório. Os operadores escolhem os recursos que ativam e respondem pelos próprios termos."
+        ],
+        "links": [
+          {
+            "label": "Ajuda do serviço",
+            "href": "/help"
+          }
+        ]
+      },
+      {
+        "id": "account",
+        "title": "Sua conta",
+        "paragraphs": [
+          "Escolha um nome de usuário que você tenha o direito de usar e mantenha acesso ao seu método de login. O nome de exibição não comprova que alguém representa uma pessoa ou organização. Nunca forneça senha, código de recuperação ou token de API a quem pedir por mensagem."
+        ]
+      },
+      {
+        "id": "content",
+        "title": "O que acontece com o que você compartilha",
+        "paragraphs": [
+          "Você mantém os direitos que tem sobre suas obras. Ao compartilhar conteúdo, você concede ao operador permissão não exclusiva para armazená-lo, adaptar o formato ou tamanho e entregá-lo ao público escolhido para que o recurso funcione. Por exemplo, publicar uma foto permite criar uma prévia menor. A permissão não transfere a propriedade.",
+          "Compartilhe apenas materiais que você tenha direito de usar. Confira o público antes de publicar ou distribuir um link de convite. Se alguém já copiou uma publicação pública, excluir o original não retira essa cópia."
+        ],
+        "links": [
+          {
+            "label": "Política de privacidade",
+            "href": "/privacy"
+          }
+        ]
+      },
+      {
+        "id": "conduct",
+        "title": "Convivência nos espaços",
+        "paragraphs": [
+          "Não publique material ilegal nem use o incommon para assediar, se passar por outra pessoa, aplicar golpes ou colocar outras pessoas em risco. Não colete credenciais, burle controles de acesso nem use bots para enviar mensagens não solicitadas. Os espaços podem ter regras mais específicas, mas elas não autorizam condutas proibidas."
+        ],
+        "links": [
+          {
+            "label": "Diretrizes da comunidade",
+            "href": "/community-guidelines"
+          }
+        ]
+      },
+      {
+        "id": "integrations",
+        "title": "Ao abrir um jogo ou conectar um bot",
+        "paragraphs": [
+          "Jogos externos abrem no site de outro operador. Leia os termos dele antes de compartilhar informações. Ao conectar um bot, confira as permissões solicitadas e conceda somente o acesso necessário. Revogue o acesso que não desejar mais; isso não retira as informações que o outro serviço já recebeu."
+        ]
+      },
+      {
+        "id": "moderation",
+        "title": "Denúncias, restrições e recursos",
+        "paragraphs": [
+          "Após entrar, você pode denunciar uma publicação pelo menu dela. Descreva o ocorrido e identifique o original sem republicar o conteúdo. Alguns textos e links são verificados automaticamente. Uma denúncia não comprova infração. A moderação pode avaliar o contexto, arquivar uma denúncia, ocultar ou excluir uma publicação, emitir um aviso ou suspender uma conta.",
+          "Se considerar equivocada uma decisão da moderação, entre e abra o formulário de recurso. Indique a decisão e explique qual contexto não foi considerado. A mesma página mostra seus recursos e eventuais notas de revisão. Não é um formulário geral de reclamações sobre o serviço."
+        ],
+        "links": [
+          {
+            "label": "Abrir o formulário de recurso (requer login)",
+            "href": "/admin"
+          }
+        ]
+      },
+      {
+        "id": "closing",
+        "title": "Sair do incommon",
+        "paragraphs": [
+          "Nas configurações, você pode desativar sua conta ou pedir a exclusão. Desativá-la oculta seu perfil; entrar novamente o reativa. Você tem 30 dias para cancelar um pedido de exclusão. É um prazo para mudar de ideia, não uma garantia de que todo backup ou cópia externa desaparecerá no 30º dia."
+        ],
+        "links": [
+          {
+            "label": "Abrir as configurações da conta (requer login)",
+            "href": "/settings?section=account"
+          }
+        ]
+      },
+      {
+        "id": "before-publication",
+        "title": "Antes da entrada em vigor",
+        "paragraphs": [
+          "Os dados legais do operador, o contato público para reclamações sobre o serviço, os requisitos para ter conta e a data de vigência ainda não foram confirmados para esta minuta. Lê-la não significa aceitar um contrato. Ela não limita os direitos ou meios de reparação previstos na legislação aplicável, inclusive as proteções obrigatórias do consumidor."
+        ]
+      }
+    ]
+  },
+  "nl": {
+    "title": "Gebruiksvoorwaarden",
+    "lead": "Dit is een concept voor incommon.rocks, niet de geldende voorwaarden. Het legt uit wat er gebeurt als je iets plaatst, een app koppelt of je account sluit.",
+    "sections": [
+      {
+        "id": "service",
+        "title": "incommon gebruiken",
+        "paragraphs": [
+          "Op incommon.rocks kun je openbare berichten lezen, zelf berichten plaatsen, mensen volgen en deelnemen aan ruimtes en gesprekken. Je hebt een account nodig om iets te plaatsen en privégesprekken te openen. Gebruik een actuele browser met JavaScript ingeschakeld; om in te loggen moet deze ook de sessiecookie accepteren.",
+          "Dit concept betreft incommon.rocks. Anderen kunnen de opensourcesoftware op hun eigen domein draaien onder de licentie van de repository. De beheerders bepalen welke functies ze inschakelen en zijn verantwoordelijk voor hun eigen voorwaarden."
+        ],
+        "links": [
+          {
+            "label": "Hulp bij de dienst",
+            "href": "/help"
+          }
+        ]
+      },
+      {
+        "id": "account",
+        "title": "Je account",
+        "paragraphs": [
+          "Kies een gebruikersnaam die je mag gebruiken en zorg dat je toegang houdt tot je inlogmethode. Een weergavenaam bewijst niet dat iemand een persoon of organisatie vertegenwoordigt. Geef nooit een wachtwoord, herstelcode of API-token aan iemand die er in een bericht om vraagt."
+        ]
+      },
+      {
+        "id": "content",
+        "title": "Wat er gebeurt met wat je deelt",
+        "paragraphs": [
+          "Je behoudt de rechten die je op je werk hebt. Als je iets deelt, geef je de beheerder niet-exclusieve toestemming om het op te slaan, de indeling of grootte aan te passen en het aan het door jou gekozen publiek te leveren zodat de functie werkt. Bij een foto mag de dienst bijvoorbeeld een verkleinde voorvertoning maken. De eigendom gaat niet over.",
+          "Deel alleen materiaal dat je mag gebruiken. Controleer het publiek voordat je iets plaatst of een uitnodigingslink verspreidt. Heeft iemand een openbaar bericht al gekopieerd, dan verwijdert het wissen van het origineel die kopie niet."
+        ],
+        "links": [
+          {
+            "label": "Privacybeleid",
+            "href": "/privacy"
+          }
+        ]
+      },
+      {
+        "id": "conduct",
+        "title": "Omgang in gedeelde ruimtes",
+        "paragraphs": [
+          "Plaats geen onrechtmatig materiaal en gebruik incommon niet om anderen lastig te vallen, je voor een ander uit te geven, te frauderen of mensen in gevaar te brengen. Verzamel geen inloggegevens, omzeil geen toegangscontroles en gebruik geen bots voor ongevraagde berichten. Een ruimte kan specifiekere regels hebben, maar die staan verboden gedrag niet toe."
+        ],
+        "links": [
+          {
+            "label": "Communityrichtlijnen",
+            "href": "/community-guidelines"
+          }
+        ]
+      },
+      {
+        "id": "integrations",
+        "title": "Een spel openen of bot koppelen",
+        "paragraphs": [
+          "Een extern spel opent op de website van een andere beheerder. Lees de voorwaarden voordat je daar gegevens deelt. Controleer bij het koppelen van een bot de gevraagde rechten en geef alleen de nodige toegang. Trek toegang in die je niet meer wilt geven; daarmee haal je eerder ontvangen informatie niet bij de andere dienst terug."
+        ]
+      },
+      {
+        "id": "moderation",
+        "title": "Meldingen, beperkingen en bezwaar",
+        "paragraphs": [
+          "Als je bent ingelogd, kun je een bericht via het menu melden. Beschrijf wat er is gebeurd en wijs het origineel aan zonder het materiaal opnieuw te plaatsen. Sommige teksten en links worden automatisch gecontroleerd. Een melding is geen bewijs van een overtreding. Moderators kunnen de context bekijken, een melding afwijzen, een bericht verbergen of verwijderen, een waarschuwing geven of een account schorsen.",
+          "Vind je een moderatiebesluit onjuist, log dan in en open het bezwaarformulier. Benoem het besluit en leg uit welke context is gemist. Dezelfde pagina toont je bezwaren en eventuele beoordelingsnotities. Het is geen algemeen klachtenformulier voor de dienst."
+        ],
+        "links": [
+          {
+            "label": "Bezwaarformulier openen (inloggen vereist)",
+            "href": "/admin"
+          }
+        ]
+      },
+      {
+        "id": "closing",
+        "title": "incommon verlaten",
+        "paragraphs": [
+          "In de accountinstellingen kun je je account deactiveren of verwijdering aanvragen. Deactivering verbergt je profiel; opnieuw inloggen activeert het weer. Je kunt een verwijderingsverzoek binnen 30 dagen intrekken. Dit is bedenktijd, geen belofte dat elke back-up of externe kopie op dag 30 verdwijnt."
+        ],
+        "links": [
+          {
+            "label": "Accountinstellingen openen (inloggen vereist)",
+            "href": "/settings?section=account"
+          }
+        ]
+      },
+      {
+        "id": "before-publication",
+        "title": "Voordat deze voorwaarden ingaan",
+        "paragraphs": [
+          "De juridische gegevens van de beheerder, een openbaar contactpunt voor klachten over de dienst, de vereisten voor een account en de ingangsdatum zijn voor dit concept nog niet bevestigd. Het lezen ervan betekent niet dat je een overeenkomst aanvaardt. Het beperkt je rechten of rechtsmiddelen onder het toepasselijke recht niet, ook niet de dwingende consumentenbescherming."
+        ]
+      }
+    ]
+  },
+  "cs": {
+    "title": "Podmínky používání",
+    "lead": "Toto je návrh pro incommon.rocks, nikoli platné podmínky. Vysvětluje, co se stane, když něco zveřejníte, připojíte aplikaci nebo zrušíte účet.",
+    "sections": [
+      {
+        "id": "service",
+        "title": "Používání incommon",
+        "paragraphs": [
+          "Na incommon.rocks můžete číst veřejné příspěvky, publikovat vlastní, sledovat lidi a účastnit se dění v prostorech i konverzacích. K publikování a otevírání soukromých konverzací potřebujete účet. Použijte aktuální prohlížeč se zapnutým JavaScriptem; k přihlášení musí také přijímat soubor cookie relace.",
+          "Tento návrh se týká incommon.rocks. Jiní mohou otevřený software provozovat na vlastních doménách podle licence v repozitáři. Jejich provozovatelé si vybírají funkce a odpovídají za vlastní podmínky."
+        ],
+        "links": [
+          {
+            "label": "Nápověda ke službě",
+            "href": "/help"
+          }
+        ]
+      },
+      {
+        "id": "account",
+        "title": "Váš účet",
+        "paragraphs": [
+          "Zvolte si uživatelské jméno, které smíte používat, a zachovejte si přístup ke svému způsobu přihlášení. Zobrazované jméno nedokládá, že někdo zastupuje osobu nebo organizaci. Nikomu, kdo vás o to žádá ve zprávě, nedávejte heslo, kód pro obnovení ani token API."
+        ]
+      },
+      {
+        "id": "content",
+        "title": "Co se děje se sdíleným obsahem",
+        "paragraphs": [
+          "Práva, která máte ke svému dílu, vám zůstávají. Sdílením dáváte provozovateli nevýhradní svolení obsah uložit, přizpůsobit jeho formát či velikost a předat jej zvolenému publiku tak, aby funkce mohla fungovat. Ze zveřejněné fotografie může služba například vytvořit menší náhled. Vlastnictví se tím nepřevádí.",
+          "Sdílejte pouze materiál, který smíte použít. Před publikováním nebo rozesláním odkazu s pozvánkou zkontrolujte publikum. Pokud již někdo veřejný příspěvek zkopíroval, smazáním originálu jeho kopii nestáhnete."
+        ],
+        "links": [
+          {
+            "label": "Zásady ochrany soukromí",
+            "href": "/privacy"
+          }
+        ]
+      },
+      {
+        "id": "conduct",
+        "title": "Chování ve sdílených prostorech",
+        "paragraphs": [
+          "Nezveřejňujte protiprávní materiál a nepoužívejte incommon k obtěžování, vydávání se za jiné osoby, podvodům nebo ohrožování druhých. Neshromažďujte přístupové údaje, neobcházejte řízení přístupu a nepoužívejte boty k nevyžádaným zprávám. Prostor může mít podrobnější pravidla, ta však nepovolují zakázané jednání."
+        ],
+        "links": [
+          {
+            "label": "Pravidla komunity",
+            "href": "/community-guidelines"
+          }
+        ]
+      },
+      {
+        "id": "integrations",
+        "title": "Když otevřete hru nebo připojíte bota",
+        "paragraphs": [
+          "Externí hra se otevře na webu jiného provozovatele. Před sdílením informací si přečtěte jeho podmínky. Při připojení bota ověřte požadovaná oprávnění a udělte jen nezbytný přístup. Nepotřebný přístup odvolejte; to nevrátí informace, které již druhá služba získala."
+        ]
+      },
+      {
+        "id": "moderation",
+        "title": "Hlášení, omezení a odvolání",
+        "paragraphs": [
+          "Po přihlášení můžete příspěvek nahlásit z jeho nabídky. Popište událost a označte originál, materiál nepublikujte znovu. Některé texty a odkazy se kontrolují automaticky. Hlášení není důkazem provinění. Moderátoři mohou posoudit souvislosti, hlášení zamítnout, příspěvek skrýt či odstranit, vydat varování nebo pozastavit účet.",
+          "Pokud považujete rozhodnutí moderátorů za nesprávné, přihlaste se a otevřete formulář pro odvolání. Uveďte rozhodnutí a vysvětlete opomenuté souvislosti. Na stejné stránce najdete svá odvolání a případné poznámky k přezkumu. Nejde o formulář pro obecné stížnosti na službu."
+        ],
+        "links": [
+          {
+            "label": "Otevřít formulář pro odvolání (vyžaduje přihlášení)",
+            "href": "/admin"
+          }
+        ]
+      },
+      {
+        "id": "closing",
+        "title": "Odchod z incommon",
+        "paragraphs": [
+          "V nastavení můžete účet deaktivovat nebo požádat o vymazání. Deaktivací se profil skryje; přihlášením jej znovu aktivujete. Žádost o vymazání lze zrušit do 30 dnů. Jde o čas na rozmyšlenou, nikoli o příslib, že 30. den zmizí všechny zálohy nebo externí kopie."
+        ],
+        "links": [
+          {
+            "label": "Otevřít nastavení účtu (vyžaduje přihlášení)",
+            "href": "/settings?section=account"
+          }
+        ]
+      },
+      {
+        "id": "before-publication",
+        "title": "Než podmínky nabudou účinnosti",
+        "paragraphs": [
+          "Právní údaje provozovatele, veřejný kontakt pro stížnosti na službu, podmínky pro zřízení účtu a datum účinnosti nebyly pro tento návrh dosud potvrzeny. Přečtením neuzavíráte smlouvu. Návrh neomezuje práva ani prostředky nápravy podle rozhodného práva včetně povinné ochrany spotřebitelů."
+        ]
+      }
+    ]
+  },
+  "sv": {
+    "title": "Användarvillkor",
+    "lead": "Detta är ett utkast för incommon.rocks, inte gällande villkor. Det förklarar vad som händer när du publicerar något, ansluter en app eller avslutar ditt konto.",
+    "sections": [
+      {
+        "id": "service",
+        "title": "Använda incommon",
+        "paragraphs": [
+          "På incommon.rocks kan du läsa offentliga inlägg, publicera egna, följa personer och delta i utrymmen och samtal. Du behöver ett konto för att publicera och öppna privata samtal. Använd en aktuell webbläsare med JavaScript aktiverat; för att logga in måste webbläsaren också tillåta sessionskakan.",
+          "Utkastet gäller incommon.rocks. Andra kan köra programvaran med öppen källkod på egna domäner enligt licensen i kodförrådet. Deras operatörer bestämmer vilka funktioner som aktiveras och ansvarar för sina egna villkor."
+        ],
+        "links": [
+          {
+            "label": "Hjälp med tjänsten",
+            "href": "/help"
+          }
+        ]
+      },
+      {
+        "id": "account",
+        "title": "Ditt konto",
+        "paragraphs": [
+          "Välj ett användarnamn som du har rätt att använda och behåll tillgången till din inloggningsmetod. Ett visningsnamn bevisar inte att någon företräder en person eller organisation. Ge aldrig ett lösenord, en återställningskod eller en API-token till någon som ber om det i ett meddelande."
+        ]
+      },
+      {
+        "id": "content",
+        "title": "Vad händer med det du delar?",
+        "paragraphs": [
+          "Du behåller de rättigheter du har till ditt verk. När du delar något ger du operatören ett icke-exklusivt tillstånd att lagra det, anpassa dess format eller storlek och leverera det till den målgrupp du väljer så att funktionen fungerar. Om du publicerar ett foto får tjänsten exempelvis skapa en mindre förhandsvisning. Tillståndet överför inte äganderätten.",
+          "Dela bara material du har rätt att använda. Kontrollera målgruppen innan du publicerar eller sprider en inbjudningslänk. Om någon redan har kopierat ett offentligt inlägg kan du inte dra tillbaka kopian genom att radera originalet."
+        ],
+        "links": [
+          {
+            "label": "Integritetspolicy",
+            "href": "/privacy"
+          }
+        ]
+      },
+      {
+        "id": "conduct",
+        "title": "I gemensamma utrymmen",
+        "paragraphs": [
+          "Publicera inte olagligt material och använd inte incommon för att trakassera andra, utge dig för att vara någon annan, bedra eller utsätta andra för fara. Samla inte in inloggningsuppgifter, kringgå inte åtkomstkontroller och använd inte bottar för oönskade meddelanden. Ett utrymme kan ha mer detaljerade regler men de gör inte förbjudna handlingar tillåtna."
+        ],
+        "links": [
+          {
+            "label": "Riktlinjer för gemenskapen",
+            "href": "/community-guidelines"
+          }
+        ]
+      },
+      {
+        "id": "integrations",
+        "title": "När du öppnar ett spel eller ansluter en bot",
+        "paragraphs": [
+          "Ett externt spel öppnas på en annan operatörs webbplats. Läs dess villkor innan du delar information där. Kontrollera vilka behörigheter en bot begär när du ansluter den och ge bara den åtkomst som behövs. Återkalla åtkomst som du inte längre vill ge; det återkallar inte information som den andra tjänsten redan har fått."
+        ]
+      },
+      {
+        "id": "moderation",
+        "title": "Anmälningar, begränsningar och överklaganden",
+        "paragraphs": [
+          "Inloggade användare kan anmäla ett inlägg via dess meny. Beskriv vad som hände och ange originalet utan att publicera materialet igen. Vissa texter och länkar kontrolleras automatiskt. En anmälan är inte bevis på en överträdelse. Moderatorer kan granska sammanhanget, avvisa en anmälan, dölja eller ta bort ett inlägg, ge en varning eller stänga av ett konto.",
+          "Om du anser att ett modereringsbeslut är fel, logga in och öppna formuläret för överklaganden. Ange beslutet och förklara vilket sammanhang som förbisågs. På samma sida visas dina överklaganden och eventuella granskningsanteckningar. Det är inte ett formulär för allmänna klagomål på tjänsten."
+        ],
+        "links": [
+          {
+            "label": "Öppna formuläret för överklaganden (inloggning krävs)",
+            "href": "/admin"
+          }
+        ]
+      },
+      {
+        "id": "closing",
+        "title": "Lämna incommon",
+        "paragraphs": [
+          "I kontoinställningarna kan du inaktivera kontot eller begära radering. Inaktivering döljer din profil; om du loggar in igen aktiveras den. Du kan ångra en begäran om radering inom 30 dagar. Det är betänketid, inte ett löfte om att alla säkerhetskopior eller externa kopior försvinner dag 30."
+        ],
+        "links": [
+          {
+            "label": "Öppna kontoinställningarna (inloggning krävs)",
+            "href": "/settings?section=account"
+          }
+        ]
+      },
+      {
+        "id": "before-publication",
+        "title": "Innan villkoren träder i kraft",
+        "paragraphs": [
+          "Operatörens juridiska uppgifter, en offentlig kontakt för klagomål, behörighetskraven för ett konto och ikraftträdandedatumet är ännu inte bekräftade för detta utkast. Att läsa det innebär inte att du godkänner ett avtal. Det begränsar inte dina rättigheter eller rättsmedel enligt tillämplig lag, inklusive tvingande konsumentskydd."
+        ]
+      }
+    ]
+  },
+  "tr": {
+    "title": "Kullanım koşulları",
+    "lead": "Bu metin incommon.rocks için hazırlanmış bir taslaktır; yürürlükte değildir. Bir içerik yayımladığınızda, uygulama bağladığınızda veya hesabınızı kapattığınızda ne olduğunu açıklar.",
+    "sections": [
+      {
+        "id": "service",
+        "title": "incommon kullanımı",
+        "paragraphs": [
+          "incommon.rocks üzerinde herkese açık gönderileri okuyabilir, kendi gönderilerinizi yayımlayabilir, kişileri takip edebilir, alanlara ve sohbetlere katılabilirsiniz. Gönderi yayımlamak ve özel sohbet açmak için hesap gerekir. JavaScript etkin, güncel bir tarayıcı kullanın; giriş yapmak için tarayıcının oturum çerezini kabul etmesi de gerekir.",
+          "Bu taslak incommon.rocks ile ilgilidir. Başkaları açık kaynak yazılımı, depodaki lisansa uygun olarak kendi alan adlarında çalıştırabilir. Bu sitelerin işletmecileri hangi özellikleri etkinleştireceklerini belirler ve kendi koşullarından sorumludur."
+        ],
+        "links": [
+          {
+            "label": "Hizmet yardımı",
+            "href": "/help"
+          }
+        ]
+      },
+      {
+        "id": "account",
+        "title": "Hesabınız",
+        "paragraphs": [
+          "Kullanma hakkınız olan bir kullanıcı adı seçin ve giriş yönteminize erişiminizi koruyun. Görünen ad, kişinin birini veya bir kuruluşu temsil ettiğini kanıtlamaz. Mesajla isteyen hiç kimseye parolanızı, kurtarma kodunuzu veya API erişim belirtecinizi vermeyin."
+        ]
+      },
+      {
+        "id": "content",
+        "title": "Paylaştıklarınıza ne olur?",
+        "paragraphs": [
+          "Eseriniz üzerindeki haklarınız sizde kalır. Bir içeriği paylaşmanız, özelliğin çalışabilmesi için işletmeciye içeriği saklama, biçimini ya da boyutunu uyarlama ve seçtiğiniz kitleye iletme konusunda münhasır olmayan izin verir. Örneğin bir fotoğraf yayımladığınızda hizmet daha küçük bir önizleme oluşturabilir. Bu izin mülkiyeti devretmez.",
+          "Yalnızca kullanma hakkınız olan materyalleri paylaşın. Yayımlamadan veya davet bağlantısı dağıtmadan önce hedef kitleyi kontrol edin. Biri herkese açık bir gönderiyi kopyalamışsa özgün gönderiyi silmeniz kopyasını geri almaz."
+        ],
+        "links": [
+          {
+            "label": "Gizlilik politikası",
+            "href": "/privacy"
+          }
+        ]
+      },
+      {
+        "id": "conduct",
+        "title": "Ortak alanlarda davranış",
+        "paragraphs": [
+          "Hukuka aykırı içerik yayımlamayın; incommon’u taciz, başkasının kimliğine bürünme, dolandırıcılık veya başkalarını tehlikeye atmak amacıyla kullanmayın. Giriş bilgileri toplamayın, erişim denetimlerini atlatmayın veya botlarla istenmeyen mesajlar göndermeyin. Bir alanın kuralları daha ayrıntılı olabilir ancak yasak davranışlara izin vermez."
+        ],
+        "links": [
+          {
+            "label": "Topluluk kuralları",
+            "href": "/community-guidelines"
+          }
+        ]
+      },
+      {
+        "id": "integrations",
+        "title": "Oyun açarken veya bot bağlarken",
+        "paragraphs": [
+          "Harici oyun başka bir işletmecinin sitesinde açılır. Orada bilgi paylaşmadan önce koşullarını okuyun. Bir bot bağlarken istediği yetkileri kontrol edin, yalnızca gerekli erişimi verin. Artık istemediğiniz erişimi iptal edin; bu, diğer hizmetin önceden aldığı bilgileri geri almaz."
+        ]
+      },
+      {
+        "id": "moderation",
+        "title": "Bildirimler, kısıtlamalar ve itirazlar",
+        "paragraphs": [
+          "Giriş yapanlar bir gönderiyi menüsünden bildirebilir. Olanları anlatın ve özgün gönderiyi belirtin; materyali yeniden yayımlamayın. Bazı metin ve bağlantılar otomatik kontrol edilir. Bildirim ihlalin kanıtı değildir. Moderatörler bağlamı inceleyebilir, bildirimi reddedebilir, gönderiyi gizleyebilir veya kaldırabilir, uyarı verebilir ya da hesabı askıya alabilir.",
+          "Bir moderasyon kararının yanlış olduğunu düşünüyorsanız giriş yapıp itiraz formunu açın. Kararı belirtin ve hangi bağlamın gözden kaçtığını açıklayın. Aynı sayfada itirazlarınızı ve varsa inceleme notlarını görebilirsiniz. Bu form hizmetle ilgili genel şikâyetler için değildir."
+        ],
+        "links": [
+          {
+            "label": "İtiraz formunu aç (giriş gerekli)",
+            "href": "/admin"
+          }
+        ]
+      },
+      {
+        "id": "closing",
+        "title": "incommon’dan ayrılma",
+        "paragraphs": [
+          "Hesap ayarlarında hesabınızı devre dışı bırakabilir veya silinmesini isteyebilirsiniz. Devre dışı bırakmak profilinizi gizler; tekrar giriş yaptığınızda yeniden etkinleşir. Silme talebini 30 gün içinde iptal edebilirsiniz. Bu süre fikrinizi değiştirmeniz içindir; tüm yedeklerin veya harici kopyaların 30. gün yok olacağı taahhüt edilmez."
+        ],
+        "links": [
+          {
+            "label": "Hesap ayarlarını aç (giriş gerekli)",
+            "href": "/settings?section=account"
+          }
+        ]
+      },
+      {
+        "id": "before-publication",
+        "title": "Koşullar yürürlüğe girmeden önce",
+        "paragraphs": [
+          "İşletmecinin yasal bilgileri, hizmetle ilgili şikâyetler için herkese açık iletişim bilgileri, hesap açma koşulları ve yürürlük tarihi bu taslak için henüz doğrulanmamıştır. Metni okumak bir sözleşmeyi kabul etmek anlamına gelmez. Taslak, emredici tüketici korumaları dahil, geçerli hukuktan doğan haklarınızı veya başvuru yollarınızı sınırlamaz."
+        ]
+      }
+    ]
+  },
+  "ja": {
+    "title": "利用規約",
+    "lead": "これは incommon.rocks 向けの草案で、現行の規約ではありません。投稿、アプリの連携、アカウントの閉鎖の際に何が起こるかを説明します。",
+    "sections": [
+      {
+        "id": "service",
+        "title": "incommon の利用",
+        "paragraphs": [
+          "incommon.rocks では公開投稿を読んだり、自分で投稿したり、人をフォローしたり、スペースや会話に参加したりできます。投稿と非公開の会話の開始にはアカウントが必要です。JavaScript を有効にした最新のブラウザーをお使いください。ログインにはセッション Cookie の許可も必要です。",
+          "この草案の対象は incommon.rocks です。他の人もリポジトリのライセンスに従い、自分のドメインでこのオープンソースソフトウェアを運営できます。各運営者が有効にする機能を決め、そのサービスの規約に責任を負います。"
+        ],
+        "links": [
+          {
+            "label": "サービスのヘルプ",
+            "href": "/help"
+          }
+        ]
+      },
+      {
+        "id": "account",
+        "title": "アカウント",
+        "paragraphs": [
+          "使用する権利のあるユーザー名を選び、ログイン手段を使える状態に保ってください。表示名だけでは、その人が個人や団体を代表している証明にはなりません。メッセージで求められても、パスワード、復旧コード、API トークンを渡さないでください。"
+        ]
+      },
+      {
+        "id": "content",
+        "title": "共有した内容の扱い",
+        "paragraphs": [
+          "作品についてあなたが持つ権利はそのまま残ります。共有すると、機能の提供に必要な範囲で、保存、形式やサイズの調整、選択した公開先への配信を非独占的に運営者に許可することになります。例えば写真を投稿すると、小さなプレビューを作成できます。この許可で所有権が移ることはありません。",
+          "利用する権利のあるものだけを共有してください。投稿したり招待リンクを配ったりする前に、公開先を確認してください。公開投稿を誰かが既に複製していた場合、元の投稿を削除してもコピーは回収できません。"
+        ],
+        "links": [
+          {
+            "label": "プライバシーポリシー",
+            "href": "/privacy"
+          }
+        ]
+      },
+      {
+        "id": "conduct",
+        "title": "共有スペースでの行動",
+        "paragraphs": [
+          "違法な内容を投稿したり、嫌がらせ、なりすまし、詐欺、他人を危険にさらす行為に incommon を使ったりしないでください。認証情報の収集、アクセス制御の回避、ボットによる望まれていないメッセージの送信も禁止です。各スペースはより具体的なルールを設けられますが、禁止行為が認められるわけではありません。"
+        ],
+        "links": [
+          {
+            "label": "コミュニティガイドライン",
+            "href": "/community-guidelines"
+          }
+        ]
+      },
+      {
+        "id": "integrations",
+        "title": "ゲームを開くとき・ボットを連携するとき",
+        "paragraphs": [
+          "外部ゲームは別の運営者のサイトで開きます。そこで情報を共有する前に、その利用規約を読んでください。ボットを連携するときは要求される権限を確認し、必要なものだけを許可してください。不要になったアクセス権は取り消せますが、他のサービスが既に受け取った情報は回収できません。"
+        ]
+      },
+      {
+        "id": "moderation",
+        "title": "通報、制限、異議申し立て",
+        "paragraphs": [
+          "ログインすると、投稿のメニューから通報できます。何が起きたかを説明し、内容を再投稿せずに元の投稿を示してください。一部のテキストとリンクは自動で確認されます。通報だけでは違反の証明にはなりません。モデレーターは前後関係を確認し、通報の却下、投稿の非表示・削除、警告、アカウント停止を行えます。",
+          "モデレーションの判断に誤りがあると思う場合は、ログインして異議申し立てフォームを開き、対象の判断と見落とされた事情を説明してください。同じページで自分の申し立てと審査に関するメモがあれば確認できます。サービス全般への苦情を受け付けるフォームではありません。"
+        ],
+        "links": [
+          {
+            "label": "異議申し立てフォームを開く（ログインが必要）",
+            "href": "/admin"
+          }
+        ]
+      },
+      {
+        "id": "closing",
+        "title": "incommon の利用をやめる",
+        "paragraphs": [
+          "アカウント設定で無効化や削除申請ができます。無効化するとプロフィールが非表示になり、再度ログインすると有効に戻ります。削除申請は30日以内なら取り消せます。これは考え直すための期間で、すべてのバックアップや外部コピーが30日目に消えるという保証ではありません。"
+        ],
+        "links": [
+          {
+            "label": "アカウント設定を開く（ログインが必要）",
+            "href": "/settings?section=account"
+          }
+        ]
+      },
+      {
+        "id": "before-publication",
+        "title": "規約の発効前に",
+        "paragraphs": [
+          "この草案では運営者の法的情報、サービスに関する苦情の公開窓口、アカウントの利用資格、発効日はまだ確定していません。読んだだけで契約に同意したことにはなりません。強行法規による消費者保護を含め、適用法上の権利や救済手段を制限するものではありません。"
+        ]
+      }
+    ]
+  },
+  "ko": {
+    "title": "이용약관",
+    "lead": "이 문서는 incommon.rocks의 초안이며 현재 효력이 있는 약관이 아닙니다. 글을 게시하거나 앱을 연결하거나 계정을 닫을 때 어떤 일이 일어나는지 설명합니다.",
+    "sections": [
+      {
+        "id": "service",
+        "title": "incommon 이용하기",
+        "paragraphs": [
+          "incommon.rocks에서는 공개 게시물을 읽거나 직접 게시하고, 사람들을 팔로우하며, 스페이스와 대화에 참여할 수 있습니다. 글을 게시하거나 비공개 대화를 열려면 계정이 필요합니다. JavaScript가 활성화된 최신 브라우저를 사용하세요. 로그인하려면 세션 쿠키도 허용해야 합니다.",
+          "이 초안은 incommon.rocks에 관한 것입니다. 다른 사람도 저장소의 라이선스에 따라 자신의 도메인에서 오픈 소스 소프트웨어를 운영할 수 있습니다. 해당 운영자가 사용할 기능을 정하고 자체 약관을 책임집니다."
+        ],
+        "links": [
+          {
+            "label": "서비스 도움말",
+            "href": "/help"
+          }
+        ]
+      },
+      {
+        "id": "account",
+        "title": "내 계정",
+        "paragraphs": [
+          "사용할 권리가 있는 사용자 이름을 선택하고 로그인 수단에 계속 접근할 수 있도록 하세요. 표시 이름만으로 특정 사람이나 단체를 대표한다는 사실이 증명되지는 않습니다. 누가 메시지로 요청하더라도 비밀번호, 복구 코드 또는 API 토큰을 주지 마세요."
+        ]
+      },
+      {
+        "id": "content",
+        "title": "공유한 콘텐츠의 처리",
+        "paragraphs": [
+          "자신의 창작물에 대해 보유한 권리는 그대로 유지됩니다. 콘텐츠를 공유하면 해당 기능을 제공하기 위해 운영자가 이를 저장하고 형식이나 크기를 조정하여 선택한 대상에게 전달할 수 있도록 비독점적으로 허락하게 됩니다. 예를 들어 사진을 게시하면 서비스에서 작은 미리보기를 만들 수 있습니다. 이 허락으로 소유권이 이전되지는 않습니다.",
+          "이용할 권리가 있는 자료만 공유하세요. 게시하거나 초대 링크를 배포하기 전에 공개 대상을 확인하세요. 누군가 공개 게시물을 이미 복사했다면 원본을 삭제해도 그 복사본은 회수할 수 없습니다."
+        ],
+        "links": [
+          {
+            "label": "개인정보 처리방침",
+            "href": "/privacy"
+          }
+        ]
+      },
+      {
+        "id": "conduct",
+        "title": "공유 공간 이용하기",
+        "paragraphs": [
+          "불법 자료를 게시하거나 incommon을 괴롭힘, 사칭, 사기 또는 다른 사람을 위험에 빠뜨리는 일에 사용하지 마세요. 인증 정보를 수집하거나 접근 통제를 우회하거나 봇으로 원치 않는 메시지를 보내지 마세요. 스페이스에는 더 구체적인 규칙이 있을 수 있지만 금지된 행동까지 허용되는 것은 아닙니다."
+        ],
+        "links": [
+          {
+            "label": "커뮤니티 지침",
+            "href": "/community-guidelines"
+          }
+        ]
+      },
+      {
+        "id": "integrations",
+        "title": "게임을 열거나 봇을 연결할 때",
+        "paragraphs": [
+          "외부 게임은 다른 운영자의 사이트에서 열립니다. 거기에서 정보를 공유하기 전에 해당 약관을 읽어보세요. 봇을 연결할 때는 요청하는 권한을 확인하고 꼭 필요한 범위만 허용하세요. 더 이상 원하지 않는 접근 권한은 철회하세요. 다른 서비스가 이미 받은 정보는 회수할 수 없습니다."
+        ]
+      },
+      {
+        "id": "moderation",
+        "title": "신고, 이용 제한 및 이의 제기",
+        "paragraphs": [
+          "로그인하면 게시물 메뉴에서 신고할 수 있습니다. 자료를 다시 게시하지 말고 무슨 일이 있었는지 설명하고 원본을 명시하세요. 일부 텍스트와 링크는 자동으로 검사합니다. 신고가 곧 위반의 증거는 아닙니다. 관리자는 맥락을 검토한 뒤 신고를 기각하거나, 게시물을 숨기거나 삭제하거나, 경고하거나, 계정을 정지할 수 있습니다.",
+          "관리 결정이 잘못되었다고 판단하면 로그인한 후 이의 제기 양식을 여세요. 해당 결정과 간과된 맥락을 설명하세요. 같은 페이지에서 자신의 이의 제기와 검토 메모가 있다면 이를 볼 수 있습니다. 서비스 전반에 대한 민원 양식은 아닙니다."
+        ],
+        "links": [
+          {
+            "label": "이의 제기 양식 열기(로그인 필요)",
+            "href": "/admin"
+          }
+        ]
+      },
+      {
+        "id": "closing",
+        "title": "incommon 떠나기",
+        "paragraphs": [
+          "계정 설정에서 계정을 비활성화하거나 삭제를 요청할 수 있습니다. 비활성화하면 프로필이 숨겨지고 다시 로그인하면 활성화됩니다. 삭제 요청은 30일 이내에 취소할 수 있습니다. 이는 결정을 바꿀 수 있는 기간이며 30일째에 모든 백업이나 외부 사본이 사라진다는 보장은 아닙니다."
+        ],
+        "links": [
+          {
+            "label": "계정 설정 열기(로그인 필요)",
+            "href": "/settings?section=account"
+          }
+        ]
+      },
+      {
+        "id": "before-publication",
+        "title": "약관이 시행되기 전",
+        "paragraphs": [
+          "이 초안에서는 운영자의 법적 정보, 서비스 민원을 위한 공개 연락처, 계정 이용 자격 및 시행일이 아직 확정되지 않았습니다. 읽었다고 해서 계약에 동의한 것은 아닙니다. 이 문서는 강행 소비자 보호 규정을 포함하여 관련 법률에 따른 권리나 구제 수단을 제한하지 않습니다."
+        ]
+      }
+    ]
+  },
+  "id": {
+    "title": "Ketentuan penggunaan",
+    "lead": "Ini adalah draf untuk incommon.rocks, bukan ketentuan yang sedang berlaku. Draf ini menjelaskan apa yang terjadi saat Anda memposting, menghubungkan aplikasi, atau menutup akun.",
+    "sections": [
+      {
+        "id": "service",
+        "title": "Menggunakan incommon",
+        "paragraphs": [
+          "Di incommon.rocks, Anda dapat membaca postingan publik, menerbitkan postingan sendiri, mengikuti orang lain, serta berpartisipasi dalam ruang dan percakapan. Akun diperlukan untuk memposting dan membuka percakapan pribadi. Gunakan peramban terkini dengan JavaScript aktif; untuk masuk, peramban juga harus menerima kuki sesi.",
+          "Draf ini berkaitan dengan incommon.rocks. Pihak lain dapat menjalankan perangkat lunak sumber terbuka ini di domain sendiri sesuai lisensi repositori. Pengelolanya menentukan fitur yang diaktifkan dan bertanggung jawab atas ketentuan masing-masing."
+        ],
+        "links": [
+          {
+            "label": "Bantuan layanan",
+            "href": "/help"
+          }
+        ]
+      },
+      {
+        "id": "account",
+        "title": "Akun Anda",
+        "paragraphs": [
+          "Pilih nama pengguna yang berhak Anda gunakan dan pertahankan akses ke metode masuk Anda. Nama tampilan tidak membuktikan seseorang mewakili individu atau organisasi tertentu. Jangan pernah memberikan kata sandi, kode pemulihan, atau token API kepada siapa pun yang memintanya melalui pesan."
+        ]
+      },
+      {
+        "id": "content",
+        "title": "Apa yang terjadi pada konten yang Anda bagikan",
+        "paragraphs": [
+          "Hak yang Anda miliki atas karya Anda tetap milik Anda. Dengan membagikannya, Anda memberikan izin non-eksklusif kepada pengelola untuk menyimpan, menyesuaikan format atau ukuran, dan menyampaikannya kepada audiens pilihan Anda agar fitur dapat berfungsi. Misalnya, mengunggah foto mengizinkan layanan membuat pratinjau lebih kecil. Izin ini tidak mengalihkan kepemilikan.",
+          "Bagikan hanya materi yang berhak Anda gunakan. Periksa audiens sebelum menerbitkan atau menyebarkan tautan undangan. Jika orang lain sudah menyalin postingan publik, menghapus postingan asli tidak dapat menarik kembali salinannya."
+        ],
+        "links": [
+          {
+            "label": "Kebijakan privasi",
+            "href": "/privacy"
+          }
+        ]
+      },
+      {
+        "id": "conduct",
+        "title": "Menggunakan ruang bersama",
+        "paragraphs": [
+          "Jangan memposting materi melanggar hukum atau menggunakan incommon untuk melecehkan, menyamar sebagai orang lain, menipu, atau membahayakan orang lain. Jangan mengumpulkan kredensial, mengakali kontrol akses, atau menggunakan bot untuk mengirim pesan yang tidak diminta. Aturan suatu ruang bisa lebih spesifik tetapi tidak membolehkan tindakan terlarang."
+        ],
+        "links": [
+          {
+            "label": "Pedoman komunitas",
+            "href": "/community-guidelines"
+          }
+        ]
+      },
+      {
+        "id": "integrations",
+        "title": "Saat membuka gim atau menghubungkan bot",
+        "paragraphs": [
+          "Gim eksternal terbuka di situs pengelola lain. Baca ketentuannya sebelum membagikan informasi di sana. Saat menghubungkan bot, periksa izin yang diminta dan berikan hanya akses yang diperlukan. Cabut akses yang tidak lagi diinginkan; tindakan ini tidak menarik informasi yang sudah diterima layanan lain."
+        ]
+      },
+      {
+        "id": "moderation",
+        "title": "Laporan, pembatasan, dan banding",
+        "paragraphs": [
+          "Setelah masuk, Anda dapat melaporkan postingan dari menunya. Jelaskan kejadiannya dan tunjukkan postingan asli tanpa mengunggah ulang materi. Sebagian teks dan tautan diperiksa secara otomatis. Laporan bukan bukti pelanggaran. Moderator dapat meninjau konteks, menolak laporan, menyembunyikan atau menghapus postingan, memberikan peringatan, atau menangguhkan akun.",
+          "Jika Anda merasa keputusan moderasi keliru, masuk dan buka formulir banding. Sebutkan keputusannya dan jelaskan konteks yang terlewat. Halaman yang sama menampilkan banding Anda dan catatan peninjauan jika ada. Ini bukan formulir keluhan umum mengenai layanan."
+        ],
+        "links": [
+          {
+            "label": "Buka formulir banding (perlu masuk)",
+            "href": "/admin"
+          }
+        ]
+      },
+      {
+        "id": "closing",
+        "title": "Meninggalkan incommon",
+        "paragraphs": [
+          "Di pengaturan akun, Anda dapat menonaktifkan akun atau meminta penghapusan. Penonaktifan menyembunyikan profil; masuk kembali mengaktifkannya. Permintaan penghapusan dapat dibatalkan dalam 30 hari. Ini waktu untuk berubah pikiran, bukan janji bahwa semua cadangan atau salinan eksternal akan hilang pada hari ke-30."
+        ],
+        "links": [
+          {
+            "label": "Buka pengaturan akun (perlu masuk)",
+            "href": "/settings?section=account"
+          }
+        ]
+      },
+      {
+        "id": "before-publication",
+        "title": "Sebelum ketentuan ini berlaku",
+        "paragraphs": [
+          "Identitas hukum pengelola, kontak publik untuk keluhan layanan, syarat kelayakan akun, dan tanggal berlaku belum dikonfirmasi untuk draf ini. Membacanya bukan berarti menyetujui kontrak. Draf ini tidak membatasi hak atau upaya hukum Anda berdasarkan hukum yang berlaku, termasuk perlindungan konsumen yang bersifat wajib."
+        ]
+      }
+    ]
+  },
+  "vi": {
+    "title": "Điều khoản sử dụng",
+    "lead": "Đây là bản dự thảo dành cho incommon.rocks, không phải điều khoản đang có hiệu lực. Tài liệu giải thích điều gì xảy ra khi bạn đăng nội dung, kết nối ứng dụng hoặc đóng tài khoản.",
+    "sections": [
+      {
+        "id": "service",
+        "title": "Sử dụng incommon",
+        "paragraphs": [
+          "Trên incommon.rocks, bạn có thể đọc bài công khai, đăng bài, theo dõi người khác, tham gia các không gian và cuộc trò chuyện. Bạn cần tài khoản để đăng bài và mở cuộc trò chuyện riêng tư. Hãy dùng trình duyệt cập nhật có bật JavaScript; để đăng nhập, trình duyệt còn phải cho phép cookie phiên.",
+          "Dự thảo này áp dụng cho incommon.rocks. Bên khác có thể vận hành phần mềm nguồn mở này trên tên miền riêng theo giấy phép trong kho mã. Họ quyết định bật tính năng nào và chịu trách nhiệm về điều khoản của mình."
+        ],
+        "links": [
+          {
+            "label": "Trợ giúp về dịch vụ",
+            "href": "/help"
+          }
+        ]
+      },
+      {
+        "id": "account",
+        "title": "Tài khoản của bạn",
+        "paragraphs": [
+          "Hãy chọn tên người dùng mà bạn có quyền sử dụng và duy trì quyền truy cập vào phương thức đăng nhập. Tên hiển thị không chứng minh ai đó đại diện cho một cá nhân hay tổ chức. Không bao giờ đưa mật khẩu, mã khôi phục hoặc mã thông báo API cho bất kỳ ai yêu cầu qua tin nhắn."
+        ]
+      },
+      {
+        "id": "content",
+        "title": "Nội dung bạn chia sẻ được xử lý thế nào",
+        "paragraphs": [
+          "Bạn vẫn giữ các quyền mình có đối với tác phẩm. Khi chia sẻ, bạn cho phép đơn vị vận hành, trên cơ sở không độc quyền, lưu trữ, điều chỉnh định dạng hoặc kích thước và chuyển nội dung tới đối tượng bạn chọn để tính năng hoạt động. Chẳng hạn, khi bạn đăng ảnh, dịch vụ có thể tạo bản xem trước nhỏ hơn. Sự cho phép này không chuyển quyền sở hữu.",
+          "Chỉ chia sẻ tài liệu bạn có quyền sử dụng. Kiểm tra đối tượng xem trước khi đăng hoặc phát liên kết mời. Nếu ai đó đã sao chép bài công khai, xóa bản gốc không thể thu hồi bản sao của họ."
+        ],
+        "links": [
+          {
+            "label": "Chính sách quyền riêng tư",
+            "href": "/privacy"
+          }
+        ]
+      },
+      {
+        "id": "conduct",
+        "title": "Sinh hoạt trong không gian chung",
+        "paragraphs": [
+          "Không đăng tài liệu trái pháp luật hoặc dùng incommon để quấy rối, mạo danh, lừa đảo hay gây nguy hiểm cho người khác. Không thu thập thông tin đăng nhập, vượt kiểm soát truy cập hoặc dùng bot gửi tin nhắn không được yêu cầu. Mỗi không gian có thể đặt quy tắc cụ thể hơn nhưng không thể cho phép hành vi bị cấm."
+        ],
+        "links": [
+          {
+            "label": "Nguyên tắc cộng đồng",
+            "href": "/community-guidelines"
+          }
+        ]
+      },
+      {
+        "id": "integrations",
+        "title": "Khi mở trò chơi hoặc kết nối bot",
+        "paragraphs": [
+          "Trò chơi bên ngoài mở trên trang web của đơn vị vận hành khác. Hãy đọc điều khoản trước khi chia sẻ thông tin ở đó. Khi kết nối bot, hãy kiểm tra quyền được yêu cầu và chỉ cấp quyền cần thiết. Thu hồi quyền truy cập không còn mong muốn; thao tác đó không thu hồi thông tin dịch vụ kia đã nhận."
+        ]
+      },
+      {
+        "id": "moderation",
+        "title": "Báo cáo, hạn chế và khiếu nại quyết định",
+        "paragraphs": [
+          "Khi đã đăng nhập, bạn có thể báo cáo bài viết từ trình đơn của bài. Hãy mô tả sự việc và chỉ rõ bản gốc, đừng đăng lại nội dung. Một số văn bản và liên kết được kiểm tra tự động. Báo cáo không phải bằng chứng về vi phạm. Người kiểm duyệt có thể xem xét bối cảnh, bác báo cáo, ẩn hoặc xóa bài, đưa ra cảnh báo hoặc đình chỉ tài khoản.",
+          "Nếu cho rằng quyết định kiểm duyệt không đúng, hãy đăng nhập và mở biểu mẫu khiếu nại quyết định. Nêu quyết định và giải thích bối cảnh bị bỏ sót. Trang này cũng hiển thị các khiếu nại của bạn và ghi chú xem xét nếu có. Đây không phải biểu mẫu phản ánh chung về dịch vụ."
+        ],
+        "links": [
+          {
+            "label": "Mở biểu mẫu khiếu nại quyết định (cần đăng nhập)",
+            "href": "/admin"
+          }
+        ]
+      },
+      {
+        "id": "closing",
+        "title": "Rời incommon",
+        "paragraphs": [
+          "Trong phần cài đặt tài khoản, bạn có thể vô hiệu hóa tài khoản hoặc yêu cầu xóa. Vô hiệu hóa sẽ ẩn hồ sơ; đăng nhập lại sẽ kích hoạt lại. Bạn có 30 ngày để hủy yêu cầu xóa. Đây là thời gian để đổi ý, không phải cam kết rằng mọi bản sao lưu hay bản sao bên ngoài sẽ biến mất vào ngày thứ 30."
+        ],
+        "links": [
+          {
+            "label": "Mở cài đặt tài khoản (cần đăng nhập)",
+            "href": "/settings?section=account"
+          }
+        ]
+      },
+      {
+        "id": "before-publication",
+        "title": "Trước khi điều khoản có hiệu lực",
+        "paragraphs": [
+          "Thông tin pháp lý của đơn vị vận hành, đầu mối công khai tiếp nhận khiếu nại dịch vụ, điều kiện để có tài khoản và ngày có hiệu lực vẫn chưa được xác nhận cho dự thảo này. Việc đọc không đồng nghĩa với chấp nhận hợp đồng. Dự thảo không hạn chế quyền hoặc biện pháp khắc phục theo luật hiện hành, kể cả các biện pháp bảo vệ người tiêu dùng bắt buộc."
+        ]
+      }
+    ]
+  },
+  "th": {
+    "title": "ข้อกำหนดการใช้งาน",
+    "lead": "เอกสารนี้เป็นร่างสำหรับ incommon.rocks ไม่ใช่ข้อกำหนดที่มีผลบังคับใช้อยู่ โดยอธิบายว่าจะเกิดอะไรขึ้นเมื่อคุณโพสต์ เชื่อมต่อแอป หรือปิดบัญชี",
+    "sections": [
+      {
+        "id": "service",
+        "title": "การใช้ incommon",
+        "paragraphs": [
+          "บน incommon.rocks คุณอ่านโพสต์สาธารณะ โพสต์เนื้อหาของตนเอง ติดตามผู้อื่น และเข้าร่วมพื้นที่หรือการสนทนาได้ การโพสต์และเปิดการสนทนาส่วนตัวต้องมีบัญชี โปรดใช้เบราว์เซอร์รุ่นปัจจุบันที่เปิดใช้ JavaScript และอนุญาตคุกกี้เซสชันเพื่อเข้าสู่ระบบ",
+          "ร่างนี้เกี่ยวกับ incommon.rocks บุคคลอื่นสามารถนำซอฟต์แวร์โอเพนซอร์สไปให้บริการบนโดเมนของตนตามสัญญาอนุญาตในคลังโค้ด ผู้ให้บริการแต่ละรายตัดสินใจว่าจะเปิดใช้ฟีเจอร์ใดและรับผิดชอบข้อกำหนดของตนเอง"
+        ],
+        "links": [
+          {
+            "label": "ความช่วยเหลือเกี่ยวกับบริการ",
+            "href": "/help"
+          }
+        ]
+      },
+      {
+        "id": "account",
+        "title": "บัญชีของคุณ",
+        "paragraphs": [
+          "เลือกชื่อผู้ใช้ที่คุณมีสิทธิใช้และรักษาการเข้าถึงวิธีเข้าสู่ระบบของคุณ ชื่อที่แสดงไม่ใช่หลักฐานว่าใครเป็นตัวแทนของบุคคลหรือองค์กร อย่าให้รหัสผ่าน รหัสกู้คืน หรือโทเค็น API แก่ผู้ที่ขอทางข้อความ"
+        ]
+      },
+      {
+        "id": "content",
+        "title": "สิ่งที่เกิดขึ้นกับเนื้อหาที่คุณแชร์",
+        "paragraphs": [
+          "สิทธิที่คุณมีในผลงานยังเป็นของคุณ เมื่อแชร์เนื้อหา คุณอนุญาตให้ผู้ให้บริการโดยไม่ผูกขาดจัดเก็บ ปรับรูปแบบหรือขนาด และส่งเนื้อหาให้กลุ่มผู้ชมที่คุณเลือกเพื่อให้ฟีเจอร์ทำงานได้ เช่น เมื่อคุณโพสต์ภาพ บริการสามารถทำภาพตัวอย่างขนาดเล็กลงได้ การอนุญาตนี้ไม่ใช่การโอนกรรมสิทธิ์",
+          "แชร์เฉพาะเนื้อหาที่คุณมีสิทธิใช้ ตรวจสอบกลุ่มผู้ชมก่อนโพสต์หรือเผยแพร่ลิงก์เชิญ หากมีคนคัดลอกโพสต์สาธารณะไปแล้ว การลบต้นฉบับไม่สามารถเรียกสำเนาของเขากลับคืนได้"
+        ],
+        "links": [
+          {
+            "label": "นโยบายความเป็นส่วนตัว",
+            "href": "/privacy"
+          }
+        ]
+      },
+      {
+        "id": "conduct",
+        "title": "การใช้พื้นที่ร่วมกัน",
+        "paragraphs": [
+          "ห้ามโพสต์เนื้อหาผิดกฎหมายหรือใช้ incommon เพื่อคุกคาม แอบอ้างเป็นผู้อื่น ฉ้อโกง หรือทำให้ผู้อื่นตกอยู่ในอันตราย ห้ามเก็บข้อมูลเข้าสู่ระบบ เลี่ยงการควบคุมการเข้าถึง หรือใช้บอตส่งข้อความที่ผู้รับไม่ได้ร้องขอ แต่ละพื้นที่อาจมีกฎที่เจาะจงกว่า แต่ไม่ทำให้สิ่งที่ห้ามกลายเป็นสิ่งที่อนุญาต"
+        ],
+        "links": [
+          {
+            "label": "แนวทางชุมชน",
+            "href": "/community-guidelines"
+          }
+        ]
+      },
+      {
+        "id": "integrations",
+        "title": "เมื่อเปิดเกมหรือเชื่อมต่อบอต",
+        "paragraphs": [
+          "เกมภายนอกจะเปิดบนเว็บไซต์ของผู้ให้บริการรายอื่น อ่านข้อกำหนดก่อนแชร์ข้อมูลที่นั่น เมื่อเชื่อมต่อบอต ให้ตรวจสอบสิทธิที่ร้องขอและให้เฉพาะสิทธิที่จำเป็น ยกเลิกสิทธิที่ไม่ต้องการให้แล้ว การยกเลิกไม่สามารถเรียกคืนข้อมูลที่บริการอื่นได้รับไปแล้ว"
+        ]
+      },
+      {
+        "id": "moderation",
+        "title": "การรายงาน การจำกัดสิทธิ และการอุทธรณ์",
+        "paragraphs": [
+          "ผู้ที่เข้าสู่ระบบรายงานโพสต์ได้จากเมนูของโพสต์ อธิบายเหตุการณ์และระบุต้นฉบับโดยไม่โพสต์เนื้อหานั้นซ้ำ ข้อความและลิงก์บางรายการถูกตรวจโดยอัตโนมัติ การรายงานไม่ใช่หลักฐานการกระทำผิด ผู้ดูแลอาจพิจารณาบริบท ยกคำร้อง ซ่อนหรือลบโพสต์ ออกคำเตือน หรือระงับบัญชี",
+          "หากคิดว่าคำตัดสินของผู้ดูแลไม่ถูกต้อง ให้เข้าสู่ระบบและเปิดแบบฟอร์มอุทธรณ์ ระบุคำตัดสินและอธิบายบริบทที่ถูกมองข้าม หน้านี้แสดงคำอุทธรณ์ของคุณและบันทึกการพิจารณาหากมี ไม่ใช่แบบฟอร์มร้องเรียนทั่วไปเกี่ยวกับบริการ"
+        ],
+        "links": [
+          {
+            "label": "เปิดแบบฟอร์มอุทธรณ์ (ต้องเข้าสู่ระบบ)",
+            "href": "/admin"
+          }
+        ]
+      },
+      {
+        "id": "closing",
+        "title": "การออกจาก incommon",
+        "paragraphs": [
+          "คุณปิดใช้งานบัญชีหรือขอลบบัญชีได้ในการตั้งค่า การปิดใช้งานจะซ่อนโปรไฟล์ เมื่อเข้าสู่ระบบอีกครั้งจะเปิดใช้งานใหม่ คุณมีเวลา 30 วันเพื่อยกเลิกคำขอลบ นี่คือเวลาสำหรับเปลี่ยนใจ ไม่ใช่คำรับรองว่าข้อมูลสำรองหรือสำเนาภายนอกทั้งหมดจะหายไปในวันที่ 30"
+        ],
+        "links": [
+          {
+            "label": "เปิดการตั้งค่าบัญชี (ต้องเข้าสู่ระบบ)",
+            "href": "/settings?section=account"
+          }
+        ]
+      },
+      {
+        "id": "before-publication",
+        "title": "ก่อนข้อกำหนดมีผลบังคับใช้",
+        "paragraphs": [
+          "ข้อมูลทางกฎหมายของผู้ให้บริการ ช่องทางติดต่อสาธารณะสำหรับร้องเรียนเกี่ยวกับบริการ คุณสมบัติของผู้มีสิทธิใช้บัญชี และวันที่มีผลบังคับใช้ยังไม่ได้รับการยืนยันสำหรับร่างนี้ การอ่านไม่ได้หมายถึงการยอมรับสัญญา ร่างนี้ไม่จำกัดสิทธิหรือช่องทางเยียวยาตามกฎหมายที่ใช้บังคับ รวมถึงการคุ้มครองผู้บริโภคที่กฎหมายกำหนดให้ต้องมี"
+        ]
+      }
+    ]
+  },
+  "hi": {
+    "title": "उपयोग की शर्तें",
+    "lead": "यह incommon.rocks के लिए एक मसौदा है, वर्तमान में लागू शर्तें नहीं। इसमें बताया गया है कि आपके पोस्ट करने, कोई ऐप जोड़ने या खाता बंद करने पर क्या होता है।",
+    "sections": [
+      {
+        "id": "service",
+        "title": "incommon का उपयोग",
+        "paragraphs": [
+          "incommon.rocks पर आप सार्वजनिक पोस्ट पढ़ सकते हैं, अपनी पोस्ट प्रकाशित कर सकते हैं, लोगों को फ़ॉलो कर सकते हैं और स्पेस व बातचीत में शामिल हो सकते हैं। पोस्ट करने और निजी बातचीत खोलने के लिए खाता चाहिए। ऐसा अद्यतन ब्राउज़र इस्तेमाल करें जिसमें JavaScript चालू हो; साइन इन के लिए ब्राउज़र को सत्र कुकी भी स्वीकार करनी होगी।",
+          "यह मसौदा incommon.rocks से संबंधित है। अन्य लोग कोड भंडार के लाइसेंस की शर्तों के अनुसार इस ओपन-सोर्स सॉफ़्टवेयर को अपने डोमेन पर चला सकते हैं। उनके संचालक तय करते हैं कि कौन-सी सुविधाएँ चालू रहेंगी और अपनी शर्तों के लिए स्वयं ज़िम्मेदार हैं।"
+        ],
+        "links": [
+          {
+            "label": "सेवा संबंधी सहायता",
+            "href": "/help"
+          }
+        ]
+      },
+      {
+        "id": "account",
+        "title": "आपका खाता",
+        "paragraphs": [
+          "ऐसा उपयोगकर्ता नाम चुनें जिसे इस्तेमाल करने का आपको अधिकार हो और अपने साइन इन के साधन तक पहुँच बनाए रखें। दिखाई देने वाला नाम इस बात का प्रमाण नहीं है कि कोई किसी व्यक्ति या संस्था का प्रतिनिधित्व करता है। संदेश में माँगने वाले को कभी पासवर्ड, रिकवरी कोड या API टोकन न दें।"
+        ]
+      },
+      {
+        "id": "content",
+        "title": "आपकी साझा की गई सामग्री का क्या होता है",
+        "paragraphs": [
+          "अपनी रचना पर आपके जो अधिकार हैं वे आपके पास रहते हैं। सामग्री साझा करके आप संचालक को उसे संग्रहित करने, उसका प्रारूप या आकार बदलने और आपके चुने दर्शकों तक पहुँचाने की गैर-अनन्य अनुमति देते हैं ताकि सुविधा काम कर सके। जैसे, फ़ोटो पोस्ट करने पर सेवा उसका छोटा पूर्वावलोकन बना सकती है। इस अनुमति से स्वामित्व हस्तांतरित नहीं होता।",
+          "केवल वही सामग्री साझा करें जिसे इस्तेमाल करने का आपको अधिकार हो। प्रकाशित करने या आमंत्रण लिंक बाँटने से पहले जाँचें कि उसे कौन देख सकेगा। अगर किसी ने सार्वजनिक पोस्ट की प्रति बना ली है, तो मूल पोस्ट हटाने से वह प्रति वापस नहीं ली जा सकती।"
+        ],
+        "links": [
+          {
+            "label": "निजता नीति",
+            "href": "/privacy"
+          }
+        ]
+      },
+      {
+        "id": "conduct",
+        "title": "साझा स्थानों का उपयोग",
+        "paragraphs": [
+          "गैरकानूनी सामग्री पोस्ट न करें और incommon का उपयोग किसी को परेशान करने, किसी और का रूप धारण करने, धोखा देने या दूसरों को खतरे में डालने के लिए न करें। लॉगिन संबंधी जानकारी इकट्ठा न करें, पहुँच नियंत्रणों को दरकिनार न करें और बॉट से अनचाहे संदेश न भेजें। किसी स्पेस के नियम अधिक विस्तृत हो सकते हैं, लेकिन वे निषिद्ध आचरण की अनुमति नहीं देते।"
+        ],
+        "links": [
+          {
+            "label": "समुदाय के दिशानिर्देश",
+            "href": "/community-guidelines"
+          }
+        ]
+      },
+      {
+        "id": "integrations",
+        "title": "गेम खोलने या बॉट जोड़ने पर",
+        "paragraphs": [
+          "बाहरी गेम किसी दूसरे संचालक की वेबसाइट पर खुलता है। वहाँ जानकारी साझा करने से पहले उसकी शर्तें पढ़ें। बॉट जोड़ते समय उसकी माँगी गई अनुमतियाँ जाँचें और केवल आवश्यक पहुँच दें। जो पहुँच अब नहीं देना चाहते उसे वापस लें; इससे दूसरी सेवा को पहले मिली जानकारी वापस नहीं आती।"
+        ]
+      },
+      {
+        "id": "moderation",
+        "title": "रिपोर्ट, प्रतिबंध और अपील",
+        "paragraphs": [
+          "साइन इन करने के बाद आप पोस्ट के मेन्यू से उसकी रिपोर्ट कर सकते हैं। क्या हुआ बताएँ और मूल पोस्ट की पहचान दें; सामग्री दोबारा पोस्ट न करें। कुछ पाठ और लिंक अपने आप जाँचे जाते हैं। रिपोर्ट अपने आप में उल्लंघन का प्रमाण नहीं है। मॉडरेटर संदर्भ की समीक्षा कर सकते हैं, रिपोर्ट खारिज कर सकते हैं, पोस्ट छिपा या हटा सकते हैं, चेतावनी दे सकते हैं या खाता निलंबित कर सकते हैं।",
+          "यदि आपको मॉडरेशन का कोई निर्णय गलत लगता है, तो साइन इन करके अपील फ़ॉर्म खोलें। निर्णय बताएँ और समझाएँ कि किस संदर्भ पर ध्यान नहीं दिया गया। इसी पृष्ठ पर आपकी अपीलें और समीक्षा की टिप्पणियाँ, यदि हों, दिखाई देती हैं। यह सेवा से जुड़ी सामान्य शिकायतों का फ़ॉर्म नहीं है।"
+        ],
+        "links": [
+          {
+            "label": "अपील फ़ॉर्म खोलें (साइन इन ज़रूरी है)",
+            "href": "/admin"
+          }
+        ]
+      },
+      {
+        "id": "closing",
+        "title": "incommon छोड़ना",
+        "paragraphs": [
+          "खाता सेटिंग में आप खाता निष्क्रिय कर सकते हैं या उसे मिटाने का अनुरोध कर सकते हैं। निष्क्रिय करने पर प्रोफ़ाइल छिप जाती है; दोबारा साइन इन करने पर फिर सक्रिय हो जाती है। मिटाने का अनुरोध आप 30 दिनों में रद्द कर सकते हैं। यह विचार बदलने की अवधि है, यह वादा नहीं कि 30वें दिन हर बैकअप या बाहरी प्रति मिट जाएगी।"
+        ],
+        "links": [
+          {
+            "label": "खाता सेटिंग खोलें (साइन इन ज़रूरी है)",
+            "href": "/settings?section=account"
+          }
+        ]
+      },
+      {
+        "id": "before-publication",
+        "title": "शर्तें लागू होने से पहले",
+        "paragraphs": [
+          "इस मसौदे में संचालक का कानूनी विवरण, सेवा की शिकायतों के लिए सार्वजनिक संपर्क, खाता रखने की पात्रता और लागू होने की तारीख अभी पुष्ट नहीं हैं। इसे पढ़ने का अर्थ किसी अनुबंध को स्वीकार करना नहीं है। यह लागू कानून के तहत आपके अधिकारों या उपचारों को सीमित नहीं करता, जिनमें अनिवार्य उपभोक्ता संरक्षण भी शामिल हैं।"
+        ]
+      }
+    ]
+  },
+  "ro": {
+    "title": "Condiții de utilizare",
+    "lead": "Acesta este un proiect pentru incommon.rocks, nu un set de condiții în vigoare. Explică ce se întâmplă când publici ceva, conectezi o aplicație sau îți închizi contul.",
+    "sections": [
+      {
+        "id": "service",
+        "title": "Utilizarea incommon",
+        "paragraphs": [
+          "Pe incommon.rocks poți citi postări publice, publica propriile postări, urmări persoane și participa la spații și conversații. Ai nevoie de cont pentru a publica și a deschide conversații private. Folosește un browser actualizat, cu JavaScript activat; pentru autentificare, acesta trebuie să accepte și cookie-ul de sesiune.",
+          "Proiectul privește incommon.rocks. Alte persoane pot rula programul cu sursă deschisă pe domenii proprii, conform licenței din depozitul de cod. Operatorii lor aleg ce funcții activează și răspund pentru propriile condiții."
+        ],
+        "links": [
+          {
+            "label": "Ajutor pentru serviciu",
+            "href": "/help"
+          }
+        ]
+      },
+      {
+        "id": "account",
+        "title": "Contul tău",
+        "paragraphs": [
+          "Alege un nume de utilizator pe care ai dreptul să îl folosești și păstrează accesul la metoda de autentificare. Numele afișat nu dovedește că cineva reprezintă o persoană sau o organizație. Nu transmite parole, coduri de recuperare sau tokenuri API celor care ți le cer prin mesaje."
+        ]
+      },
+      {
+        "id": "content",
+        "title": "Ce se întâmplă cu materialele distribuite",
+        "paragraphs": [
+          "Îți păstrezi drepturile asupra creațiilor tale. Distribuind un material, îi dai operatorului permisiunea neexclusivă de a-l stoca, de a-i adapta formatul sau dimensiunea și de a-l livra publicului ales pentru ca funcția să poată fi oferită. De exemplu, publicarea unei fotografii permite crearea unei previzualizări mai mici. Permisiunea nu transferă proprietatea.",
+          "Distribuie numai materiale pe care ai dreptul să le folosești. Verifică publicul înainte să publici sau să distribui un link de invitație. Dacă cineva a copiat deja o postare publică, ștergerea originalului nu retrage copia."
+        ],
+        "links": [
+          {
+            "label": "Politica de confidențialitate",
+            "href": "/privacy"
+          }
+        ]
+      },
+      {
+        "id": "conduct",
+        "title": "Participarea în spațiile comune",
+        "paragraphs": [
+          "Nu publica materiale ilegale și nu folosi incommon pentru a hărțui, a te da drept altcineva, a înșela sau a pune alte persoane în pericol. Nu colecta date de autentificare, nu ocoli controalele de acces și nu folosi boți pentru mesaje nesolicitate. Un spațiu poate avea reguli mai specifice, dar acestea nu permit conduita interzisă."
+        ],
+        "links": [
+          {
+            "label": "Regulile comunității",
+            "href": "/community-guidelines"
+          }
+        ]
+      },
+      {
+        "id": "integrations",
+        "title": "Când deschizi un joc sau conectezi un bot",
+        "paragraphs": [
+          "Un joc extern se deschide pe site-ul altui operator. Citește-i condițiile înainte să distribui informații acolo. Când conectezi un bot, verifică permisiunile cerute și acordă doar accesul necesar. Revocă accesul pe care nu îl mai dorești; aceasta nu retrage informațiile deja primite de celălalt serviciu."
+        ]
+      },
+      {
+        "id": "moderation",
+        "title": "Sesizări, restricții și contestații",
+        "paragraphs": [
+          "După autentificare poți raporta o postare din meniul ei. Descrie ce s-a întâmplat și indică originalul, fără a republica materialul. Unele texte și linkuri sunt verificate automat. O sesizare nu dovedește o abatere. Moderatorii pot analiza contextul, respinge sesizarea, ascunde sau elimina postarea, emite un avertisment ori suspenda un cont.",
+          "Dacă apreciezi că o decizie de moderare este greșită, autentifică-te și deschide formularul de contestație. Indică decizia și explică ce context a fost omis. Pe aceeași pagină apar contestațiile tale și eventualele observații ale evaluatorilor. Nu este un formular general de reclamații privind serviciul."
+        ],
+        "links": [
+          {
+            "label": "Deschide formularul de contestație (necesită autentificare)",
+            "href": "/admin"
+          }
+        ]
+      },
+      {
+        "id": "closing",
+        "title": "Părăsirea incommon",
+        "paragraphs": [
+          "Din setări poți dezactiva contul sau solicita ștergerea lui. Dezactivarea ascunde profilul; la o nouă autentificare se reactivează. Ai 30 de zile pentru a anula cererea de ștergere. Este un termen în care te poți răzgândi, nu o promisiune că toate copiile de siguranță sau externe dispar în ziua a 30-a."
+        ],
+        "links": [
+          {
+            "label": "Deschide setările contului (necesită autentificare)",
+            "href": "/settings?section=account"
+          }
+        ]
+      },
+      {
+        "id": "before-publication",
+        "title": "Înainte de intrarea în vigoare",
+        "paragraphs": [
+          "Datele juridice ale operatorului, contactul public pentru reclamații privind serviciul, criteriile de eligibilitate pentru conturi și data intrării în vigoare nu sunt încă stabilite pentru acest proiect. Citirea lui nu înseamnă acceptarea unui contract. Nu limitează drepturile sau căile de atac prevăzute de legea aplicabilă, inclusiv protecția obligatorie a consumatorilor."
+        ]
+      }
+    ]
+  },
+  "el": {
+    "title": "Όροι χρήσης",
+    "lead": "Αυτό είναι προσχέδιο για το incommon.rocks, όχι όροι που ισχύουν σήμερα. Εξηγεί τι συμβαίνει όταν δημοσιεύεις κάτι, συνδέεις μια εφαρμογή ή κλείνεις τον λογαριασμό σου.",
+    "sections": [
+      {
+        "id": "service",
+        "title": "Χρήση του incommon",
+        "paragraphs": [
+          "Στο incommon.rocks μπορείς να διαβάζεις δημόσιες αναρτήσεις, να δημοσιεύεις δικές σου, να ακολουθείς άτομα και να συμμετέχεις σε χώρους και συζητήσεις. Χρειάζεσαι λογαριασμό για να δημοσιεύσεις και να ανοίξεις ιδιωτικές συζητήσεις. Χρησιμοποίησε ενημερωμένο πρόγραμμα περιήγησης με ενεργή JavaScript· για τη σύνδεση πρέπει επίσης να δέχεται το cookie συνεδρίας.",
+          "Το προσχέδιο αφορά το incommon.rocks. Άλλοι μπορούν να λειτουργούν το λογισμικό ανοικτού κώδικα σε δικούς τους τομείς σύμφωνα με την άδεια του αποθετηρίου. Οι φορείς λειτουργίας τους επιλέγουν τις ενεργές λειτουργίες και ευθύνονται για τους δικούς τους όρους."
+        ],
+        "links": [
+          {
+            "label": "Βοήθεια για την υπηρεσία",
+            "href": "/help"
+          }
+        ]
+      },
+      {
+        "id": "account",
+        "title": "Ο λογαριασμός σου",
+        "paragraphs": [
+          "Διάλεξε όνομα χρήστη που δικαιούσαι να χρησιμοποιείς και διατήρησε την πρόσβαση στη μέθοδο σύνδεσής σου. Το εμφανιζόμενο όνομα δεν αποδεικνύει ότι κάποιος εκπροσωπεί ένα πρόσωπο ή έναν οργανισμό. Μη δώσεις ποτέ κωδικό πρόσβασης, κωδικό ανάκτησης ή διακριτικό API σε κάποιον που το ζητά με μήνυμα."
+        ]
+      },
+      {
+        "id": "content",
+        "title": "Τι συμβαίνει με όσα μοιράζεσαι",
+        "paragraphs": [
+          "Διατηρείς τα δικαιώματα που έχεις στο έργο σου. Όταν μοιράζεσαι κάτι, δίνεις στον φορέα μη αποκλειστική άδεια να το αποθηκεύει, να προσαρμόζει τη μορφή ή το μέγεθός του και να το παραδίδει στο κοινό που επιλέγεις ώστε να παρέχεται η λειτουργία. Για παράδειγμα, αν αναρτήσεις φωτογραφία, η υπηρεσία μπορεί να φτιάξει μικρότερη προεπισκόπηση. Η άδεια δεν μεταβιβάζει την κυριότητα.",
+          "Μοιράσου μόνο υλικό που δικαιούσαι να χρησιμοποιήσεις. Έλεγξε το κοινό πριν δημοσιεύσεις ή διανείμεις σύνδεσμο πρόσκλησης. Αν κάποιος έχει ήδη αντιγράψει δημόσια ανάρτηση, η διαγραφή του πρωτοτύπου δεν ανακαλεί το αντίγραφό του."
+        ],
+        "links": [
+          {
+            "label": "Πολιτική απορρήτου",
+            "href": "/privacy"
+          }
+        ]
+      },
+      {
+        "id": "conduct",
+        "title": "Συμμετοχή στους κοινόχρηστους χώρους",
+        "paragraphs": [
+          "Μην αναρτάς παράνομο υλικό και μη χρησιμοποιείς το incommon για παρενόχληση, πλαστοπροσωπία, εξαπάτηση ή έκθεση άλλων σε κίνδυνο. Μη συλλέγεις διαπιστευτήρια, μην παρακάμπτεις τους ελέγχους πρόσβασης και μη χρησιμοποιείς bot για ανεπιθύμητα μηνύματα. Ένας χώρος μπορεί να έχει πιο συγκεκριμένους κανόνες, αλλά δεν επιτρέπεται έτσι απαγορευμένη συμπεριφορά."
+        ],
+        "links": [
+          {
+            "label": "Οδηγίες κοινότητας",
+            "href": "/community-guidelines"
+          }
+        ]
+      },
+      {
+        "id": "integrations",
+        "title": "Όταν ανοίγεις παιχνίδι ή συνδέεις bot",
+        "paragraphs": [
+          "Ένα εξωτερικό παιχνίδι ανοίγει στον ιστότοπο άλλου φορέα. Διάβασε τους όρους του πριν μοιραστείς πληροφορίες εκεί. Κατά τη σύνδεση ενός bot, έλεγξε τις άδειες που ζητά και παραχώρησε μόνο την αναγκαία πρόσβαση. Ανάκαλε την πρόσβαση που δεν επιθυμείς πλέον· αυτό δεν ανακαλεί πληροφορίες που η άλλη υπηρεσία έχει ήδη λάβει."
+        ]
+      },
+      {
+        "id": "moderation",
+        "title": "Αναφορές, περιορισμοί και ενστάσεις",
+        "paragraphs": [
+          "Αφού συνδεθείς, μπορείς να αναφέρεις μια ανάρτηση από το μενού της. Περιέγραψε τι συνέβη και υπόδειξε το πρωτότυπο χωρίς να αναδημοσιεύσεις το υλικό. Ορισμένα κείμενα και σύνδεσμοι ελέγχονται αυτόματα. Μια αναφορά δεν αποδεικνύει παράβαση. Οι συντονιστές μπορούν να εξετάσουν τα συμφραζόμενα, να απορρίψουν την αναφορά, να κρύψουν ή να αφαιρέσουν ανάρτηση, να προειδοποιήσουν ή να αναστείλουν λογαριασμό.",
+          "Αν θεωρείς λανθασμένη μια απόφαση συντονισμού, συνδέσου και άνοιξε τη φόρμα ένστασης. Ανάφερε την απόφαση και εξήγησε ποια στοιχεία δεν λήφθηκαν υπόψη. Στην ίδια σελίδα εμφανίζονται οι ενστάσεις σου και τυχόν σημειώσεις εξέτασης. Δεν είναι γενική φόρμα παραπόνων για την υπηρεσία."
+        ],
+        "links": [
+          {
+            "label": "Άνοιγμα φόρμας ένστασης (απαιτείται σύνδεση)",
+            "href": "/admin"
+          }
+        ]
+      },
+      {
+        "id": "closing",
+        "title": "Αποχώρηση από το incommon",
+        "paragraphs": [
+          "Στις ρυθμίσεις μπορείς να απενεργοποιήσεις τον λογαριασμό ή να ζητήσεις διαγραφή. Η απενεργοποίηση κρύβει το προφίλ· αν συνδεθείς ξανά, ενεργοποιείται. Μπορείς να ακυρώσεις αίτημα διαγραφής εντός 30 ημερών. Είναι χρόνος για να αλλάξεις γνώμη, όχι υπόσχεση ότι κάθε αντίγραφο ασφαλείας ή εξωτερικό αντίγραφο εξαφανίζεται την 30ή ημέρα."
+        ],
+        "links": [
+          {
+            "label": "Άνοιγμα ρυθμίσεων λογαριασμού (απαιτείται σύνδεση)",
+            "href": "/settings?section=account"
+          }
+        ]
+      },
+      {
+        "id": "before-publication",
+        "title": "Πριν τεθούν σε ισχύ οι όροι",
+        "paragraphs": [
+          "Τα νομικά στοιχεία του φορέα, το δημόσιο σημείο επαφής για παράπονα σχετικά με την υπηρεσία, οι προϋποθέσεις απόκτησης λογαριασμού και η ημερομηνία έναρξης ισχύος δεν έχουν ακόμη επιβεβαιωθεί για το προσχέδιο. Η ανάγνωσή του δεν συνιστά αποδοχή σύμβασης. Δεν περιορίζει δικαιώματα ή μέσα έννομης προστασίας βάσει του εφαρμοστέου δικαίου, συμπεριλαμβανομένης της υποχρεωτικής προστασίας καταναλωτή."
+        ]
+      }
+    ]
+  },
+  "hu": {
+    "title": "Felhasználási feltételek",
+    "lead": "Ez az incommon.rocks számára készült tervezet, nem hatályos feltételrendszer. Azt ismerteti, mi történik, ha közzéteszel valamit, csatlakoztatsz egy alkalmazást vagy megszünteted a fiókodat.",
+    "sections": [
+      {
+        "id": "service",
+        "title": "Az incommon használata",
+        "paragraphs": [
+          "Az incommon.rocks oldalon nyilvános bejegyzéseket olvashatsz, sajátokat tehetsz közzé, követhetsz másokat, és részt vehetsz a közösségi terekben és beszélgetésekben. Közzétételhez és privát beszélgetés megnyitásához fiók szükséges. Használj naprakész böngészőt bekapcsolt JavaScripttel; a bejelentkezéshez a munkamenetsütit is el kell fogadnia.",
+          "Ez a tervezet az incommon.rocks oldalra vonatkozik. Mások a forráskódtár licencének megfelelően saját domainen üzemeltethetik a nyílt forráskódú szoftvert. Ők döntik el, mely funkciókat kapcsolják be, és saját feltételeikért maguk felelnek."
+        ],
+        "links": [
+          {
+            "label": "Súgó a szolgáltatáshoz",
+            "href": "/help"
+          }
+        ]
+      },
+      {
+        "id": "account",
+        "title": "A fiókod",
+        "paragraphs": [
+          "Olyan felhasználónevet válassz, amelyet jogosult vagy használni, és őrizd meg a hozzáférést a bejelentkezési módodhoz. A megjelenített név nem bizonyítja, hogy valaki egy személyt vagy szervezetet képvisel. Ne adj jelszót, helyreállítási kódot vagy API-tokent senkinek, aki üzenetben kéri."
+        ]
+      },
+      {
+        "id": "content",
+        "title": "Mi történik a megosztott tartalommal?",
+        "paragraphs": [
+          "A művedhez fűződő jogaid nálad maradnak. A megosztással nem kizárólagos engedélyt adsz az üzemeltetőnek, hogy a funkció biztosításához tárolja az anyagot, módosítsa a formátumát vagy méretét, és eljuttassa a kiválasztott közönséghez. Fénykép közzététele esetén például kisebb előnézet készülhet. Az engedély nem ruház át tulajdonjogot.",
+          "Csak olyan anyagot ossz meg, amelyet jogosult vagy használni. Közzététel vagy meghívólink terjesztése előtt ellenőrizd a közönséget. Ha egy nyilvános bejegyzést már lemásoltak, az eredeti törlésével a másolat nem vonható vissza."
+        ],
+        "links": [
+          {
+            "label": "Adatvédelmi tájékoztató",
+            "href": "/privacy"
+          }
+        ]
+      },
+      {
+        "id": "conduct",
+        "title": "Közös terek használata",
+        "paragraphs": [
+          "Ne tegyél közzé jogellenes anyagot, és ne használd az incommont zaklatásra, más személyazonosságával való visszaélésre, csalásra vagy mások veszélyeztetésére. Ne gyűjts belépési adatokat, ne kerüld meg a hozzáférési szabályokat, és ne küldj bottal kéretlen üzeneteket. Egy közösségi tér szabályai lehetnek részletesebbek, de tiltott magatartást nem engedélyezhetnek."
+        ],
+        "links": [
+          {
+            "label": "Közösségi irányelvek",
+            "href": "/community-guidelines"
+          }
+        ]
+      },
+      {
+        "id": "integrations",
+        "title": "Játék megnyitása vagy bot csatlakoztatása",
+        "paragraphs": [
+          "A külső játék más üzemeltető weboldalán nyílik meg. Mielőtt ott adatokat osztasz meg, olvasd el a feltételeit. Bot csatlakoztatásakor ellenőrizd a kért engedélyeket, és csak a szükséges hozzáférést add meg. A már nem kívánt hozzáférést vond vissza; ezzel nem hívhatod vissza a másik szolgáltatáshoz már eljutott információt."
+        ]
+      },
+      {
+        "id": "moderation",
+        "title": "Bejelentések, korlátozások és fellebbezések",
+        "paragraphs": [
+          "Bejelentkezve a bejegyzés menüjéből tehetsz bejelentést. Írd le, mi történt, és jelöld meg az eredetit; ne tedd közzé újra az anyagot. Egyes szövegeket és hivatkozásokat automatikusan ellenőrzünk. A bejelentés nem bizonyít szabályszegést. A moderátorok megvizsgálhatják a körülményeket, elutasíthatják a bejelentést, elrejthetik vagy törölhetik a bejegyzést, figyelmeztethetnek vagy felfüggeszthetik a fiókot.",
+          "Ha hibásnak tartasz egy moderátori döntést, jelentkezz be, és nyisd meg a fellebbezési űrlapot. Add meg a döntést, és írd le, milyen körülmény maradt ki. Ugyanott láthatod fellebbezéseidet és az esetleges felülvizsgálati megjegyzéseket. Ez nem a szolgáltatás általános panaszkezelő űrlapja."
+        ],
+        "links": [
+          {
+            "label": "Fellebbezési űrlap megnyitása (bejelentkezés szükséges)",
+            "href": "/admin"
+          }
+        ]
+      },
+      {
+        "id": "closing",
+        "title": "Az incommon elhagyása",
+        "paragraphs": [
+          "A fiókbeállításokban kikapcsolhatod a fiókodat, vagy kérheted a törlését. Kikapcsoláskor a profilod eltűnik a nyilvánosság elől; újabb bejelentkezéssel ismét aktív lesz. A törlési kérelmet 30 napon belül vonhatod vissza. Ez gondolkodási idő, nem ígéret arra, hogy a 30. napon minden biztonsági vagy külső másolat eltűnik."
+        ],
+        "links": [
+          {
+            "label": "Fiókbeállítások megnyitása (bejelentkezés szükséges)",
+            "href": "/settings?section=account"
+          }
+        ]
+      },
+      {
+        "id": "before-publication",
+        "title": "A feltételek hatálybalépése előtt",
+        "paragraphs": [
+          "Az üzemeltető jogi adatai, a szolgáltatással kapcsolatos panaszok nyilvános elérhetősége, a fiókjogosultság feltételei és a hatálybalépés dátuma még nincsenek megerősítve. A tervezet elolvasása nem jelenti szerződés elfogadását. Nem korlátozza az alkalmazandó jog szerinti jogaidat és jogorvoslati lehetőségeidet, ideértve a kötelező fogyasztóvédelmi rendelkezéseket is."
+        ]
+      }
+    ]
+  },
+  "da": {
+    "title": "Brugsvilkår",
+    "lead": "Dette er et udkast til incommon.rocks, ikke de gældende vilkår. Det forklarer, hvad der sker, når du udgiver noget, tilslutter en app eller lukker din konto.",
+    "sections": [
+      {
+        "id": "service",
+        "title": "Brug af incommon",
+        "paragraphs": [
+          "På incommon.rocks kan du læse offentlige opslag, udgive dine egne, følge personer og deltage i rum og samtaler. En konto er nødvendig for at udgive opslag og åbne private samtaler. Brug en opdateret browser med JavaScript slået til; for at logge ind skal browseren også acceptere sessionscookien.",
+          "Udkastet vedrører incommon.rocks. Andre kan drive open source-softwaren på deres egne domæner i henhold til licensen i kodelageret. Deres operatører bestemmer, hvilke funktioner de aktiverer, og er ansvarlige for deres egne vilkår."
+        ],
+        "links": [
+          {
+            "label": "Hjælp til tjenesten",
+            "href": "/help"
+          }
+        ]
+      },
+      {
+        "id": "account",
+        "title": "Din konto",
+        "paragraphs": [
+          "Vælg et brugernavn, du har ret til at bruge, og bevar adgangen til din loginmetode. Et vist navn beviser ikke, at nogen repræsenterer en person eller organisation. Giv aldrig en adgangskode, gendannelseskode eller API-token til nogen, der beder om det i en besked."
+        ]
+      },
+      {
+        "id": "content",
+        "title": "Hvad sker der med det, du deler?",
+        "paragraphs": [
+          "Du beholder de rettigheder, du har til dit værk. Når du deler noget, giver du operatøren en ikke-eksklusiv tilladelse til at gemme det, tilpasse dets format eller størrelse og levere det til din valgte målgruppe, så funktionen kan virke. Hvis du udgiver et billede, kan tjenesten for eksempel lave en mindre forhåndsvisning. Tilladelsen overfører ikke ejerskabet.",
+          "Del kun materiale, du har ret til at bruge. Tjek målgruppen, før du udgiver noget eller deler et invitationslink. Hvis nogen allerede har kopieret et offentligt opslag, kan sletning af originalen ikke trække kopien tilbage."
+        ],
+        "links": [
+          {
+            "label": "Privatlivspolitik",
+            "href": "/privacy"
+          }
+        ]
+      },
+      {
+        "id": "conduct",
+        "title": "Færden i fælles rum",
+        "paragraphs": [
+          "Udgiv ikke ulovligt materiale, og brug ikke incommon til chikane, identitetsmisbrug, bedrageri eller til at bringe andre i fare. Indsaml ikke loginoplysninger, omgå ikke adgangskontrol, og brug ikke bots til at sende uopfordrede beskeder. Et rum kan have mere specifikke regler; de gør ikke forbudt adfærd tilladt."
+        ],
+        "links": [
+          {
+            "label": "Retningslinjer for fællesskabet",
+            "href": "/community-guidelines"
+          }
+        ]
+      },
+      {
+        "id": "integrations",
+        "title": "Når du åbner et spil eller tilslutter en bot",
+        "paragraphs": [
+          "Et eksternt spil åbner på en anden operatørs websted. Læs vilkårene, før du deler oplysninger der. Når du tilslutter en bot, skal du kontrollere de ønskede tilladelser og kun give nødvendig adgang. Tilbagekald adgang, du ikke længere ønsker; det trækker ikke oplysninger tilbage, som den anden tjeneste allerede har modtaget."
+        ]
+      },
+      {
+        "id": "moderation",
+        "title": "Anmeldelser, begrænsninger og klager over afgørelser",
+        "paragraphs": [
+          "Når du er logget ind, kan du anmelde et opslag fra dets menu. Beskriv hændelsen og angiv originalen uden at genudgive materialet. Nogle tekster og links kontrolleres automatisk. En anmeldelse er ikke bevis på en overtrædelse. Moderatorer kan vurdere sammenhængen, afvise en anmeldelse, skjule eller fjerne et opslag, give en advarsel eller suspendere en konto.",
+          "Hvis du mener, at en moderationsafgørelse var forkert, så log ind og åbn klageformularen. Angiv afgørelsen og forklar, hvilken sammenhæng der blev overset. Samme side viser dine klager og eventuelle bemærkninger fra gennemgangen. Det er ikke en formular til generelle klager over tjenesten."
+        ],
+        "links": [
+          {
+            "label": "Åbn formularen til klager over afgørelser (kræver login)",
+            "href": "/admin"
+          }
+        ]
+      },
+      {
+        "id": "closing",
+        "title": "Forlad incommon",
+        "paragraphs": [
+          "I kontoindstillingerne kan du deaktivere din konto eller anmode om sletning. Deaktivering skjuler din profil; når du logger ind igen, bliver den aktiv igen. Du kan annullere en sletteanmodning inden for 30 dage. Det er en betænkningstid, ikke et løfte om, at alle sikkerhedskopier eller eksterne kopier forsvinder på dag 30."
+        ],
+        "links": [
+          {
+            "label": "Åbn kontoindstillinger (kræver login)",
+            "href": "/settings?section=account"
+          }
+        ]
+      },
+      {
+        "id": "before-publication",
+        "title": "Før vilkårene træder i kraft",
+        "paragraphs": [
+          "Operatørens juridiske oplysninger, et offentligt kontaktpunkt for klager over tjenesten, betingelserne for at have en konto og ikrafttrædelsesdatoen er endnu ikke bekræftet for dette udkast. At læse det er ikke at indgå en aftale. Det begrænser ikke dine rettigheder eller retsmidler efter gældende ret, herunder ufravigelig forbrugerbeskyttelse."
+        ]
+      }
+    ]
+  },
+  "fi": {
+    "title": "Käyttöehdot",
+    "lead": "Tämä on incommon.rocks-palvelun käyttöehtojen luonnos. Nämä ehdot eivät ole voimassa. Se kertoo, mitä tapahtuu, kun julkaiset jotakin, yhdistät sovelluksen tai suljet tilisi.",
+    "sections": [
+      {
+        "id": "service",
+        "title": "incommonin käyttö",
+        "paragraphs": [
+          "Voit lukea julkisia julkaisuja, julkaista itse, seurata ihmisiä ja osallistua tiloihin ja keskusteluihin incommon.rocksissa. Julkaisemiseen ja yksityisten keskustelujen avaamiseen tarvitaan tili. Käytä ajantasaista selainta, jossa JavaScript on käytössä. Kirjautumiseen tarvitaan myös istuntoevästeen hyväksyminen.",
+          "Luonnos koskee incommon.rocks-sivustoa. Muut voivat ylläpitää avoimen lähdekoodin ohjelmistoa omilla verkkotunnuksillaan lähdekoodivaraston lisenssin mukaisesti. Niiden ylläpitäjät päättävät käytettävistä ominaisuuksista ja vastaavat omista ehdoistaan."
+        ],
+        "links": [
+          {
+            "label": "Palvelun ohje",
+            "href": "/help"
+          }
+        ]
+      },
+      {
+        "id": "account",
+        "title": "Tilisi",
+        "paragraphs": [
+          "Valitse käyttäjänimi, jota sinulla on oikeus käyttää, ja säilytä pääsy kirjautumistapaasi. Näyttönimi ei todista, että käyttäjä edustaa tiettyä henkilöä tai organisaatiota. Älä anna salasanaa, palautuskoodia tai API-tunnistetta kenellekään, joka pyytää sitä viestillä."
+        ]
+      },
+      {
+        "id": "content",
+        "title": "Mitä jakamallesi sisällölle tapahtuu?",
+        "paragraphs": [
+          "Säilytät sinulle kuuluvat oikeudet teoksiisi. Kun jaat sisältöä, annat ylläpitäjälle ei-yksinomaisen luvan tallentaa sen, mukauttaa sen muotoa tai kokoa ja toimittaa sen valitsemallesi yleisölle toiminnon toteuttamiseksi. Esimerkiksi valokuvan julkaiseminen sallii pienemmän esikatselukuvan tekemisen. Lupa ei siirrä omistusoikeutta.",
+          "Jaa vain aineistoa, jota sinulla on oikeus käyttää. Tarkista yleisö ennen julkaisua tai kutsulinkin jakamista. Jos joku on jo kopioinut julkisen julkaisun, alkuperäisen poistaminen ei poista hänen kopiotaan."
+        ],
+        "links": [
+          {
+            "label": "Tietosuojakäytäntö",
+            "href": "/privacy"
+          }
+        ]
+      },
+      {
+        "id": "conduct",
+        "title": "Toiminta yhteisissä tiloissa",
+        "paragraphs": [
+          "Älä julkaise lainvastaista aineistoa tai käytä incommonia häirintään, toisena henkilönä esiintymiseen, petoksiin tai muiden vaarantamiseen. Älä kerää kirjautumistietoja, kierrä käyttöoikeusvalvontaa tai lähetä boteilla ei-toivottuja viestejä. Tilan omat säännöt voivat olla yksityiskohtaisemmat, mutta ne eivät tee kielletystä toiminnasta sallittua."
+        ],
+        "links": [
+          {
+            "label": "Yhteisöohjeet",
+            "href": "/community-guidelines"
+          }
+        ]
+      },
+      {
+        "id": "integrations",
+        "title": "Pelin avaaminen tai botin yhdistäminen",
+        "paragraphs": [
+          "Ulkoinen peli avautuu toisen ylläpitäjän sivustolla. Lue sen ehdot ennen tietojen jakamista. Kun yhdistät botin, tarkista pyydetyt käyttöoikeudet ja anna vain tarpeelliset. Peruuta oikeudet, joita et enää halua antaa; sillä ei voi peruuttaa toisen palvelun jo vastaanottamia tietoja."
+        ]
+      },
+      {
+        "id": "moderation",
+        "title": "Ilmoitukset, rajoitukset ja muutoksenhaku",
+        "paragraphs": [
+          "Kirjautuneena voit ilmoittaa julkaisusta sen valikon kautta. Kerro, mitä tapahtui, ja yksilöi alkuperäinen julkaisu julkaisematta aineistoa uudelleen. Osa teksteistä ja linkeistä tarkistetaan automaattisesti. Ilmoitus ei ole todiste rikkomuksesta. Moderaattorit voivat arvioida asiayhteyden, hylätä ilmoituksen, piilottaa tai poistaa julkaisun, antaa varoituksen tai jäädyttää tilin.",
+          "Jos pidät moderointipäätöstä virheellisenä, kirjaudu sisään ja avaa muutoksenhakulomake. Yksilöi päätös ja kerro, mikä asiayhteys jäi huomiotta. Samalla sivulla näet omat muutoksenhakusi ja mahdolliset käsittelymerkinnät. Lomake ei koske yleisiä palvelua koskevia valituksia."
+        ],
+        "links": [
+          {
+            "label": "Avaa muutoksenhakulomake (vaatii kirjautumisen)",
+            "href": "/admin"
+          }
+        ]
+      },
+      {
+        "id": "closing",
+        "title": "incommonista poistuminen",
+        "paragraphs": [
+          "Tiliasetuksissa voit poistaa tilisi käytöstä tai pyytää sen poistamista. Käytöstä poistaminen piilottaa profiilisi, ja kirjautuminen aktivoi sen uudelleen. Poistopyynnön voi perua 30 päivän kuluessa. Tämä on harkinta-aika eikä lupaus siitä, että kaikki varmuuskopiot tai ulkoiset kopiot katoavat 30. päivänä."
+        ],
+        "links": [
+          {
+            "label": "Avaa tiliasetukset (vaatii kirjautumisen)",
+            "href": "/settings?section=account"
+          }
+        ]
+      },
+      {
+        "id": "before-publication",
+        "title": "Ennen ehtojen voimaantuloa",
+        "paragraphs": [
+          "Ylläpitäjän oikeudellisia tietoja, julkista yhteydenottokanavaa palvelua koskeville valituksille, tilin saamisen edellytyksiä ja voimaantulopäivää ei ole vielä vahvistettu tälle luonnokselle. Sen lukeminen ei tarkoita sopimuksen hyväksymistä. Se ei rajoita sovellettavan lain mukaisia oikeuksiasi tai oikeussuojakeinojasi, mukaan lukien pakottava kuluttajansuoja."
+        ]
+      }
+    ]
+  },
+  "nb": {
+    "title": "Bruksvilkår",
+    "lead": "Dette er et utkast for incommon.rocks, ikke gjeldende vilkår. Det forklarer hva som skjer når du publiserer noe, kobler til en app eller avslutter kontoen.",
+    "sections": [
+      {
+        "id": "service",
+        "title": "Bruk av incommon",
+        "paragraphs": [
+          "På incommon.rocks kan du lese offentlige innlegg, publisere egne, følge personer og delta i rom og samtaler. Du trenger en konto for å publisere og åpne private samtaler. Bruk en oppdatert nettleser med JavaScript slått på; for å logge inn må nettleseren også godta informasjonskapselen for økten.",
+          "Utkastet gjelder incommon.rocks. Andre kan kjøre programvaren med åpen kildekode på egne domener i samsvar med lisensen i kodelageret. De som driver nettstedene, bestemmer hvilke funksjoner som aktiveres, og har ansvar for egne vilkår."
+        ],
+        "links": [
+          {
+            "label": "Hjelp med tjenesten",
+            "href": "/help"
+          }
+        ]
+      },
+      {
+        "id": "account",
+        "title": "Kontoen din",
+        "paragraphs": [
+          "Velg et brukernavn du har rett til å bruke, og behold tilgangen til innloggingsmetoden din. Et visningsnavn beviser ikke at noen representerer en person eller organisasjon. Gi aldri passord, gjenopprettingskode eller API-token til noen som ber om det i en melding."
+        ]
+      },
+      {
+        "id": "content",
+        "title": "Hva skjer med det du deler?",
+        "paragraphs": [
+          "Du beholder rettighetene du har til verket ditt. Når du deler noe, gir du driftsansvarlig en ikke-eksklusiv tillatelse til å lagre det, tilpasse formatet eller størrelsen og levere det til målgruppen du velger, slik at funksjonen kan virke. Hvis du publiserer et bilde, kan tjenesten for eksempel lage en mindre forhåndsvisning. Tillatelsen overfører ikke eierskap.",
+          "Del bare materiale du har rett til å bruke. Sjekk målgruppen før du publiserer eller deler en invitasjonslenke. Hvis noen allerede har kopiert et offentlig innlegg, kan ikke sletting av originalen trekke kopien tilbake."
+        ],
+        "links": [
+          {
+            "label": "Personvernerklæring",
+            "href": "/privacy"
+          }
+        ]
+      },
+      {
+        "id": "conduct",
+        "title": "Bruk av felles rom",
+        "paragraphs": [
+          "Ikke publiser ulovlig materiale eller bruk incommon til å trakassere, utgi deg for å være en annen, svindle eller sette andre i fare. Ikke samle inn innloggingsopplysninger, omgå tilgangskontroller eller bruk boter til å sende uønskede meldinger. Et rom kan ha mer detaljerte regler; de gjør ikke forbudt atferd tillatt."
+        ],
+        "links": [
+          {
+            "label": "Retningslinjer for fellesskapet",
+            "href": "/community-guidelines"
+          }
+        ]
+      },
+      {
+        "id": "integrations",
+        "title": "Når du åpner et spill eller kobler til en bot",
+        "paragraphs": [
+          "Et eksternt spill åpnes på en annen aktørs nettsted. Les vilkårene før du deler opplysninger der. Når du kobler til en bot, sjekk tillatelsene den ber om, og gi bare nødvendig tilgang. Trekk tilbake tilgang du ikke lenger vil gi; det trekker ikke tilbake opplysninger den andre tjenesten allerede har mottatt."
+        ]
+      },
+      {
+        "id": "moderation",
+        "title": "Rapporter, begrensninger og klager på vedtak",
+        "paragraphs": [
+          "Når du er innlogget, kan du rapportere et innlegg fra menyen. Beskriv hendelsen og vis til originalen uten å publisere materialet på nytt. Noen tekster og lenker kontrolleres automatisk. En rapport er ikke bevis på et regelbrudd. Moderatorer kan vurdere sammenhengen, avvise rapporten, skjule eller fjerne et innlegg, gi en advarsel eller suspendere en konto.",
+          "Hvis du mener et modereringsvedtak er feil, logger du inn og åpner klageskjemaet. Oppgi hvilket vedtak det gjelder, og forklar hvilken sammenheng som ble oversett. Den samme siden viser klagene dine og eventuelle merknader fra gjennomgangen. Dette er ikke et skjema for generelle klager på tjenesten."
+        ],
+        "links": [
+          {
+            "label": "Åpne skjema for klage på vedtak (krever innlogging)",
+            "href": "/admin"
+          }
+        ]
+      },
+      {
+        "id": "closing",
+        "title": "Forlate incommon",
+        "paragraphs": [
+          "I kontoinnstillingene kan du deaktivere kontoen eller be om sletting. Deaktivering skjuler profilen; når du logger inn igjen, blir den aktivert. Du kan avbryte en slettingsforespørsel innen 30 dager. Det er en frist for å ombestemme seg, ikke et løfte om at alle sikkerhetskopier eller eksterne kopier forsvinner på dag 30."
+        ],
+        "links": [
+          {
+            "label": "Åpne kontoinnstillinger (krever innlogging)",
+            "href": "/settings?section=account"
+          }
+        ]
+      },
+      {
+        "id": "before-publication",
+        "title": "Før vilkårene trer i kraft",
+        "paragraphs": [
+          "Driftsansvarliges juridiske opplysninger, et offentlig kontaktpunkt for klager på tjenesten, vilkårene for å ha en konto og ikrafttredelsesdatoen er ennå ikke bekreftet for utkastet. Å lese det er ikke å godta en avtale. Det begrenser ikke rettighetene eller rettsmidlene dine etter gjeldende lov, inkludert ufravikelig forbrukervern."
+        ]
+      }
+    ]
+  },
+  "zh-Hans": {
+    "title": "使用条款",
+    "lead": "这是为 incommon.rocks 起草的文本，不是现行条款。它说明了你发布内容、连接应用或关闭账号时会发生什么。",
+    "sections": [
+      {
+        "id": "service",
+        "title": "使用 incommon",
+        "paragraphs": [
+          "在 incommon.rocks，你可以阅读公开帖子、发帖、关注他人，以及参与空间活动和对话。发帖和开启私密对话需要账号。请使用启用了 JavaScript 的最新浏览器；登录时还必须允许会话 Cookie。",
+          "本草案涉及 incommon.rocks。其他人可以按照代码仓库中的许可证，在自己的域名上运行这款开源软件。各运营方自行决定启用哪些功能，并对自己的条款负责。"
+        ],
+        "links": [
+          {
+            "label": "服务帮助",
+            "href": "/help"
+          }
+        ]
+      },
+      {
+        "id": "account",
+        "title": "你的账号",
+        "paragraphs": [
+          "请选择你有权使用的用户名，并确保能继续使用自己的登录方式。显示名称并不能证明某人代表某个个人或组织。不要向通过消息索要密码、恢复码或 API 令牌的人提供这些信息。"
+        ]
+      },
+      {
+        "id": "content",
+        "title": "你分享的内容会如何处理",
+        "paragraphs": [
+          "你仍然享有自己对作品所持有的权利。分享内容时，你非独家授权运营方为提供该功能存储内容、调整其格式或尺寸，并将其提供给你选择的受众。例如，发布照片即允许服务生成较小的预览图。这项许可不转移所有权。",
+          "请仅分享你有权使用的材料。发布内容或分发邀请链接前，请确认受众。如果有人已复制公开帖子，删除原帖并不能收回对方的副本。"
+        ],
+        "links": [
+          {
+            "label": "隐私政策",
+            "href": "/privacy"
+          }
+        ]
+      },
+      {
+        "id": "conduct",
+        "title": "使用共享空间",
+        "paragraphs": [
+          "不得发布违法材料，也不得利用 incommon 骚扰他人、冒充他人、实施欺诈或危及他人。不要收集登录凭据、绕过访问控制或用机器人发送未经请求的消息。空间的规则可以更具体，但不能使被禁止的行为变得可接受。"
+        ],
+        "links": [
+          {
+            "label": "社区准则",
+            "href": "/community-guidelines"
+          }
+        ]
+      },
+      {
+        "id": "integrations",
+        "title": "打开游戏或连接机器人时",
+        "paragraphs": [
+          "外部游戏会在另一运营方的网站上打开。在那里分享信息前，请先阅读其条款。连接机器人时，请检查其请求的权限，只授予必要的访问权限。不再需要时请撤销授权；这无法收回另一服务已收到的信息。"
+        ]
+      },
+      {
+        "id": "moderation",
+        "title": "举报、限制与申诉",
+        "paragraphs": [
+          "登录后可通过帖子菜单举报。请说明发生了什么并指出原帖，不要重新发布相关材料。部分文本和链接会接受自动检查。举报本身并不证明存在违规。审核人员可以结合上下文审查、驳回举报、隐藏或移除帖子、发出警告或暂停账号。",
+          "如果认为审核决定有误，请登录并打开申诉表单。指出相关决定并说明哪些背景被忽略了。你可以在同一页面查看自己的申诉以及可能的复核备注。该表单不用于一般服务投诉。"
+        ],
+        "links": [
+          {
+            "label": "打开申诉表单（需登录）",
+            "href": "/admin"
+          }
+        ]
+      },
+      {
+        "id": "closing",
+        "title": "离开 incommon",
+        "paragraphs": [
+          "你可以在账号设置中停用账号或申请删除。停用后个人资料将被隐藏，再次登录即可重新启用。删除申请可在 30 天内取消。这是供你改变决定的期限，并不保证所有备份或外部副本都会在第 30 天消失。"
+        ],
+        "links": [
+          {
+            "label": "打开账号设置（需登录）",
+            "href": "/settings?section=account"
+          }
+        ]
+      },
+      {
+        "id": "before-publication",
+        "title": "条款生效之前",
+        "paragraphs": [
+          "运营方的法律信息、受理服务投诉的公开联系方式、账号资格条件及生效日期在本草案中尚未确定。阅读本草案不表示接受合同。本草案不限制你依适用法律享有的权利或救济，包括强制性的消费者保护。"
+        ]
+      }
+    ]
+  },
+  "zh-Hant": {
+    "title": "使用條款",
+    "lead": "這是為 incommon.rocks 擬定的草案，不是現行條款。它說明你發佈內容、連結應用程式或關閉帳號時會發生什麼事。",
+    "sections": [
+      {
+        "id": "service",
+        "title": "使用 incommon",
+        "paragraphs": [
+          "在 incommon.rocks，你可以閱讀公開貼文、發佈自己的貼文、追蹤他人，以及參與空間活動和對話。發文和開啟私人對話需要帳號。請使用已啟用 JavaScript 的最新版瀏覽器；登入時，瀏覽器也必須允許工作階段 Cookie。",
+          "本草案適用於 incommon.rocks。其他人可以依照程式碼儲存庫中的授權條款，在自己的網域上執行這套開放原始碼軟體。各營運者自行決定啟用哪些功能，並對各自的條款負責。"
+        ],
+        "links": [
+          {
+            "label": "服務說明",
+            "href": "/help"
+          }
+        ]
+      },
+      {
+        "id": "account",
+        "title": "你的帳號",
+        "paragraphs": [
+          "請選擇你有權使用的使用者名稱，並確保自己仍可使用登入方式。顯示名稱不足以證明某人代表特定個人或組織。若有人透過訊息索取密碼、復原碼或 API 權杖，切勿提供。"
+        ]
+      },
+      {
+        "id": "content",
+        "title": "你分享的內容會如何處理",
+        "paragraphs": [
+          "你仍保有自己對作品享有的權利。分享內容時，你以非專屬方式授權營運者為提供該功能儲存內容、調整其格式或尺寸，並將其提供給你選擇的對象。例如，發佈照片即允許服務製作較小的預覽圖。這項授權不移轉所有權。",
+          "只分享你有權使用的素材。發佈內容或散布邀請連結前，請確認分享對象。若有人已複製公開貼文，刪除原文並不能收回對方的副本。"
+        ],
+        "links": [
+          {
+            "label": "隱私權政策",
+            "href": "/privacy"
+          }
+        ]
+      },
+      {
+        "id": "conduct",
+        "title": "使用共享空間",
+        "paragraphs": [
+          "不得發佈違法素材，也不得利用 incommon 騷擾他人、冒充他人、詐騙或危及他人。請勿蒐集登入憑證、規避存取控制或使用機器人傳送未經請求的訊息。個別空間可訂定更具體的規則，但不能因此允許原本禁止的行為。"
+        ],
+        "links": [
+          {
+            "label": "社群守則",
+            "href": "/community-guidelines"
+          }
+        ]
+      },
+      {
+        "id": "integrations",
+        "title": "開啟遊戲或連結機器人時",
+        "paragraphs": [
+          "外部遊戲會在另一營運者的網站開啟。在該處分享資訊前，請先閱讀其條款。連結機器人時請檢查它要求的權限，只授予必要的存取權。不再需要時請撤銷授權；這不能收回其他服務已收到的資訊。"
+        ]
+      },
+      {
+        "id": "moderation",
+        "title": "檢舉、限制與申訴",
+        "paragraphs": [
+          "登入後即可從貼文選單提出檢舉。請說明發生了什麼事並指出原始貼文，不要重新發佈相關素材。部分文字和連結會經過自動檢查。檢舉本身不是違規的證據。管理員可審視前後脈絡、駁回檢舉、隱藏或移除貼文、發出警告或暫停帳號。",
+          "如果認為管理決定有誤，請登入並開啟申訴表單。指出該項決定，並說明有哪些背景未受考量。同一頁面會列出你的申訴及可能的審查備註。此表單不受理一般服務抱怨。"
+        ],
+        "links": [
+          {
+            "label": "開啟申訴表單（需登入）",
+            "href": "/admin"
+          }
+        ]
+      },
+      {
+        "id": "closing",
+        "title": "離開 incommon",
+        "paragraphs": [
+          "你可以在帳號設定中停用帳號或要求刪除。停用會隱藏個人檔案，重新登入即可再次啟用。刪除申請可在 30 天內取消。這是讓你改變決定的期間，並不保證所有備份或外部副本都會在第 30 天消失。"
+        ],
+        "links": [
+          {
+            "label": "開啟帳號設定（需登入）",
+            "href": "/settings?section=account"
+          }
+        ]
+      },
+      {
+        "id": "before-publication",
+        "title": "條款生效前",
+        "paragraphs": [
+          "本草案尚未確認營運者的法律資料、服務申訴的公開聯絡方式、帳號資格條件及生效日期。閱讀本草案不代表同意締結契約。本草案不限制你依適用法律享有的權利或救濟，包括法律強制規定的消費者保障。"
+        ]
+      }
+    ]
   }
 }

@@ -11,14 +11,21 @@ import { nativeProductionDmEnabled } from "@/lib/e2ee/native-dm-config";
 import { secureDocumentLoaded, secureDocumentPath } from "@/lib/e2ee/document-boundary";
 import { productionGroupEnabled, readGroupAdmission, checkGroupDeviceAdmission } from "@/lib/e2ee/native-production-group-admission";
 import { readProductionAdmission } from "@/lib/e2ee/native-production-admission";
+import { nativeConnectionCopy } from "@/lib/i18n/native-connection";
+import { useNativeOnline, useSlowNativeRead } from "./native-connection-status";
 import { NativeBrowserPreparation } from "./native-browser-preparation";
 
 /** Read-only server admission precedes any destructive browser preparation or
  * crypto import. Device enrollment and per-room setup share the same fresh
  * document boundary, and lack of an affirmative response never falls back to
  * a plaintext composer. Backend still checks every key/message operation. */
-export function NativeProductionDocument({ownerId,conversationId,children}:{ownerId?:string;conversationId?:string;children:ReactNode}) {
+type Props = {ownerId?: string; conversationId?: string; children: ReactNode};
+export function NativeProductionDocument(props: Props) {
+  return <ScopedDocument key={JSON.stringify([props.ownerId, props.conversationId])} {...props}/>;
+}
+function ScopedDocument({ ownerId, conversationId, children }: Props) {
   const {language,t}=useI18n();
+  const online = useNativeOnline();
   const allowed=!!ownerId&&nativeProductionDmEnabled()&&secureDocumentLoaded()&&secureDocumentPath(location.pathname);
   const query=useQuery({
     queryKey:["native-production-document-admission",ownerId,conversationId],
@@ -41,22 +48,28 @@ export function NativeProductionDocument({ownerId,conversationId,children}:{owne
       }
       return {admitted:await checkGroupDeviceAdmission(ownerId!,signal),version:"group-device",accountFirst};
     },
-    enabled:allowed,staleTime:0,gcTime:0,retry:false,refetchOnWindowFocus:true,refetchInterval:15_000,
+    enabled:allowed && online,staleTime:0,gcTime:0,retry:false,refetchOnWindowFocus:true,refetchOnReconnect:true,refetchInterval:15_000,
   });
-  if(allowed&&query.isSuccess&&query.data.admitted)return <NativeBrowserPreparation key={JSON.stringify([ownerId,conversationId,query.data.version])}>{children}</NativeBrowserPreparation>;
+  const waiting = allowed && online && (query.isPending || (query.isSuccess && !query.isFetchedAfterMount));
+  const slow = useSlowNativeRead(waiting && query.isFetching ? JSON.stringify([ownerId, conversationId]) : null);
+  // Never start from a cached decision while offline. A connection hint alone
+  // must not tear down the same already-admitted editor (and lose its draft).
+  // Authoritative denial/error still unmounts it, including after reconnect.
+  const approvedVersion = allowed && query.isSuccess && query.isFetchedAfterMount && query.data.admitted
+    ? query.data.version : null;
+  if(approvedVersion !== null)return <NativeBrowserPreparation key={JSON.stringify([ownerId,conversationId,approvedVersion])}>{children}</NativeBrowserPreparation>;
   const guide = nativeDeviceWorkspaceCopy(language);
-  const accountFirst = allowed && query.isSuccess && query.data.accountFirst === true;
-  const waiting = allowed && query.isPending;
+  const accountFirst = allowed && query.isSuccess && query.isFetchedAfterMount && query.data.accountFirst === true;
   return <NativeWorkspaceFrame backHref="/messages" backLabel={t("chat.backToList")} kicker={nativeDmAccountCopy(language).title}
     title={conversationId === undefined ? guide.title : t("nav.messages")} icon={LockKeyhole}>
-    <section className={workspaceCard}>
-      {waiting ? <p role="status" className="flex items-center gap-2 text-sm"><LoaderCircle className="size-4 shrink-0 motion-safe:animate-spin" aria-hidden="true"/>{t("common.loading")}</p> :
+    {(!allowed || online) && <section className={workspaceCard}>
+      {waiting ? <p role="status" className="flex items-center gap-2 text-sm"><LoaderCircle className="size-4 shrink-0 motion-safe:animate-spin" aria-hidden="true"/>{slow ? nativeConnectionCopy(language, "slow") : t("common.loading")}</p> :
         <p role="alert" className="flex items-start gap-3 text-sm leading-relaxed">
           <CircleAlert className="mt-0.5 size-5 shrink-0 text-muted-foreground" aria-hidden="true"/>
-          {accountFirst ? guide.accountFirst : nativeRequiredCopy(language).unavailable}
+          {accountFirst ? guide.accountFirst : allowed && query.isError ? nativeConnectionCopy(language, "unavailable") : nativeRequiredCopy(language).unavailable}
         </p>}
       {accountFirst && <a className={workspaceAction} href="/settings?section=account#settings-account-e2ee"><Settings className="size-4" aria-hidden="true"/>{t("nav.settings")}</a>}
       {allowed && query.isError && <Button type="button" className="min-h-11" variant="outline" disabled={query.isFetching} onClick={() => void query.refetch()}>{t("common.tryAgain")}</Button>}
-    </section>
+    </section>}
   </NativeWorkspaceFrame>;
 }

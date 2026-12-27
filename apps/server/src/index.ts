@@ -21,6 +21,7 @@ import { safeErrorSummary } from "@blabber/api/lib/error-sanitize";
 import { closeSharedRedisClient, createSharedRateLimiter } from "@blabber/api/lib/rate-limit";
 import { TRPC_BATCH_MAX, trpcBatchSize } from "@blabber/api/lib/trpc-batch";
 import { closeRealtimeRedis } from "@blabber/api/lib/realtime";
+import { recordNativeEncryptionRuntime } from "@blabber/api/lib/native-encryption-health";
 import { appRouter, type AppRouter } from "@blabber/api/routers/index";
 import fastifyCors from "@fastify/cors";
 import { fastifyTRPCPlugin, type FastifyTRPCPluginOptions } from "@trpc/server/adapters/fastify";
@@ -203,6 +204,9 @@ if (productionDmOrigin) {
   registerNativeMlsDmV3Pilot(fastify,{...nativeOptions,cutoverEnabled:true,productionMediaEnabled:!!productionMediaStorage});
   if(productionMediaStorage)registerNativeMlsProductionMedia(fastify,{...nativeOptions,storage:productionMediaStorage,productionGroupLifecycle});
 }
+
+// Diagnostic receipt only, recorded after the actual route registrations.
+recordNativeEncryptionRuntime({ dm: Boolean(productionDmOrigin), group: productionGroupLifecycle, files: Boolean(productionMediaStorage) });
 
 registerBotInbox(fastify, db);
 registerBotTokenExposureRoute(fastify, { db, secret: process.env.BOT_TOKEN_EXPOSURE_RELAY_SECRET });

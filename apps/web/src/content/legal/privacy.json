@@ -25,7 +25,7 @@
         "id": "messages",
         "title": "Messages, groups and calls",
         "paragraphs": [
-          "Ordinary direct and group messages are server-readable unless all required steps for a separately enabled, supported end-to-end encrypted conversation have been completed. The server processes ordinary message text, attachments and conversation membership to deliver and display them. Experimental encryption is not enabled by default and does not retrospectively encrypt old history. If the operator later enables it, the supported secure conversation retains routing and membership metadata; recipients can keep their own copies. The operator must verify the live configuration before confirming any encryption protections in an effective notice.",
+          "New messages in supported ordinary private conversations between people require end-to-end encryption. Participants must complete the supported setup, consent and device verification before sending; this does not retroactively encrypt old server-readable history. The server processes routing and membership metadata and encrypted payloads for delivery. Public channels, bot inboxes, Space/project conversations and calls are not covered by this requirement. Recipients can retain their own copies. The operator must verify the live configuration before confirming protections in an effective notice.",
           "You can change who may message you, call or invite you to groups, and whether to show activity or read receipts. If you join a call, participating devices and any configured call or relay service handle the connection; audio, video or screen content is shared when you turn that feature on."
         ]
       },
@@ -125,7 +125,7 @@
         "id": "messages",
         "title": "Wiadomości, grupy i połączenia",
         "paragraphs": [
-          "Zwykłe wiadomości prywatne i grupowe mogą być odczytane przez serwer, chyba że wykonano wszystkie wymagane kroki dla odrębnie włączonej, obsługiwanej rozmowy szyfrowanej end-to-end. Serwer przetwarza treść zwykłych wiadomości, załączniki oraz informacje o uczestnikach, żeby dostarczyć i wyświetlić rozmowę. Eksperymentalne szyfrowanie jest domyślnie wyłączone i nie szyfruje wstecznie starej historii. Jeśli operator włączy je w przyszłości, obsługiwana bezpieczna rozmowa nadal wiąże się z przetwarzaniem metadanych routingu i członkostwa. Odbiorcy mogą zachować własne kopie. Przed potwierdzeniem jakichkolwiek zabezpieczeń szyfrowania w obowiązującej informacji operator musi sprawdzić faktyczną konfigurację.",
+          "Nowe wiadomości w obsługiwanych, zwykłych prywatnych rozmowach między ludźmi wymagają szyfrowania od końca do końca. Przed wysłaniem wiadomości uczestnicy muszą przejść konfigurację, wyrazić zgodę i zweryfikować swoje urządzenia. Nie szyfruje to wstecznie wcześniejszej historii, którą serwer mógł odczytać. Aby dostarczyć wiadomości, serwer przetwarza metadane dotyczące trasowania i uczestnictwa oraz zaszyfrowaną treść. Wymóg ten nie obejmuje publicznych kanałów, skrzynek botów, rozmów w przestrzeniach i projektach ani połączeń. Odbiorcy mogą zachować własne kopie. Przed potwierdzeniem zabezpieczeń w obowiązującej informacji operator musi sprawdzić rzeczywistą konfigurację.",
           "Możesz ustawić, kto może do Ciebie pisać, dzwonić lub zapraszać Cię do grup. Możesz też zmienić widoczność aktywności i potwierdzeń odczytu. Podczas rozmowy połączenie obsługują urządzenia uczestników oraz ewentualna usługa połączeń lub serwer pośredniczący. Dźwięk, obraz z kamery lub zawartość ekranu udostępniasz po włączeniu odpowiedniej funkcji."
         ]
       },
@@ -195,6 +195,2406 @@
         "links": [
           {
             "label": "Jak złożyć skargę do Prezesa UODO",
+            "href": "https://uodo.gov.pl/pl/493/155"
+          }
+        ]
+      }
+    ]
+  },
+  "de": {
+    "title": "Datenschutzerklärung",
+    "lead": "Dieser Entwurf erklärt, was bei der Nutzung von Incommon mit deinen Daten geschieht. Er ist noch keine geltende Information des Betreibers. Identität und vertraulicher Kontakt des Verantwortlichen, Rechtsgrundlagen, tatsächliche Empfänger, Übermittlungen und Speicherfristen müssen noch bestätigt werden.",
+    "sections": [
+      {
+        "id": "account",
+        "title": "Was für ein Konto nötig ist",
+        "paragraphs": [
+          "Die Registrierung per E-Mail erfordert einen Anzeigenamen, einen eindeutigen Benutzernamen, eine E-Mail-Adresse und ein Passwort. Ohne diese Angaben kann das Formular kein Konto anlegen. Biografie, Avatar, Telefonnummer, Geburtstag, Geschlecht und Standort sind freiwillig. Diese Angaben können es anderen erleichtern, dich zu identifizieren.",
+          "Bei der Anmeldung erstellt Incommon eine Sitzung. Ein Anmeldeprotokoll kann Zeitpunkt, IP-Adresse und Angaben zu Browser oder Gerät enthalten. Das hilft, ungewohnte Anmeldungen zu erkennen und Sitzungen zu prüfen. Nutzt du einen unterstützten externen Anmeldedienst, erhält Incommon auch deine dortige Kontokennung und die vom Anbieter zurückgegebenen Kontodaten."
+        ]
+      },
+      {
+        "id": "posting",
+        "title": "Wer deine Beiträge und dein Profil sehen kann",
+        "paragraphs": [
+          "Incommon speichert übermittelte Inhalte wie Beiträge, Antworten, Fotos und Videos sowie die gewählte Zielgruppe. Andere erzeugen ebenfalls Daten über dich, indem sie dir folgen, dich erwähnen, antworten, eine Einladung senden oder Inhalte melden. Benutzername, Profil und öffentliche Beiträge können in Suchergebnissen, Linkvorschauen und auf Seiten mit geteilten Links erscheinen.",
+          "Prüfe vor der Veröffentlichung die Zielgruppe. In den Kontoeinstellungen kannst du Profilfelder einschränken, das Konto privat stellen sowie Sperren und Stummschaltungen verwalten. Eine Sichtbarkeitsänderung oder Löschung holt weder Screenshots noch bereits heruntergeladene Kopien oder bei anderen Diensten gespeicherte Vorschauen zurück. Ein zuvor geteilter öffentlicher Medienlink kann unabhängig vom Beitrag zugänglich bleiben."
+        ]
+      },
+      {
+        "id": "messages",
+        "title": "Nachrichten, Gruppen und Anrufe",
+        "paragraphs": [
+          "Neue Nachrichten in unterstützten gewöhnlichen privaten Unterhaltungen zwischen Menschen müssen Ende-zu-Ende-verschlüsselt sein. Vor dem Senden müssen die Beteiligten die unterstützte Einrichtung abschließen, einwilligen und ihre Geräte verifizieren. Alte, für den Server lesbare Verläufe werden dadurch nicht nachträglich verschlüsselt. Für die Zustellung verarbeitet der Server Metadaten zu Weiterleitung und Mitgliedschaft sowie verschlüsselte Inhalte. Öffentliche Kanäle, Bot-Postfächer, Unterhaltungen in Spaces oder Projekten und Anrufe fallen nicht unter diese Anforderung. Empfänger können eigene Kopien behalten. Vor Aussagen zum Schutz in einer geltenden Erklärung muss der Betreiber die tatsächlich eingesetzte Konfiguration prüfen.",
+          "Du kannst einstellen, wer dir schreiben, dich anrufen oder in Gruppen einladen darf und ob Aktivität oder Lesebestätigungen angezeigt werden. Bei einem Anruf übernehmen die beteiligten Geräte und gegebenenfalls konfigurierte Anruf- oder Vermittlungsdienste die Verbindung. Ton, Video oder Bildschirminhalte werden geteilt, wenn du die jeweilige Funktion einschaltest."
+        ]
+      },
+      {
+        "id": "discovery",
+        "title": "Warum ein Beitrag im Feed erscheint",
+        "paragraphs": [
+          "„Empfohlen“ berücksichtigt etwa abonnierte Autoren und Tags, gewählte Interessen, Alter des Beitrags, Likes und Reposts. Sortiert werden Beiträge, die Sichtbarkeits- und Sicherheitsprüfungen bestehen. Private Nachrichtentexte und private Lesezeichen beeinflussen diese Reihenfolge nicht. Für chronologische Anzeige wähle „Neueste“."
+        ],
+        "links": [
+          {
+            "label": "So funktioniert der Feed",
+            "href": "/docs/ranking"
+          }
+        ]
+      },
+      {
+        "id": "operation",
+        "title": "Sicherheit, Meldungen und Betrieb",
+        "paragraphs": [
+          "Bei Meldungen oder Einsprüchen speichert Incommon das betroffene Konto oder den Inhalt, den Grund und das Prüfergebnis. Befugte Mitarbeitende können Meldungen prüfen; Verwaltungsaktionen können protokolliert werden. Anmeldelimits und technische Protokolle unterstützen Betrieb und Untersuchung von Fehlern und Missbrauch. Das Admin-Dashboard kann aus Beiträgen, Nachrichten und Anmeldungen Aktivitätssummen berechnen. Optionale Leistungsberichte des Browsers abzuschalten deaktiviert diese Serverfunktionen nicht."
+        ]
+      },
+      {
+        "id": "recipients",
+        "title": "Was andere Dienste erhalten",
+        "paragraphs": [
+          "Für den Betrieb braucht es Hosting, Datenbank und für Uploads Dateispeicher. Je nach Installation erhält ein Maildienst Adresse und Inhalt einer Konto-E-Mail; bei aktivierten Benachrichtigungen stellt ein Browser-Pushdienst diese zu. Optionale Integrationen können fehlen oder selbst gehostet sein. Die Software allein zeigt nicht, welche Anbieter diese Website nutzt und in welchen Ländern sie Daten verarbeiten.",
+          "Bei der GIF-Suche können Suchbegriffe an den konfigurierten GIF-Dienst gehen. Eine Übersetzung kann Beitragstext und Zielsprache an einen Übersetzungsdienst übermitteln, auch bei nicht öffentlichen Beiträgen. Ist die Prüfung auf kompromittierte Passwörter aktiviert, sendet der Server nur ein kurzes Hash-Präfix an Have I Been Pwned, nicht das Passwort oder seinen gesamten Hash.",
+          "Prüfe beim Autorisieren einer Bot-App die angezeigten Berechtigungen. Der Widerruf stoppt die künftige autorisierte Nutzung, löscht aber keine bereits empfangenen Daten. Ein extern gehostetes Spiel führt auf die Website eines anderen Betreibers, dessen Datenschutzinformationen dort gelten."
+        ]
+      },
+      {
+        "id": "storage",
+        "title": "Cookies und dein Gerät",
+        "paragraphs": [
+          "Incommon hält dich mit Cookies angemeldet und nutzt den Browserspeicher unter anderem für Einstellungen, Entwürfe und Offlinedateien. In den Cookie-Einstellungen kannst du optionale Leistungsberichte getrennt von notwendigen Funktionen prüfen. Ohne optionale Berichte bleibt dein Konto nutzbar. Eine spätere Änderung ruft bereits gesendete Berichte nicht zurück."
+        ],
+        "links": [
+          {
+            "label": "Cookie-Einstellungen",
+            "href": "/cookies"
+          }
+        ]
+      },
+      {
+        "id": "retention",
+        "title": "Export, Deaktivierung und Löschung",
+        "paragraphs": [
+          "In den Kontoeinstellungen kannst du einen JSON-Export anfordern. Das Archiv nennt enthaltene, nicht verfügbare und größenbeschränkte Kategorien. Passwörter oder geheime Tokens enthält es nicht. Eine Deaktivierung lässt sich rückgängig machen und löscht das Konto nicht. Für eine endgültige Schließung beantrage die Löschung.",
+          "Beim Löschantrag zeigt die App den geplanten Termin. Innerhalb der 30-tägigen Frist kannst du abbrechen. Danach kann ein Hintergrundprozess das Konto löschen. Das garantiert nicht, dass am 30. Tag jeder Datenbankeintrag, jede Datei, jedes Protokoll, Backup oder jede Kopie bei Dritten verschwindet. Ein Download aus den Einstellungen ersetzt dein gesetzliches Auskunftsrecht nicht."
+        ],
+        "links": [
+          {
+            "label": "Kontoeinstellungen",
+            "href": "/settings?section=account"
+          }
+        ]
+      },
+      {
+        "id": "rights",
+        "title": "Deine Datenschutzrechte",
+        "paragraphs": [
+          "Gilt die DSGVO, kannst du Auskunft und eine Kopie deiner personenbezogenen Daten, Berichtigung unrichtiger Daten sowie unter den gesetzlichen Voraussetzungen Löschung, Einschränkung oder Übertragbarkeit verlangen. Einer Verarbeitung aufgrund berechtigter Interessen kannst du aus Gründen deiner besonderen Situation widersprechen. Eine Einwilligung kannst du ohne Auswirkung auf die Rechtmäßigkeit der vorherigen Verarbeitung widerrufen.",
+          "Du kannst dich bei einer Datenschutzaufsichtsbehörde beschweren, insbesondere an deinem gewöhnlichen Aufenthalts- oder Arbeitsort oder am Ort des mutmaßlichen Verstoßes. In Polen ist der Präsident des Amts für den Schutz personenbezogener Daten (UODO) zuständig. Veröffentliche für Datenschutzanfragen keine Passwörter, Ausweise oder privaten Nachrichten in öffentlichen Tickets oder Beiträgen."
+        ],
+        "links": [
+          {
+            "label": "Beschwerde bei der UODO einreichen",
+            "href": "https://uodo.gov.pl/pl/493/155"
+          }
+        ]
+      }
+    ]
+  },
+  "fr": {
+    "title": "Politique de confidentialité",
+    "lead": "Ce projet explique ce qu’il advient de vos données lorsque vous utilisez Incommon. Il ne constitue pas encore une notice en vigueur de l’exploitant. L’identité et le moyen de contact privé du responsable du traitement, les bases légales, les destinataires réels, les transferts et les durées de conservation restent à confirmer.",
+    "sections": [
+      {
+        "id": "account",
+        "title": "Les données nécessaires à la création d’un compte",
+        "paragraphs": [
+          "L’inscription par courriel exige un nom affiché, un identifiant unique, une adresse électronique et un mot de passe. Sans eux, le formulaire ne peut pas créer de compte. Biographie, avatar, téléphone, date de naissance, genre et lieu sont facultatifs. Ces précisions peuvent permettre de vous identifier plus facilement.",
+          "À la connexion, Incommon crée une session. Un enregistrement peut contenir l’heure, l’adresse IP et des informations sur votre navigateur ou appareil. Cela permet de repérer des connexions inhabituelles et de consulter vos sessions. Si vous choisissez un fournisseur de connexion externe pris en charge, Incommon reçoit aussi votre identifiant chez ce fournisseur et les données de compte qu’il renvoie."
+        ]
+      },
+      {
+        "id": "posting",
+        "title": "Qui peut voir votre profil et vos publications ?",
+        "paragraphs": [
+          "Incommon conserve les contenus envoyés, notamment publications, réponses, photos et vidéos, ainsi que l’audience choisie. En vous suivant, vous mentionnant, vous répondant, vous invitant ou signalant un contenu, d’autres personnes créent aussi des données sur vous. Votre identifiant, votre profil et vos publications publiques peuvent apparaître dans les recherches, les aperçus de liens ou sur des sites où un lien est partagé.",
+          "Vérifiez l’audience avant de publier. Les paramètres du compte permettent de restreindre certains champs du profil, de rendre le compte privé et de gérer les blocages et mises en sourdine. Modifier la visibilité ou supprimer une publication ne retire pas les captures d’écran, copies déjà téléchargées ou aperçus enregistrés par d’autres services. Une URL publique de média déjà partagée peut rester accessible indépendamment de la publication."
+        ]
+      },
+      {
+        "id": "messages",
+        "title": "Messages, groupes et appels",
+        "paragraphs": [
+          "Les nouveaux messages des conversations privées ordinaires prises en charge entre personnes doivent être chiffrés de bout en bout. Avant tout envoi, les participants doivent terminer la configuration prévue, donner leur consentement et vérifier leurs appareils. Cette procédure ne chiffre pas rétroactivement l’ancien historique lisible par le serveur. Pour acheminer les messages, le serveur traite les métadonnées de routage et d’appartenance ainsi que le contenu chiffré. Cette exigence ne couvre pas les canaux publics, les boîtes de réception des bots, les conversations des espaces ou projets ni les appels. Les destinataires peuvent conserver leurs propres copies. L’exploitant doit vérifier la configuration réelle avant de confirmer ces protections dans une notice en vigueur.",
+          "Vous pouvez choisir qui peut vous écrire, vous appeler ou vous inviter dans un groupe et si votre activité ou les confirmations de lecture sont visibles. Lors d’un appel, les appareils participants et les éventuels services d’appel ou de relais configurés gèrent la connexion. Le son, la vidéo ou l’écran sont partagés lorsque vous activez la fonction correspondante."
+        ]
+      },
+      {
+        "id": "discovery",
+        "title": "Pourquoi cette publication apparaît-elle dans votre fil ?",
+        "paragraphs": [
+          "Le fil des recommandations tient compte notamment des auteurs et étiquettes suivis, des centres d’intérêt choisis, de l’ancienneté des publications, des mentions J’aime et des republications. Il classe les publications ayant passé les contrôles de visibilité et de sécurité. Ni le texte des messages privés ni les favoris privés n’interviennent dans ce classement. Choisissez « Récentes » pour l’ordre chronologique."
+        ],
+        "links": [
+          {
+            "label": "Fonctionnement du fil",
+            "href": "/docs/ranking"
+          }
+        ]
+      },
+      {
+        "id": "operation",
+        "title": "Sécurité, signalements et fonctionnement du service",
+        "paragraphs": [
+          "En cas de signalement ou de recours, Incommon consigne le compte ou contenu concerné, le motif et l’issue de l’examen. Le personnel habilité peut examiner les signalements ; les actions administratives peuvent laisser une trace d’audit. Les limites de connexion et journaux techniques contribuent au fonctionnement du service et à l’analyse des erreurs et abus. Le tableau d’administration peut calculer des totaux d’activité à partir des publications, messages et connexions. Désactiver les rapports facultatifs de performance du navigateur ne désactive pas ces fonctions du serveur."
+        ]
+      },
+      {
+        "id": "recipients",
+        "title": "Données transmises à d’autres services",
+        "paragraphs": [
+          "Le service nécessite un hébergement, une base de données et un stockage pour les fichiers envoyés. Selon l’installation, un prestataire de messagerie reçoit l’adresse et le contenu des courriels du compte ; si vous activez les notifications, un service de notifications push du navigateur les achemine. Les intégrations facultatives peuvent être absentes ou auto-hébergées. Leur présence dans le logiciel ne dit pas quels fournisseurs ce site utilise ni dans quels pays ils traitent les données.",
+          "Par exemple, une recherche de GIF peut transmettre les termes au service de GIF configuré. Une demande de traduction peut envoyer le texte et la langue cible à un service de traduction, même si la publication n’est pas publique. Si le contrôle des mots de passe compromis est activé, le serveur envoie à Have I Been Pwned un court préfixe de l’empreinte, pas le mot de passe ni l’empreinte complète.",
+          "Si vous autorisez une application de bot, vérifiez les permissions sur son écran de consentement. Révoquer l’accès empêche son utilisation autorisée future, sans retirer les données déjà reçues. Ouvrir un jeu hébergé ailleurs mène au site d’un autre exploitant, où ses informations sur la confidentialité s’appliquent."
+        ]
+      },
+      {
+        "id": "storage",
+        "title": "Cookies et appareil",
+        "paragraphs": [
+          "Incommon utilise des cookies pour maintenir votre connexion et le stockage du navigateur pour les préférences, brouillons et fichiers hors ligne, notamment. Les paramètres des cookies distinguent les rapports facultatifs de performance des fonctions essentielles. Refuser les rapports n’empêche pas d’utiliser le compte. Une modification ultérieure ne rappelle pas les rapports déjà transmis."
+        ],
+        "links": [
+          {
+            "label": "Paramètres des cookies",
+            "href": "/cookies"
+          }
+        ]
+      },
+      {
+        "id": "retention",
+        "title": "Exportation, désactivation et suppression",
+        "paragraphs": [
+          "Les paramètres du compte permettent de demander un export JSON. L’archive indique les catégories incluses, indisponibles ou limitées en taille. Elle ne contient ni mots de passe ni jetons secrets. Désactiver le compte est réversible et ne l’efface pas. Pour une fermeture définitive, demandez sa suppression.",
+          "L’application affiche la date prévue lors de la demande de suppression. Vous pouvez l’annuler pendant le délai de grâce de 30 jours. Ensuite, une tâche en arrière-plan peut supprimer le compte. Cela ne garantit pas la disparition de chaque entrée de base de données, fichier, journal, sauvegarde ou copie de tiers au trentième jour. Le téléchargement depuis les paramètres ne remplace pas votre droit légal d’accès."
+        ],
+        "links": [
+          {
+            "label": "Paramètres du compte",
+            "href": "/settings?section=account"
+          }
+        ]
+      },
+      {
+        "id": "rights",
+        "title": "Vos droits en matière de protection des données",
+        "paragraphs": [
+          "Si le RGPD s’applique, vous pouvez demander l’accès à vos données personnelles et une copie, la rectification de données inexactes et, dans les conditions légales, l’effacement, la limitation du traitement ou la portabilité. Vous pouvez vous opposer à un traitement fondé sur l’intérêt légitime pour des raisons tenant à votre situation. Si le traitement repose sur le consentement, son retrait n’affecte pas la licéité du traitement antérieur.",
+          "Vous pouvez introduire une réclamation auprès d’une autorité de protection des données, notamment sur votre lieu de résidence habituelle, de travail ou d’infraction présumée. En Pologne, il s’agit du président de l’Office de protection des données personnelles (UODO). Pour exercer vos droits, ne publiez ni mot de passe, ni pièce d’identité, ni contenu de messages privés dans un ticket ou une publication publics."
+        ],
+        "links": [
+          {
+            "label": "Déposer une réclamation auprès de l’UODO",
+            "href": "https://uodo.gov.pl/pl/493/155"
+          }
+        ]
+      }
+    ]
+  },
+  "es": {
+    "title": "Política de privacidad",
+    "lead": "Este borrador explica qué ocurre con tus datos al usar Incommon. Aún no es un aviso vigente del operador. Falta confirmar la identidad y el medio de contacto privado del responsable del tratamiento, las bases jurídicas, los destinatarios reales, las transferencias y los plazos de conservación.",
+    "sections": [
+      {
+        "id": "account",
+        "title": "Qué necesita una cuenta",
+        "paragraphs": [
+          "El registro por correo electrónico requiere un nombre visible, un nombre de usuario único, una dirección de correo y una contraseña. Sin ellos, el formulario no puede crear una cuenta. La biografía, el avatar, el teléfono, la fecha de nacimiento, el género y la ubicación son opcionales. Estos datos pueden facilitar que alguien te identifique.",
+          "Al iniciar sesión, Incommon crea una sesión. El registro de acceso puede incluir la hora, la dirección IP e información del navegador o dispositivo. Así se detectan accesos poco habituales y puedes revisar tus sesiones. Si eliges un proveedor externo de acceso compatible, Incommon recibe también el identificador de tu cuenta en ese proveedor y los datos de cuenta que devuelva."
+        ]
+      },
+      {
+        "id": "posting",
+        "title": "Quién puede ver tus publicaciones y tu perfil",
+        "paragraphs": [
+          "Incommon guarda los contenidos que envías, como publicaciones, respuestas, fotos y vídeos, así como la audiencia elegida. Otras personas generan datos sobre ti al seguirte, mencionarte, responderte, invitarte o denunciar contenido. Tu nombre de usuario, tu perfil y tus publicaciones públicas pueden aparecer en búsquedas, vistas previas de enlaces o sitios donde se comparta un enlace.",
+          "Comprueba la audiencia antes de publicar. En los ajustes puedes limitar el acceso a determinados campos del perfil, hacer privada la cuenta y gestionar bloqueos y cuentas silenciadas. Cambiar la visibilidad o eliminar una publicación no retira capturas, copias descargadas ni vistas previas guardadas por otro servicio. Una URL pública de un archivo multimedia compartida antes puede seguir accesible por separado."
+        ]
+      },
+      {
+        "id": "messages",
+        "title": "Mensajes, grupos y llamadas",
+        "paragraphs": [
+          "Los mensajes nuevos de las conversaciones privadas ordinarias compatibles entre personas deben cifrarse de extremo a extremo. Antes de enviar, los participantes deben completar la configuración admitida, dar su consentimiento y verificar sus dispositivos. Esto no cifra retroactivamente el historial antiguo que el servidor podía leer. Para la entrega, el servidor procesa los metadatos de enrutamiento y pertenencia y el contenido cifrado. Este requisito no se aplica a los canales públicos, las bandejas de entrada de bots, las conversaciones de espacios o proyectos ni las llamadas. Los destinatarios pueden conservar copias. Antes de confirmar protecciones en un aviso vigente, el operador debe comprobar la configuración real.",
+          "Puedes elegir quién puede escribirte, llamarte o invitarte a grupos y si se muestra tu actividad o se envían confirmaciones de lectura. En una llamada, los dispositivos participantes y los servicios de llamadas o retransmisión que estén configurados gestionan la conexión; el audio, el vídeo o la pantalla se comparten cuando activas esa función."
+        ]
+      },
+      {
+        "id": "discovery",
+        "title": "Por qué aparece una publicación en tu inicio",
+        "paragraphs": [
+          "Las recomendaciones tienen en cuenta, entre otros factores, los autores y etiquetas que sigues, tus intereses, la antigüedad de cada publicación, los Me gusta y las republicaciones. Ordenan las publicaciones que pasan los controles de visibilidad y seguridad. Ni el texto de los mensajes privados ni los marcadores privados intervienen en esta clasificación. Elige «Más recientes» para ver el orden cronológico."
+        ],
+        "links": [
+          {
+            "label": "Cómo se ordenan las publicaciones",
+            "href": "/docs/ranking"
+          }
+        ]
+      },
+      {
+        "id": "operation",
+        "title": "Seguridad, denuncias y funcionamiento del servicio",
+        "paragraphs": [
+          "Cuando se denuncia contenido o se recurre una decisión, Incommon registra la cuenta o el contenido afectados, el motivo y el resultado. El personal autorizado puede revisar las denuncias y las acciones administrativas pueden generar registros de auditoría. Los límites de acceso y los registros técnicos ayudan a operar el servicio e investigar errores y abusos. El panel de administración puede calcular totales de actividad a partir de publicaciones, mensajes e inicios de sesión. Desactivar los informes opcionales de rendimiento del navegador no desactiva estas funciones del servidor."
+        ]
+      },
+      {
+        "id": "recipients",
+        "title": "Qué reciben otros servicios",
+        "paragraphs": [
+          "El servicio utiliza alojamiento, una base de datos y almacenamiento para los archivos subidos. Según la instalación, un proveedor de correo recibe la dirección y el contenido de los correos de la cuenta, y un servicio de notificaciones del navegador entrega las notificaciones si las activas. Las integraciones opcionales pueden no estar instaladas o alojarse en la propia infraestructura. Su presencia en el software no indica qué proveedores utiliza este sitio ni en qué países tratan los datos.",
+          "Por ejemplo, buscar un GIF puede enviar los términos al servicio de GIF configurado. Pedir una traducción puede enviar el texto y el idioma de destino a un servicio de traducción incluso si la publicación no es pública. Si está activa la comprobación de contraseñas filtradas, el servidor solo envía a Have I Been Pwned un prefijo corto del hash, no la contraseña ni el hash completo.",
+          "Si autorizas una aplicación de bot, revisa los permisos en la pantalla de consentimiento. Revocar el acceso impide usos autorizados futuros, pero no elimina los datos que la aplicación ya recibió. Abrir un juego alojado externamente te lleva a la web de otro operador, donde se aplica su información de privacidad."
+        ]
+      },
+      {
+        "id": "storage",
+        "title": "Cookies y dispositivo",
+        "paragraphs": [
+          "Incommon utiliza cookies para mantener la sesión y el almacenamiento del navegador para funciones como preferencias, borradores y archivos sin conexión. En los ajustes de cookies puedes revisar los informes opcionales de rendimiento por separado de las funciones esenciales. Rechazarlos no te impide usar la cuenta. Cambiar el ajuste después no retira los informes ya enviados."
+        ],
+        "links": [
+          {
+            "label": "Ajustes de cookies",
+            "href": "/cookies"
+          }
+        ]
+      },
+      {
+        "id": "retention",
+        "title": "Exportación, desactivación y eliminación",
+        "paragraphs": [
+          "En los ajustes de cuenta puedes solicitar una exportación JSON. El archivo indica qué categorías se incluyeron, no estaban disponibles o tienen tamaño limitado. No contiene contraseñas ni tokens secretos. La desactivación es reversible y no borra la cuenta. Solicita su eliminación si quieres cerrarla definitivamente.",
+          "Al solicitarla, la aplicación muestra la fecha prevista. Puedes cancelar durante el plazo de gracia de 30 días. Después, una tarea en segundo plano puede eliminar la cuenta. No se garantiza que cada registro de la base de datos, archivo, registro técnico, copia de seguridad o copia de terceros desaparezca el día 30. La descarga desde los ajustes no sustituye tu derecho legal de acceso."
+        ],
+        "links": [
+          {
+            "label": "Ajustes de cuenta",
+            "href": "/settings?section=account"
+          }
+        ]
+      },
+      {
+        "id": "rights",
+        "title": "Tus derechos de protección de datos",
+        "paragraphs": [
+          "Si se aplica el RGPD, puedes solicitar el acceso a tus datos personales y una copia, rectificar datos inexactos y, en los supuestos previstos por la ley, solicitar la supresión, limitación del tratamiento o portabilidad. Puedes oponerte al tratamiento basado en intereses legítimos por motivos relacionados con tu situación. Si el tratamiento se basa en el consentimiento, puedes retirarlo sin afectar a la licitud del tratamiento anterior.",
+          "Puedes reclamar ante una autoridad de protección de datos, especialmente en tu lugar de residencia habitual o trabajo o donde se haya producido la presunta infracción. En Polonia es el presidente de la Oficina de Protección de Datos Personales (UODO). Al ejercer tus derechos, no publiques contraseñas, documentos de identidad ni contenidos de mensajes privados en incidencias o publicaciones públicas."
+        ],
+        "links": [
+          {
+            "label": "Cómo presentar una reclamación ante la UODO",
+            "href": "https://uodo.gov.pl/pl/493/155"
+          }
+        ]
+      }
+    ]
+  },
+  "uk": {
+    "title": "Політика конфіденційності",
+    "lead": "Цей проєкт пояснює, що відбувається з вашими даними в Incommon. Це ще не чинне повідомлення оператора. Потребують підтвердження особа володільця даних і приватний спосіб зв’язку з ним, правові підстави, фактичні одержувачі, передавання даних і строки зберігання.",
+    "sections": [
+      {
+        "id": "account",
+        "title": "Що потрібно для облікового запису",
+        "paragraphs": [
+          "Для реєстрації електронною поштою потрібні відображуване ім’я, унікальне ім’я користувача, електронна адреса та пароль. Без них форма не створить обліковий запис. Біографія, аватар, телефон, дата народження, стать і місцеперебування необов’язкові. За цими даними вас може бути легше ідентифікувати.",
+          "Коли ви входите, Incommon створює сеанс. Запис про вхід може містити час, IP-адресу та відомості про браузер або пристрій. Це допомагає помічати незвичні входи й переглядати сеанси. Якщо вибрати підтримуваний зовнішній сервіс входу, Incommon також отримає ідентифікатор вашого облікового запису в ньому та дані, які він поверне."
+        ]
+      },
+      {
+        "id": "posting",
+        "title": "Хто може бачити ваші дописи та профіль",
+        "paragraphs": [
+          "Incommon зберігає надіслані дописи, відповіді, фото, відео та вибрану аудиторію. Дані про вас також виникають, коли інші підписуються на вас, згадують, відповідають, надсилають запрошення або скаржаться на вміст. Ім’я користувача, профіль і публічні дописи можуть з’явитися в пошуку, у попередньому перегляді посилань або на сайтах, де поділилися посиланням.",
+          "Перед публікацією перевірте аудиторію. У налаштуваннях можна обмежити доступ до окремих полів профілю, зробити обліковий запис приватним, керувати блокуванням і приховуванням оновлень. Зміна видимості чи видалення допису не відкликає знімки екрана, завантажені копії або попередній перегляд, збережений іншим сервісом. Раніше поширена публічна адреса медіафайлу може залишитися доступною незалежно від допису."
+        ]
+      },
+      {
+        "id": "messages",
+        "title": "Повідомлення, групи та виклики",
+        "paragraphs": [
+          "Нові повідомлення у підтримуваних звичайних приватних розмовах між людьми потребують наскрізного шифрування. Перед надсиланням учасники мають виконати передбачене налаштування, надати згоду та підтвердити свої пристрої. Це не шифрує заднім числом стару історію, доступну серверу для читання. Для доставки сервер обробляє метадані маршрутизації й участі та зашифрований вміст. Ця вимога не охоплює публічні канали, вхідні повідомлення ботів, розмови в просторах чи проєктах і виклики. Одержувачі можуть залишити власні копії. Перед підтвердженням захисту в чинному повідомленні оператор має перевірити фактичну конфігурацію.",
+          "Ви можете визначити, хто може писати, телефонувати чи запрошувати вас до груп та чи показувати активність і підтвердження прочитання. Під час виклику з’єднання обслуговують пристрої учасників і налаштована служба викликів чи ретрансляції, якщо вона є. Звук, відео або вміст екрана передаються після ввімкнення відповідної функції."
+        ]
+      },
+      {
+        "id": "discovery",
+        "title": "Чому допис з’явився у стрічці",
+        "paragraphs": [
+          "Рекомендації враховують, зокрема, авторів і теги, за якими ви стежите, вибрані інтереси, вік допису, вподобання та поширення. Упорядковуються дописи, що пройшли перевірки видимості й безпеки. Текст особистих повідомлень і приватні закладки не впливають на цей порядок. Для хронологічного порядку виберіть «Найновіші»."
+        ],
+        "links": [
+          {
+            "label": "Як працює стрічка",
+            "href": "/docs/ranking"
+          }
+        ]
+      },
+      {
+        "id": "operation",
+        "title": "Безпека, скарги та робота сервісу",
+        "paragraphs": [
+          "Коли хтось скаржиться на вміст або оскаржує рішення, Incommon записує відповідний обліковий запис чи вміст, причину та результат розгляду. Скарги можуть переглядати уповноважені працівники; адміністративні дії можуть фіксуватися в журналі аудиту. Обмеження входу й технічні журнали допомагають підтримувати сервіс і розслідувати помилки та зловживання. Панель адміністратора може підсумовувати активність за дописами, повідомленнями та входами. Вимкнення необов’язкових звітів про швидкодію браузера не вимикає цих серверних функцій."
+        ]
+      },
+      {
+        "id": "recipients",
+        "title": "Що отримують сторонні сервіси",
+        "paragraphs": [
+          "Сервіс потребує хостингу, бази даних і сховища для завантажених файлів. Залежно від конфігурації поштовий сервіс отримує адресу та вміст листа щодо облікового запису, а служба браузерних сповіщень доставляє їх, якщо ви їх увімкнули. Необов’язкові інтеграції можуть бути відсутні або розміщені на власній інфраструктурі. Їх наявність у програмі не визначає, якими постачальниками користується сайт і в яких країнах вони обробляють дані.",
+          "Пошук GIF може передати запит налаштованому сервісу GIF. Запит перекладу може передати текст допису та цільову мову сервісу перекладу, навіть якщо допис не публічний. Якщо ввімкнено перевірку скомпрометованих паролів, сервер надсилає до Have I Been Pwned лише короткий префікс хешу, а не пароль або повний хеш.",
+          "Дозволяючи застосунок бота, перевірте дозволи на екрані згоди. Відкликання доступу припиняє його подальше дозволене використання, але не видаляє вже отримані дані. Зовнішня гра відкриває сайт іншого оператора, де діє його інформація про конфіденційність."
+        ]
+      },
+      {
+        "id": "storage",
+        "title": "Файли cookie та ваш пристрій",
+        "paragraphs": [
+          "Incommon підтримує сеанс за допомогою cookie та використовує сховище браузера для налаштувань, чернеток і офлайн-файлів. У налаштуваннях cookie можна окремо від обов’язкових функцій переглянути необов’язкові звіти про швидкодію. Відмова від звітів не заважає користуватися обліковим записом. Пізніша зміна не відкликає вже надісланих звітів."
+        ],
+        "links": [
+          {
+            "label": "Налаштування cookie",
+            "href": "/cookies"
+          }
+        ]
+      },
+      {
+        "id": "retention",
+        "title": "Експорт, деактивація та видалення",
+        "paragraphs": [
+          "У налаштуваннях облікового запису можна запросити експорт JSON. Архів зазначає включені, недоступні та обмежені за розміром категорії. Він не містить паролів чи секретних токенів. Деактивацію можна скасувати, і вона не стирає обліковий запис. Для остаточного закриття подайте запит на видалення.",
+          "Після запиту застосунок покаже заплановану дату. Упродовж 30-денного пільгового строку запит можна скасувати. Потім фонове завдання може видалити обліковий запис. Це не гарантує зникнення всіх записів бази даних, файлів, журналів, резервних чи сторонніх копій на 30-й день. Завантаження з налаштувань не замінює законного права вимагати доступу."
+        ],
+        "links": [
+          {
+            "label": "Налаштування облікового запису",
+            "href": "/settings?section=account"
+          }
+        ]
+      },
+      {
+        "id": "rights",
+        "title": "Ваші права щодо захисту даних",
+        "paragraphs": [
+          "Якщо діє GDPR, ви можете вимагати доступу до персональних даних і їх копії, виправлення неточностей та, у передбачених законом випадках, видалення, обмеження обробки чи перенесення даних. Ви можете заперечити проти обробки на підставі законних інтересів з причин, що стосуються вашої ситуації. Згоду можна відкликати без впливу на законність обробки, здійсненої до відкликання.",
+          "Ви можете подати скаргу до органу із захисту даних, зокрема за місцем звичайного проживання, роботи чи ймовірного порушення. У Польщі це голова Управління захисту персональних даних (UODO). Не публікуйте паролів, документів, що посвідчують особу, або вмісту приватних повідомлень у відкритих зверненнях чи дописах, коли подаєте запит щодо конфіденційності."
+        ],
+        "links": [
+          {
+            "label": "Як подати скаргу до UODO",
+            "href": "https://uodo.gov.pl/pl/493/155"
+          }
+        ]
+      }
+    ]
+  },
+  "zh-Hans": {
+    "title": "隐私政策",
+    "lead": "本草案说明使用 Incommon 时数据的处理方式，尚不是运营方的生效声明。数据控制者的身份与私下联系方式、处理的法律依据、实际接收方、数据传输和保存期限仍待确认。",
+    "sections": [
+      {
+        "id": "account",
+        "title": "注册需要哪些资料",
+        "paragraphs": [
+          "使用电子邮件注册需要显示名称、唯一的用户名、电子邮件地址和密码，缺少这些信息时注册表单无法创建账号。个人简介、头像、电话号码、生日、性别和所在地均可不填。提供这些信息可能使他人更容易识别你。",
+          "登录时，Incommon 会创建会话。登录记录可能包含时间、IP 地址以及浏览器或设备信息，用于发现陌生登录，也方便你查看会话。如果选择受支持的外部登录服务，Incommon 还会收到你在该服务的账号标识和该服务返回的账号资料。"
+        ]
+      },
+      {
+        "id": "posting",
+        "title": "谁能看到帖子和个人资料",
+        "paragraphs": [
+          "Incommon 保存你提交的帖子、回复、照片、视频等内容，以及你选择的可见范围。他人关注、提及或回复你、向你发送邀请或举报内容时，也会产生与你有关的数据。你的用户名、个人资料和公开帖子可能出现在搜索结果、链接预览或分享链接的网站上。",
+          "发布前请检查可见范围。你可以在账号设置中限制部分个人资料的可见性、将账号设为私密，以及管理屏蔽和静音设置。更改可见范围或删除帖子，无法收回截图、已下载的副本或其他服务保存的预览。之前分享过的公开媒体链接可能仍可单独访问。"
+        ]
+      },
+      {
+        "id": "messages",
+        "title": "消息、群组和通话",
+        "paragraphs": [
+          "在受支持的普通用户间私聊中，新消息必须采用端到端加密。发送前，参与者必须完成规定的设置、表示同意并验证设备。这不会追溯加密原先服务器可读取的历史记录。为投递消息，服务器会处理路由和成员元数据以及加密后的内容。此要求不适用于公开频道、机器人收件箱、空间或项目中的会话，以及通话。接收方可以保留自己的副本。运营方必须核实线上配置，才能在生效声明中确认保护措施。",
+          "你可以选择谁能向你发送消息、打电话或邀请你加入群组，以及是否显示活动状态或已读回执。参加通话时，参与设备以及已配置的通话或中继服务负责建立连接；只有开启相应功能后才会分享音频、视频或屏幕内容。"
+        ]
+      },
+      {
+        "id": "discovery",
+        "title": "动态中为什么出现这条帖子",
+        "paragraphs": [
+          "“推荐”会参考你关注的作者和标签、所选兴趣、发帖时间、点赞和转发数等信息，为通过可见性与安全检查的帖子排序。私信文本和私人收藏不会用于此处的排序。选择“最新”即可按时间顺序查看。"
+        ],
+        "links": [
+          {
+            "label": "动态如何排序",
+            "href": "/docs/ranking"
+          }
+        ]
+      },
+      {
+        "id": "operation",
+        "title": "安全、举报与服务运行",
+        "paragraphs": [
+          "有人举报内容或申诉时，Incommon 会记录相关账号或内容、原因及审核结果。有相应权限的工作人员可以处理举报；管理操作可能产生审计记录。登录限制和技术日志用于维持服务、调查错误及滥用行为。管理面板可根据帖子、消息及登录记录汇总活动数据。关闭可选的浏览器性能报告不会停用这些服务器功能。"
+        ]
+      },
+      {
+        "id": "recipients",
+        "title": "哪些数据会发给其他服务",
+        "paragraphs": [
+          "运行服务需要托管、数据库以及上传文件的存储空间。视安装配置而定，邮件投递服务商会收到账号邮件的收件地址和正文；如果你启用通知，浏览器推送服务会负责投递。可选集成可能未安装或由运营方自行托管。软件支持某项集成，并不能证明本站使用哪家服务商或数据在哪些国家被处理。",
+          "例如，搜索 GIF 时，搜索词可能会发给配置的 GIF 服务。请求翻译时，即使帖子没有公开，帖子文本和目标语言也可能发给翻译服务。启用密码泄露检查时，服务器只向 Have I Been Pwned 发送哈希值的一小段前缀，不发送密码或完整哈希值。",
+          "授权机器人应用前，请查看同意页面上的权限。撤销授权会阻止之后的授权使用，但不会删除应用已收到的数据。打开外部托管的游戏会前往其他运营方的网站，适用该运营方的隐私说明。"
+        ]
+      },
+      {
+        "id": "storage",
+        "title": "Cookie 和你的设备",
+        "paragraphs": [
+          "Incommon 使用 Cookie 保持登录状态，并使用浏览器存储保存偏好、草稿和离线文件等。你可以在 Cookie 设置中单独查看可选的性能报告，将其与必要功能区分开。拒绝可选报告不会妨碍使用账号。之后更改设置也无法收回已发送的报告。"
+        ],
+        "links": [
+          {
+            "label": "Cookie 设置",
+            "href": "/cookies"
+          }
+        ]
+      },
+      {
+        "id": "retention",
+        "title": "导出、停用与删除",
+        "paragraphs": [
+          "你可以在账号设置中申请导出 JSON。归档文件会标明哪些类别已包含、不可用或受大小限制，不包含密码或秘密令牌。停用账号可以撤销，不会删除账号。若要永久关闭账号，请申请删除。",
+          "申请删除时，应用会显示计划日期。你可以在 30 天宽限期内取消；之后后台任务可以删除账号。这不意味着所有数据库记录、文件、日志、备份或第三方副本一定会在第 30 天消失。从设置中下载数据不能取代你依法提出访问请求的权利。"
+        ],
+        "links": [
+          {
+            "label": "账号设置",
+            "href": "/settings?section=account"
+          }
+        ]
+      },
+      {
+        "id": "rights",
+        "title": "你的数据保护权利",
+        "paragraphs": [
+          "如果适用《通用数据保护条例》（GDPR），你可以请求访问个人数据并获取副本、更正不准确的数据，并在法律规定的情况下要求删除、限制处理或行使数据可携带权。对于基于合法利益的处理，你可以因自身具体情况提出异议。若处理基于同意，你可以撤回同意，但不影响撤回前处理的合法性。",
+          "你可以向数据保护机构投诉，尤其可以向惯常居住地、工作地或涉嫌违规行为发生地的主管机构投诉。在波兰，主管机构是个人数据保护办公室（UODO）主任。提交隐私请求时，请勿将密码、身份证件或私信内容贴在公开的问题单或帖子中。"
+        ],
+        "links": [
+          {
+            "label": "如何向 UODO 投诉",
+            "href": "https://uodo.gov.pl/pl/493/155"
+          }
+        ]
+      }
+    ]
+  },
+  "zh-Hant": {
+    "title": "隱私政策",
+    "lead": "本草案說明使用 Incommon 時資料的處理方式，尚不是營運方的生效宣告。資料控管者的身份與私下聯絡方式、處理的法律依據、實際接收方、資料傳輸和儲存期限仍待確認。",
+    "sections": [
+      {
+        "id": "account",
+        "title": "註冊需要哪些資料",
+        "paragraphs": [
+          "使用電子郵件註冊需要顯示名稱、唯一的使用者名稱、電子郵件地址和密碼，缺少這些資訊時登錄檔單無法建立帳號。個人簡介、頭像、電話號碼、生日、性別和所在地均可不填。提供這些資訊可能使他人更容易識別你。",
+          "登入時，Incommon 會建立會話。登入記錄可能包含時間、IP 地址以及瀏覽器或裝置資訊，用於發現陌生登入，也方便你檢視會話。如果選擇受支援的外部登入服務，Incommon 還會收到你在該服務的帳號標識和該服務返回的帳號資料。"
+        ]
+      },
+      {
+        "id": "posting",
+        "title": "誰能看到貼文和個人資料",
+        "paragraphs": [
+          "Incommon 儲存你提交的貼文、回覆、照片、影片等內容，以及你選擇的可見範圍。他人關注、提及或回覆你、向你傳送邀請或舉報內容時，也會產生與你有關的資料。你的使用者名稱、個人資料和公開貼文可能出現在搜尋結果、連結預覽或分享連結的網站上。",
+          "釋出前請檢查可見範圍。你可以在帳號設定中限制部分個人資料的可見性、將帳號設為私密，以及管理遮蔽和靜音設定。更改可見範圍或刪除貼文，無法收回截圖、已下載的副本或其他服務儲存的預覽。之前分享過的公開媒體連結可能仍可單獨訪問。"
+        ]
+      },
+      {
+        "id": "messages",
+        "title": "訊息、群組和通話",
+        "paragraphs": [
+          "在系統支援的一般使用者之間的私人對話中，新訊息必須採用端對端加密。傳送前，參與者必須完成指定的設定、表示同意並驗證裝置。這不會回溯加密原先伺服器可讀取的舊紀錄。為了傳遞訊息，伺服器會處理路由和成員資格的中繼資料，以及已加密的內容。這項要求不適用於公開頻道、機器人收件匣、空間或專案中的對話，也不適用於通話。收件者可保留自己的副本。營運方必須查核實際上線的設定，才能在已生效的聲明中確認保護措施。",
+          "你可以選擇誰能向你傳送訊息、打電話或邀請你加入群組，以及是否顯示活動狀態或已讀回執。參加通話時，參與裝置以及已配置的通話或中繼服務負責建立連線；只有開啟相應功能後才會分享音訊、影片或螢幕內容。"
+        ]
+      },
+      {
+        "id": "discovery",
+        "title": "動態中為什麼出現這條貼文",
+        "paragraphs": [
+          "“推薦”會參考你關注的作者和標籤、所選興趣、發文時間、按讚和轉發數等資訊，只將通過可見性與安全檢查的貼文納入排序。私訊文字和私人收藏不會用於此處的排序。選擇“最新”即可按時間順序檢視。"
+        ],
+        "links": [
+          {
+            "label": "動態如何排序",
+            "href": "/docs/ranking"
+          }
+        ]
+      },
+      {
+        "id": "operation",
+        "title": "安全、舉報與服務執行",
+        "paragraphs": [
+          "有人舉報內容或申訴時，Incommon 會記錄相關帳號或內容、原因及稽核結果。有相應許可權的工作人員可以處理舉報；管理操作可能產生審計記錄。登入限制和技術日誌用於維持服務、調查錯誤及濫用行為。管理面板可根據貼文、訊息及登入記錄彙總活動資料。關閉可選的瀏覽器效能報告不會停用這些伺服器功能。"
+        ]
+      },
+      {
+        "id": "recipients",
+        "title": "哪些資料會發給其他服務",
+        "paragraphs": [
+          "執行服務需要託管、資料庫以及上傳檔案的儲存空間。視安裝配置而定，郵件投遞服務商會收到帳號郵件的收件地址和正文；如果你啟用通知，瀏覽器推播服務會負責投遞。可選整合可能未安裝或由營運方自行託管。軟體支援某項整合，並不能證明本站使用哪家服務商或資料在哪些國家被處理。",
+          "例如，搜尋 GIF 時，搜尋詞可能會發給配置的 GIF 服務。請求翻譯時，即使貼文沒有公開，貼文文字和目標語言也可能發給翻譯服務。啟用密碼洩露檢查時，伺服器只向 Have I Been Pwned 傳送雜湊值的一小段字首，不傳送密碼或完整雜湊值。",
+          "授權機器人應用前，請檢視同意頁面上的許可權。撤銷授權會阻止之後的授權使用，但不會刪除應用已收到的資料。開啟外部託管的遊戲會前往其他營運方的網站，適用該營運方的隱私說明。"
+        ]
+      },
+      {
+        "id": "storage",
+        "title": "Cookie 和你的裝置",
+        "paragraphs": [
+          "Incommon 使用 Cookie 保持登入狀態，並使用瀏覽器儲存儲存偏好、草稿和離線檔案等。你可以在 Cookie 設定中單獨檢視可選的效能報告，將其與必要功能區分開。拒絕可選報告不會妨礙使用帳號。之後更改設定也無法收回已傳送的報告。"
+        ],
+        "links": [
+          {
+            "label": "Cookie 設定",
+            "href": "/cookies"
+          }
+        ]
+      },
+      {
+        "id": "retention",
+        "title": "匯出、停用與刪除",
+        "paragraphs": [
+          "你可以在帳號設定中申請匯出 JSON。歸檔檔案會標明哪些類別已包含、不可用或受大小限制，不包含密碼或秘密權杖。停用帳號可以撤銷，不會刪除帳號。若要永久關閉帳號，請申請刪除。",
+          "申請刪除時，應用會顯示計劃日期。你可以在 30 天寬限期內取消；之後後臺任務可以刪除帳號。這不意味著所有資料庫紀錄、檔案、日誌、備份或第三方副本一定會在第 30 天消失。從設定中下載資料不能取代你依法提出訪問請求的權利。"
+        ],
+        "links": [
+          {
+            "label": "帳號設定",
+            "href": "/settings?section=account"
+          }
+        ]
+      },
+      {
+        "id": "rights",
+        "title": "你的資料保護權利",
+        "paragraphs": [
+          "如果適用《通用資料保護條例》（GDPR），你可以請求訪問個人資料並獲取副本、更正不準確的資料，並在法律規定的情況下要求刪除、限制處理或行使資料可攜帶權。對於基於合法利益的處理，你可以因自身具體情況提出異議。若處理基於同意，你可以撤回同意，但不影響撤回前處理的合法性。",
+          "你可以向資料保護機構投訴，尤其可以向慣常居住地、工作地或涉嫌違規行為發生地的主管機構投訴。在波蘭，主管機構是個人資料保護辦公室（UODO）主任。提交隱私請求時，請勿將密碼、身份證件或私訊內容貼在公開的問題單或貼文中。"
+        ],
+        "links": [
+          {
+            "label": "如何向 UODO 投訴",
+            "href": "https://uodo.gov.pl/pl/493/155"
+          }
+        ]
+      }
+    ]
+  },
+  "cs": {
+    "title": "Zásady ochrany soukromí",
+    "lead": "Tento návrh vysvětluje, co se děje s vašimi údaji při používání Incommon. Nejde dosud o účinné oznámení provozovatele. Totožnost správce a neveřejný kontakt na něj, právní základy, skuteční příjemci, předávání údajů a doby uchování teprve vyžadují potvrzení.",
+    "sections": [
+      {
+        "id": "account",
+        "title": "Údaje potřebné k založení účtu",
+        "paragraphs": [
+          "Pro registraci e-mailem potřebujete zobrazované jméno, jedinečné uživatelské jméno, e-mailovou adresu a heslo. Bez nich formulář účet nevytvoří. Medailonek, avatar, telefon, datum narození, pohlaví a poloha jsou nepovinné. Mohou druhým usnadnit vaši identifikaci.",
+          "Při přihlášení Incommon vytvoří relaci. Záznam může obsahovat čas, IP adresu a údaje o prohlížeči či zařízení. To pomáhá rozpoznat neobvyklá přihlášení a umožňuje vám zkontrolovat relace. Pokud využijete podporovaného externího poskytovatele přihlášení, Incommon získá také váš identifikátor u něj a údaje o účtu, které poskytovatel předá."
+        ]
+      },
+      {
+        "id": "posting",
+        "title": "Kdo může vidět váš profil a příspěvky",
+        "paragraphs": [
+          "Incommon ukládá vámi odeslaný obsah včetně příspěvků, odpovědí, fotek a videí i zvolený okruh příjemců. Údaje o vás vznikají také sledováním, zmínkami, odpověďmi, pozvánkami nebo nahlášením obsahu. Jméno, profil a veřejné příspěvky se mohou objevit ve vyhledávání, náhledech odkazů či na webech, kde někdo odkaz sdílí.",
+          "Před zveřejněním zkontrolujte okruh příjemců. V nastavení účtu lze omezit viditelnost vybraných polí profilu, přepnout účet na soukromý a spravovat blokování i ztlumení. Změna viditelnosti ani smazání neodstraní snímek obrazovky, již staženou kopii či náhled uložený jinou službou. Dříve sdílená veřejná adresa média může zůstat dostupná nezávisle na příspěvku."
+        ]
+      },
+      {
+        "id": "messages",
+        "title": "Zprávy, skupiny a hovory",
+        "paragraphs": [
+          "Nové zprávy v podporovaných běžných soukromých konverzacích mezi lidmi vyžadují koncové šifrování. Před odesláním musí účastníci dokončit podporované nastavení, udělit souhlas a ověřit svá zařízení. Tím se zpětně nezašifruje starší historie, kterou server mohl číst. Pro doručení server zpracovává metadata o směrování a členství a zašifrovaný obsah. Požadavek se nevztahuje na veřejné kanály, schránky botů, konverzace v prostorech či projektech ani hovory. Příjemci si mohou ponechat vlastní kopie. Před potvrzením ochrany v účinném oznámení musí provozovatel ověřit skutečnou konfiguraci.",
+          "Můžete určit, kdo vám smí psát, volat nebo vás zvát do skupin a zda zobrazovat aktivitu a potvrzení o přečtení. Hovor zajišťují zařízení účastníků a případné nakonfigurované služby pro volání či přenos. Zvuk, video nebo obrazovka se sdílejí po zapnutí příslušné funkce."
+        ]
+      },
+      {
+        "id": "discovery",
+        "title": "Proč se vám zobrazil příspěvek",
+        "paragraphs": [
+          "Doporučení pracují například se sledovanými autory a štítky, zvolenými zájmy, stářím příspěvku, reakcemi To se mi líbí a opětovným sdílením. Řadí příspěvky splňující kontroly viditelnosti a bezpečnosti. Text soukromých zpráv ani soukromé záložky se pro toto řazení nepoužívají. Pro chronologické pořadí vyberte Nejnovější."
+        ],
+        "links": [
+          {
+            "label": "Jak funguje přehled příspěvků",
+            "href": "/docs/ranking"
+          }
+        ]
+      },
+      {
+        "id": "operation",
+        "title": "Bezpečnost, hlášení a provoz",
+        "paragraphs": [
+          "Při nahlášení obsahu či odvolání proti rozhodnutí Incommon zaznamená dotčený účet nebo obsah, důvod a výsledek přezkumu. Hlášení mohou kontrolovat pověření pracovníci a zásahy správců mohou vytvářet auditní záznamy. Limity přihlášení a technické protokoly pomáhají s provozem a vyšetřováním chyb i zneužití. Správcovský panel může z příspěvků, zpráv a přihlášení počítat souhrny aktivity. Vypnutím volitelných hlášení o výkonu prohlížeče se tyto serverové funkce nevypnou."
+        ]
+      },
+      {
+        "id": "recipients",
+        "title": "Co získávají jiné služby",
+        "paragraphs": [
+          "Provoz vyžaduje hosting, databázi a úložiště nahraných souborů. Podle instalace dostává doručovatel e-mailů adresu a obsah zpráv k účtu; povolená upozornění doručuje služba push prohlížeče. Volitelné integrace mohou chybět nebo být provozované na vlastní infrastruktuře. Jejich přítomnost v softwaru neurčuje, které poskytovatele web používá ani ve kterých zemích údaje zpracovávají.",
+          "Hledání GIFu může předat dotaz nastavené službě GIF. Žádost o překlad může předat text příspěvku a cílový jazyk překladové službě i u neveřejného příspěvku. Pokud je zapnutá kontrola uniklých hesel, server posílá službě Have I Been Pwned pouze krátký začátek hashe, nikoli heslo ani celý hash.",
+          "Při autorizaci aplikace bota si na obrazovce souhlasu zkontrolujte oprávnění. Odvolání přístupu zastaví budoucí povolené použití, nesmaže však již předané údaje. Externě hostovaná hra vás přesměruje na web jiného provozovatele, kde platí jeho informace o soukromí."
+        ]
+      },
+      {
+        "id": "storage",
+        "title": "Cookies a vaše zařízení",
+        "paragraphs": [
+          "Incommon používá cookies k udržení přihlášení a úložiště prohlížeče například pro předvolby, koncepty a offline soubory. V nastavení cookies lze posoudit nepovinná hlášení o výkonu odděleně od nezbytných funkcí. Odmítnutí hlášení nebrání používání účtu. Pozdější změna neodvolá již odeslaná hlášení."
+        ],
+        "links": [
+          {
+            "label": "Nastavení cookies",
+            "href": "/cookies"
+          }
+        ]
+      },
+      {
+        "id": "retention",
+        "title": "Export, deaktivace a odstranění",
+        "paragraphs": [
+          "V nastavení účtu můžete požádat o export JSON. Archiv uvádí zahrnuté, nedostupné a velikostně omezené kategorie. Neobsahuje hesla ani tajné tokeny. Deaktivace je vratná a účet nemaže. Pro trvalé uzavření požádejte o odstranění.",
+          "Při žádosti aplikace zobrazí plánované datum. Během 30denní lhůty ji lze zrušit. Poté může účet smazat úloha na pozadí. Neznamená to, že třicátý den zmizí všechny databázové záznamy, soubory, protokoly, zálohy i kopie třetích stran. Stažení z nastavení nenahrazuje zákonné právo na přístup."
+        ],
+        "links": [
+          {
+            "label": "Nastavení účtu",
+            "href": "/settings?section=account"
+          }
+        ]
+      },
+      {
+        "id": "rights",
+        "title": "Vaše práva při ochraně údajů",
+        "paragraphs": [
+          "Pokud se uplatní GDPR, můžete požadovat přístup ke svým osobním údajům a jejich kopii, opravu nepřesností a za zákonných podmínek výmaz, omezení zpracování či přenositelnost. Proti zpracování založenému na oprávněných zájmech lze z důvodů týkajících se vaší situace vznést námitku. Souhlas lze odvolat, aniž to ovlivní zákonnost dosavadního zpracování.",
+          "Stížnost můžete podat u dozorového úřadu, zejména v místě obvyklého bydliště, práce nebo údajného porušení. V Polsku je jím předseda Úřadu pro ochranu osobních údajů (UODO). Při vyřizování žádosti nezveřejňujte hesla, doklady totožnosti ani soukromé zprávy ve veřejném hlášení či příspěvku."
+        ],
+        "links": [
+          {
+            "label": "Jak podat stížnost u UODO",
+            "href": "https://uodo.gov.pl/pl/493/155"
+          }
+        ]
+      }
+    ]
+  },
+  "it": {
+    "title": "Informativa sulla privacy",
+    "lead": "Questa bozza spiega cosa accade ai tuoi dati quando usi Incommon. Non è ancora un’informativa vigente del gestore. Restano da confermare l’identità e il contatto privato del titolare del trattamento, le basi giuridiche, i destinatari effettivi, i trasferimenti e i tempi di conservazione.",
+    "sections": [
+      {
+        "id": "account",
+        "title": "Cosa serve per creare un account",
+        "paragraphs": [
+          "Per registrarti via email servono un nome visualizzato, un nome utente univoco, un indirizzo email e una password. Senza questi dati il modulo non crea l’account. Biografia, avatar, telefono, data di nascita, genere e posizione sono facoltativi. Fornirli può facilitare la tua identificazione.",
+          "Quando accedi, Incommon crea una sessione. Il registro può includere orario, indirizzo IP e informazioni sul browser o dispositivo. Questo aiuta a rilevare accessi insoliti e ti permette di controllare le sessioni. Se scegli un servizio di accesso esterno supportato, Incommon riceve anche il tuo identificativo presso il fornitore e i dati dell’account che questi restituisce."
+        ]
+      },
+      {
+        "id": "posting",
+        "title": "Chi vede profilo e post",
+        "paragraphs": [
+          "Incommon conserva i contenuti che invii, tra cui post, risposte, foto e video, e il pubblico scelto. Altri generano dati su di te seguendoti, menzionandoti, rispondendo, invitandoti o segnalando contenuti. Nome utente, profilo e post pubblici possono apparire nelle ricerche, nelle anteprime dei link e sui siti dove viene condiviso un link.",
+          "Controlla il pubblico prima di pubblicare. Nelle impostazioni puoi limitare l’accesso ad alcuni campi del profilo, rendere privato l’account e gestire blocchi e silenziamenti. Cambiare visibilità o eliminare un post non ritira screenshot, copie scaricate o anteprime salvate altrove. Un indirizzo pubblico di un file multimediale già condiviso può restare accessibile separatamente dal post."
+        ]
+      },
+      {
+        "id": "messages",
+        "title": "Messaggi, gruppi e chiamate",
+        "paragraphs": [
+          "I nuovi messaggi nelle normali conversazioni private supportate tra persone richiedono la crittografia end-to-end. Prima di inviare, i partecipanti devono completare la configurazione prevista, dare il consenso e verificare i propri dispositivi. Questo non cifra retroattivamente la cronologia precedente leggibile dal server. Per la consegna il server tratta i metadati di instradamento e partecipazione e il contenuto cifrato. Il requisito non riguarda i canali pubblici, le caselle dei bot, le conversazioni negli spazi o nei progetti e le chiamate. I destinatari possono conservare le proprie copie. Il gestore deve verificare la configurazione in uso prima di confermare le protezioni in un’informativa vigente.",
+          "Puoi scegliere chi può scriverti, chiamarti o invitarti nei gruppi e se mostrare l’attività e le conferme di lettura. Durante una chiamata, i dispositivi partecipanti e gli eventuali servizi di chiamata o inoltro configurati gestiscono la connessione; audio, video e schermo sono condivisi quando attivi la relativa funzione."
+        ]
+      },
+      {
+        "id": "discovery",
+        "title": "Perché vedi un post nel feed",
+        "paragraphs": [
+          "I consigli tengono conto, ad esempio, di autori e tag seguiti, interessi scelti, età dei post, Mi piace e ricondivisioni. Vengono ordinati i post che superano i controlli di visibilità e sicurezza. Il testo dei messaggi privati e i segnalibri privati non incidono su questa classifica. Scegli «Più recenti» per l’ordine cronologico."
+        ],
+        "links": [
+          {
+            "label": "Come funziona il feed",
+            "href": "/docs/ranking"
+          }
+        ]
+      },
+      {
+        "id": "operation",
+        "title": "Sicurezza, segnalazioni e funzionamento",
+        "paragraphs": [
+          "In caso di segnalazione o ricorso, Incommon registra l’account o il contenuto interessato, il motivo e l’esito dell’esame. Il personale autorizzato può esaminare le segnalazioni; le operazioni amministrative possono lasciare tracce nei registri di controllo. Limiti di accesso e registri tecnici aiutano a gestire il servizio e indagare su errori e abusi. Il pannello amministrativo può ricavare totali di attività da post, messaggi e accessi. Disattivare i rapporti facoltativi sulle prestazioni del browser non disattiva queste funzioni del server."
+        ]
+      },
+      {
+        "id": "recipients",
+        "title": "Quali dati ricevono altri servizi",
+        "paragraphs": [
+          "Il servizio richiede hosting, database e archiviazione dei file caricati. A seconda dell’installazione, un fornitore email riceve indirizzo e contenuto dei messaggi relativi all’account; un servizio push del browser recapita le notifiche se le attivi. Le integrazioni facoltative possono mancare o essere ospitate in proprio. La loro presenza nel software non identifica i fornitori usati dal sito né i paesi in cui trattano i dati.",
+          "Una ricerca di GIF può inviare le parole cercate al servizio GIF configurato. Una traduzione può inviare testo e lingua di destinazione al servizio di traduzione anche se il post non è pubblico. Se è attivo il controllo delle password compromesse, il server invia a Have I Been Pwned solo un breve prefisso dell’hash, non la password o l’intero hash.",
+          "Prima di autorizzare un’app bot controlla i permessi nella schermata di consenso. La revoca impedisce futuri usi autorizzati ma non cancella i dati già ricevuti. Aprire un gioco ospitato altrove conduce al sito di un altro gestore, al quale si applica la relativa informativa."
+        ]
+      },
+      {
+        "id": "storage",
+        "title": "Cookie e dispositivo",
+        "paragraphs": [
+          "Incommon usa i cookie per mantenere l’accesso e la memoria del browser per preferenze, bozze e file offline. Nelle impostazioni dei cookie puoi esaminare i rapporti facoltativi sulle prestazioni separatamente dalle funzioni essenziali. Rifiutare i rapporti non impedisce di usare l’account. Una modifica successiva non ritira quelli già inviati."
+        ],
+        "links": [
+          {
+            "label": "Impostazioni dei cookie",
+            "href": "/cookies"
+          }
+        ]
+      },
+      {
+        "id": "retention",
+        "title": "Esportazione, disattivazione ed eliminazione",
+        "paragraphs": [
+          "Dalle impostazioni dell’account puoi richiedere un’esportazione JSON. L’archivio indica le categorie incluse, non disponibili o soggette a limiti di dimensione. Non contiene password o token segreti. La disattivazione è reversibile e non cancella l’account. Per chiuderlo definitivamente richiedine l’eliminazione.",
+          "Alla richiesta l’app mostra la data prevista. Puoi annullare entro il periodo di grazia di 30 giorni. In seguito un processo in background può eliminare l’account. Questo non garantisce che ogni record, file, registro, backup o copia di terzi sparisca il trentesimo giorno. Il download dalle impostazioni non sostituisce il tuo diritto di accesso previsto dalla legge."
+        ],
+        "links": [
+          {
+            "label": "Impostazioni dell’account",
+            "href": "/settings?section=account"
+          }
+        ]
+      },
+      {
+        "id": "rights",
+        "title": "I tuoi diritti in materia di protezione dei dati",
+        "paragraphs": [
+          "Se si applica il GDPR, puoi richiedere accesso e copia dei tuoi dati personali, la rettifica di dati inesatti e, nei casi di legge, cancellazione, limitazione o portabilità. Puoi opporti al trattamento basato su interessi legittimi per motivi legati alla tua situazione. Se il trattamento si basa sul consenso, puoi revocarlo senza pregiudicare la liceità del trattamento precedente.",
+          "Puoi proporre reclamo a un’autorità di controllo, in particolare nel luogo di residenza abituale, di lavoro o della presunta violazione. In Polonia è competente il presidente dell’Ufficio per la protezione dei dati personali (UODO). Non pubblicare password, documenti d’identità o messaggi privati in segnalazioni o post pubblici per presentare una richiesta sulla privacy."
+        ],
+        "links": [
+          {
+            "label": "Come presentare un reclamo all’UODO",
+            "href": "https://uodo.gov.pl/pl/493/155"
+          }
+        ]
+      }
+    ]
+  },
+  "pt-BR": {
+    "title": "Política de privacidade",
+    "lead": "Este rascunho explica o que acontece com seus dados quando você usa o Incommon. Ainda não é um aviso em vigor do operador do site. É preciso confirmar a identidade e o contato privado do controlador, as bases legais, os destinatários reais, as transferências e os prazos de retenção.",
+    "sections": [
+      {
+        "id": "account",
+        "title": "Dados necessários para criar uma conta",
+        "paragraphs": [
+          "O cadastro por e-mail exige nome de exibição, nome de usuário único, endereço de e-mail e senha. Sem eles o formulário não cria a conta. Biografia, avatar, telefone, data de nascimento, gênero e localização são opcionais. Informá-los pode facilitar sua identificação.",
+          "Ao entrar, o Incommon cria uma sessão. O registro de acesso pode incluir horário, endereço IP e dados do navegador ou dispositivo. Isso ajuda a identificar acessos incomuns e permite revisar suas sessões. Se usar um provedor externo de login compatível, o Incommon também recebe seu identificador de conta nesse provedor e os dados da conta que ele retorna."
+        ]
+      },
+      {
+        "id": "posting",
+        "title": "Quem pode ver suas publicações e seu perfil",
+        "paragraphs": [
+          "O Incommon armazena o conteúdo que você envia, como publicações, respostas, fotos e vídeos, além do público escolhido. Outras pessoas geram dados sobre você ao seguir seu perfil, mencionar você, responder, enviar convites ou denunciar conteúdo. Seu nome de usuário, perfil e publicações públicas podem aparecer em buscas, prévias de links ou sites onde alguém compartilhe um link.",
+          "Confira o público antes de publicar. Nas configurações, você pode restringir campos do perfil, tornar a conta privada e gerenciar bloqueios e silenciamentos. Alterar a visibilidade ou excluir uma publicação não recolhe capturas de tela, cópias já baixadas ou prévias salvas por outro serviço. Um endereço público de mídia compartilhado anteriormente pode continuar acessível à parte da publicação."
+        ]
+      },
+      {
+        "id": "messages",
+        "title": "Mensagens, grupos e chamadas",
+        "paragraphs": [
+          "Mensagens novas em conversas privadas comuns compatíveis entre pessoas exigem criptografia de ponta a ponta. Antes de enviar, os participantes precisam concluir a configuração prevista, dar consentimento e verificar seus dispositivos. Isso não criptografa retroativamente o histórico antigo que o servidor podia ler. Para fazer a entrega, o servidor processa metadados de roteamento e participação e o conteúdo criptografado. O requisito não abrange canais públicos, caixas de entrada de bots, conversas de espaços ou projetos nem chamadas. Os destinatários podem guardar suas próprias cópias. O operador precisa verificar a configuração em uso antes de confirmar as proteções em um aviso vigente.",
+          "Você pode escolher quem pode enviar mensagens, ligar ou convidar você para grupos e se deseja mostrar atividade ou confirmações de leitura. Em uma chamada, os aparelhos dos participantes e os serviços de chamada ou retransmissão configurados cuidam da conexão. Áudio, vídeo ou tela são compartilhados quando você ativa o recurso correspondente."
+        ]
+      },
+      {
+        "id": "discovery",
+        "title": "Por que uma publicação aparece no feed",
+        "paragraphs": [
+          "As recomendações consideram, por exemplo, autores e tags que você segue, interesses escolhidos, idade da publicação, curtidas e republicações. Elas ordenam as publicações que passam pelas verificações de visibilidade e segurança. O texto de mensagens privadas e os itens salvos em particular não entram nessa classificação. Escolha «Mais recentes» para ver a ordem cronológica."
+        ],
+        "links": [
+          {
+            "label": "Como o feed funciona",
+            "href": "/docs/ranking"
+          }
+        ]
+      },
+      {
+        "id": "operation",
+        "title": "Segurança, denúncias e operação do serviço",
+        "paragraphs": [
+          "Em denúncias ou contestações de decisões, o Incommon registra a conta ou o conteúdo em questão, o motivo e o resultado da análise. Pessoas com a permissão necessária podem analisar denúncias; ações administrativas podem gerar registros de auditoria. Limites de login e registros técnicos ajudam a operar o serviço e investigar falhas e abusos. O painel administrativo pode calcular totais de atividade a partir de publicações, mensagens e logins. Desativar relatórios opcionais de desempenho do navegador não desativa essas funções do servidor."
+        ]
+      },
+      {
+        "id": "recipients",
+        "title": "O que vai para outros serviços",
+        "paragraphs": [
+          "O serviço usa hospedagem, banco de dados e armazenamento de arquivos enviados. Dependendo da instalação, um provedor de e-mail recebe o endereço e o conteúdo dos e-mails da conta; um serviço de notificações push do navegador entrega os avisos se você os ativar. Integrações opcionais podem não estar instaladas ou podem ser hospedadas pelo próprio operador. Sua presença no software não indica quais fornecedores o site usa nem os países onde tratam os dados.",
+          "Buscar um GIF pode enviar os termos ao serviço de GIF configurado. Pedir tradução pode enviar o texto e o idioma de destino a um serviço de tradução, mesmo que a publicação não seja pública. Se a verificação de senhas comprometidas estiver ativa, o servidor envia ao Have I Been Pwned apenas um prefixo curto do hash, não a senha nem o hash completo.",
+          "Ao autorizar um aplicativo de bot, verifique as permissões na tela de consentimento. Revogar o acesso interrompe o uso autorizado futuro, mas não exclui dados já recebidos pelo aplicativo. Abrir um jogo hospedado externamente leva ao site de outro operador, onde valem as informações de privacidade dele."
+        ]
+      },
+      {
+        "id": "storage",
+        "title": "Cookies e dispositivo",
+        "paragraphs": [
+          "O Incommon usa cookies para manter a sessão e o armazenamento do navegador para preferências, rascunhos e arquivos offline, entre outros recursos. Nas configurações de cookies, você pode analisar os relatórios opcionais de desempenho separadamente das funções essenciais. Recusá-los não impede o uso da conta. Mudar a escolha depois não recolhe relatórios enviados."
+        ],
+        "links": [
+          {
+            "label": "Configurações de cookies",
+            "href": "/cookies"
+          }
+        ]
+      },
+      {
+        "id": "retention",
+        "title": "Exportação, desativação e exclusão",
+        "paragraphs": [
+          "Nas configurações da conta, você pode pedir uma exportação em JSON. O arquivo informa quais categorias foram incluídas, estavam indisponíveis ou têm limite de tamanho. Não contém senhas nem tokens secretos. A desativação é reversível e não apaga a conta. Para encerrá-la em definitivo, solicite a exclusão.",
+          "Ao pedir a exclusão, o aplicativo mostra a data programada. Você pode cancelar durante o prazo de 30 dias. Depois, um processo em segundo plano pode excluir a conta. Isso não garante que todos os registros do banco, arquivos, logs, backups ou cópias de terceiros desapareçam no trigésimo dia. O download nas configurações não substitui seu direito legal de solicitar acesso."
+        ],
+        "links": [
+          {
+            "label": "Configurações da conta",
+            "href": "/settings?section=account"
+          }
+        ]
+      },
+      {
+        "id": "rights",
+        "title": "Seus direitos de proteção de dados",
+        "paragraphs": [
+          "Se o GDPR se aplicar, você poderá pedir acesso aos seus dados pessoais e uma cópia, a correção de dados incorretos e, nas hipóteses legais, a exclusão, restrição ou portabilidade. Pode se opor ao tratamento baseado em interesses legítimos por motivos ligados à sua situação. Se a base for o consentimento, você pode retirá-lo sem afetar a legalidade do tratamento anterior.",
+          "Você pode apresentar reclamação a uma autoridade de proteção de dados, especialmente onde costuma morar, trabalha ou onde ocorreu a suposta infração. Na Polônia, a autoridade é o presidente do órgão de proteção de dados pessoais (UODO). Não publique senhas, documentos de identidade ou o conteúdo de mensagens privadas em chamados ou publicações públicas para fazer um pedido de privacidade."
+        ],
+        "links": [
+          {
+            "label": "Como apresentar uma reclamação à UODO",
+            "href": "https://uodo.gov.pl/pl/493/155"
+          }
+        ]
+      }
+    ]
+  },
+  "da": {
+    "title": "Privatlivspolitik",
+    "lead": "Dette udkast forklarer, hvad der sker med dine data, når du bruger Incommon. Det er endnu ikke en gældende meddelelse fra operatøren. Den dataansvarliges identitet og private kontaktvej, retsgrundlag, faktiske modtagere, overførsler og opbevaringsfrister skal stadig bekræftes.",
+    "sections": [
+      {
+        "id": "account",
+        "title": "Hvad en konto kræver",
+        "paragraphs": [
+          "Ved tilmelding via e-mail kræves et visningsnavn, et unikt brugernavn, en e-mailadresse og en adgangskode. Uden dem kan formularen ikke oprette kontoen. Profiltekst, avatar, telefonnummer, fødselsdag, køn og placering er valgfrie. Oplysningerne kan gøre det lettere at identificere dig.",
+          "Når du logger ind, opretter Incommon en session. En loginregistrering kan indeholde tidspunkt, IP-adresse og oplysninger om browser eller enhed. Det hjælper med at opdage usædvanlige login og lader dig gennemgå sessioner. Vælger du en understøttet ekstern loginudbyder, modtager Incommon også din kontoidentifikator hos udbyderen og de kontooplysninger, udbyderen returnerer."
+        ]
+      },
+      {
+        "id": "posting",
+        "title": "Hvem kan se din profil og dine opslag?",
+        "paragraphs": [
+          "Incommon gemmer det indhold, du sender, herunder opslag, svar, fotos og videoer, samt den målgruppe, du vælger. Andre skaber også data om dig ved at følge eller nævne dig, svare, sende invitationer eller anmelde indhold. Brugernavn, profil og offentlige opslag kan vises i søgeresultater, linkforhåndsvisninger eller på websteder, hvor et link deles.",
+          "Kontrollér målgruppen, før du udgiver. I kontoindstillinger kan du begrænse adgangen til udvalgte profilfelter, gøre kontoen privat og administrere blokeringer og lydløs tilstand for andre konti. Ændret synlighed eller sletning kan ikke trække skærmbilleder, hentede kopier eller gemte forhåndsvisninger hos andre tjenester tilbage. Et tidligere delt offentligt medielink kan stadig være tilgængeligt uafhængigt af opslaget."
+        ]
+      },
+      {
+        "id": "messages",
+        "title": "Beskeder, grupper og opkald",
+        "paragraphs": [
+          "Nye beskeder i understøttede almindelige private samtaler mellem mennesker kræver ende-til-ende-kryptering. Før afsendelse skal deltagerne gennemføre den understøttede opsætning, give samtykke og bekræfte deres enheder. Det krypterer ikke med tilbagevirkende kraft ældre historik, som serveren kunne læse. Til levering behandler serveren metadata om routing og medlemskab samt krypteret indhold. Kravet omfatter ikke offentlige kanaler, botindbakker, samtaler i rum eller projekter og opkald. Modtagere kan beholde deres egne kopier. Operatøren skal kontrollere den faktiske konfiguration, før beskyttelsen bekræftes i en gældende meddelelse.",
+          "Du kan vælge, hvem der må skrive, ringe eller invitere dig til grupper, og om aktivitet eller læsekvitteringer vises. Ved opkald håndterer deltagernes enheder og eventuelle konfigurerede opkalds- eller relætjenester forbindelsen. Lyd, video eller skærmindhold deles, når du aktiverer funktionen."
+        ]
+      },
+      {
+        "id": "discovery",
+        "title": "Hvorfor ser du et opslag?",
+        "paragraphs": [
+          "Anbefalinger bruger blandt andet forfattere og tags, du følger, valgte interesser, opslagets alder, likes og videredelinger. Opslag sorteres efter kontrol af synlighed og sikkerhed. Private beskedtekster og private bogmærker indgår ikke i denne rangering. Vælg Nyeste for kronologisk rækkefølge."
+        ],
+        "links": [
+          {
+            "label": "Sådan fungerer dit feed",
+            "href": "/docs/ranking"
+          }
+        ]
+      },
+      {
+        "id": "operation",
+        "title": "Sikkerhed, anmeldelser og drift",
+        "paragraphs": [
+          "Ved anmeldelse af indhold eller klage over en afgørelse registrerer Incommon den berørte konto eller indholdet, årsagen og resultatet af gennemgangen. Autoriserede medarbejdere kan behandle anmeldelser, og administrative handlinger kan registreres i revisionslogge. Loginbegrænsninger og tekniske logge hjælper med driften og undersøgelsen af fejl og misbrug. Administrationspanelet kan beregne aktivitetstal ud fra opslag, beskeder og login. Fravalg af browserens valgfrie ydelsesrapporter deaktiverer ikke disse serverfunktioner."
+        ]
+      },
+      {
+        "id": "recipients",
+        "title": "Hvilke oplysninger får andre tjenester?",
+        "paragraphs": [
+          "Tjenesten kræver hosting, en database og lagerplads til uploadede filer. Afhængigt af installationen modtager en mailudbyder adresse og indhold i kontomails, og en push-tjeneste til browseren leverer notifikationer, hvis du aktiverer dem. Valgfrie integrationer kan mangle eller drives lokalt; deres tilstedeværelse i softwaren viser ikke, hvilke udbydere webstedet bruger, eller i hvilke lande data behandles.",
+          "En GIF-søgning kan sende søgeordene til den konfigurerede GIF-tjeneste. En oversættelse kan sende opslagets tekst og målsproget til en oversættelsestjeneste, også for ikke-offentlige opslag. Hvis kontrollen for kompromitterede adgangskoder er slået til, sender serveren et kort hashpræfiks til Have I Been Pwned, ikke adgangskoden eller hele hashværdien.",
+          "Hvis du godkender en botapp, så kontrollér tilladelserne på samtykkeskærmen. Tilbagekaldelse standser fremtidig godkendt brug, men sletter ikke data, som appen har modtaget. Et eksternt hostet spil åbner en anden operatørs websted, hvor denne operatørs privatlivsoplysninger gælder."
+        ]
+      },
+      {
+        "id": "storage",
+        "title": "Cookies og din enhed",
+        "paragraphs": [
+          "Incommon bruger cookies til at holde dig logget ind og browserlager til blandt andet præferencer, kladder og offlinefiler. Under cookieindstillinger kan du gennemgå valgfrie ydelsesrapporter adskilt fra nødvendige funktioner. Afviser du rapporterne, kan du fortsat bruge din konto. Senere ændringer trækker ikke allerede sendte rapporter tilbage."
+        ],
+        "links": [
+          {
+            "label": "Cookieindstillinger",
+            "href": "/cookies"
+          }
+        ]
+      },
+      {
+        "id": "retention",
+        "title": "Eksport, deaktivering og sletning",
+        "paragraphs": [
+          "I kontoindstillinger kan du anmode om en JSON-eksport. Arkivet angiver inkluderede, utilgængelige og størrelsesbegrænsede kategorier. Det indeholder ikke adgangskoder eller hemmelige tokens. Deaktivering kan fortrydes og sletter ikke kontoen. Anmod om sletning, hvis du vil lukke den permanent.",
+          "Appen viser den planlagte dato, når du anmoder om sletning. Du kan annullere inden for fristen på 30 dage. Derefter kan en baggrundsopgave slette kontoen. Det garanterer ikke, at alle databaseposter, filer, logge, sikkerhedskopier eller kopier hos tredjemand forsvinder på dag 30. En download i indstillinger erstatter ikke din lovbestemte ret til indsigt."
+        ],
+        "links": [
+          {
+            "label": "Kontoindstillinger",
+            "href": "/settings?section=account"
+          }
+        ]
+      },
+      {
+        "id": "rights",
+        "title": "Dine databeskyttelsesrettigheder",
+        "paragraphs": [
+          "Hvis GDPR finder anvendelse, kan du anmode om indsigt i og en kopi af dine personoplysninger, berigtigelse af urigtige oplysninger og under lovens betingelser sletning, begrænsning eller dataportabilitet. Du kan af grunde, der vedrører din situation, gøre indsigelse mod behandling baseret på legitime interesser. Bygger behandlingen på samtykke, kan du trække det tilbage uden at påvirke lovligheden af tidligere behandling.",
+          "Du kan klage til en datatilsynsmyndighed, navnlig hvor du normalt bor, arbejder, eller hvor den påståede overtrædelse fandt sted. I Polen er det formanden for kontoret for beskyttelse af personoplysninger (UODO). Del ikke adgangskoder, identitetspapirer eller private beskeder i en offentlig sag eller et opslag for at sende en anmodning om dine personoplysninger."
+        ],
+        "links": [
+          {
+            "label": "Sådan klager du til UODO",
+            "href": "https://uodo.gov.pl/pl/493/155"
+          }
+        ]
+      }
+    ]
+  },
+  "nb": {
+    "title": "Personvernerklæring",
+    "lead": "Dette utkastet forklarer hva som skjer med opplysningene dine når du bruker Incommon. Det er ennå ikke en gjeldende erklæring fra operatøren. Identiteten til og en privat kontaktvei for den behandlingsansvarlige, behandlingsgrunnlag, faktiske mottakere, overføringer og lagringstider må fortsatt bekreftes.",
+    "sections": [
+      {
+        "id": "account",
+        "title": "Hva kreves for å opprette en konto?",
+        "paragraphs": [
+          "Registrering med e-post krever visningsnavn, unikt brukernavn, e-postadresse og passord. Uten dette kan ikke skjemaet opprette en konto. Profiltekst, avatar, telefonnummer, fødselsdag, kjønn og sted er valgfrie. Slike opplysninger kan gjøre det lettere å identifisere deg.",
+          "Når du logger inn, oppretter Incommon en økt. En innloggingslogg kan inneholde tidspunkt, IP-adresse og informasjon om nettleser eller enhet. Dette hjelper oss med å oppdage uvanlige innlogginger og lar deg gjennomgå øktene dine. Velger du en ekstern innloggingsleverandør som støttes, mottar Incommon også kontoidentifikatoren din hos leverandøren og kontoopplysningene leverandøren returnerer."
+        ]
+      },
+      {
+        "id": "posting",
+        "title": "Hvem kan se profilen og innleggene dine?",
+        "paragraphs": [
+          "Incommon lagrer innhold du sender inn, blant annet innlegg, svar, bilder og videoer, og målgruppen du velger. Andre kan også skape data om deg ved å følge eller nevne deg, svare, sende invitasjoner eller rapportere innhold. Brukernavnet, profilen og offentlige innlegg kan vises i søk, lenkeforhåndsvisninger og på nettsteder der noen deler en lenke.",
+          "Kontroller målgruppen før publisering. I kontoinnstillingene kan du begrense utvalgte profilfelt, gjøre kontoen privat og administrere blokkering og demping. Endret synlighet eller sletting kan ikke trekke tilbake skjermbilder, nedlastede kopier eller forhåndsvisninger lagret hos andre tjenester. En offentlig medieadresse som tidligere er delt, kan fortsatt være tilgjengelig uavhengig av innlegget."
+        ]
+      },
+      {
+        "id": "messages",
+        "title": "Meldinger, grupper og anrop",
+        "paragraphs": [
+          "Nye meldinger i støttede, vanlige private samtaler mellom mennesker krever ende-til-ende-kryptering. Før sending må deltakerne fullføre det støttede oppsettet, gi samtykke og bekrefte enhetene sine. Dette krypterer ikke gammel historikk som serveren kunne lese, i ettertid. For å levere meldinger behandler serveren metadata om ruting og medlemskap samt kryptert innhold. Kravet gjelder ikke offentlige kanaler, botinnbokser, samtaler i rom eller prosjekter og anrop. Mottakere kan beholde egne kopier. Operatøren må kontrollere den faktiske konfigurasjonen før beskyttelsen bekreftes i en gjeldende erklæring.",
+          "Du kan velge hvem som kan skrive til deg, ringe eller invitere deg til grupper, og om aktivitet eller lesebekreftelser vises. Under anrop håndteres forbindelsen av deltakernes enheter og eventuelle konfigurerte anrops- eller videresendingstjenester. Lyd, video eller skjerminnhold deles når du slår på funksjonen."
+        ]
+      },
+      {
+        "id": "discovery",
+        "title": "Hvorfor ser du et innlegg?",
+        "paragraphs": [
+          "Anbefalingene tar blant annet hensyn til forfattere og emneknagger du følger, valgte interesser, hvor gammelt innlegget er, likerklikk og videredelinger. Innleggene sorteres etter kontroll av synlighet og sikkerhet. Privat meldingstekst og private bokmerker brukes ikke i denne rangeringen. Velg Nyeste for kronologisk rekkefølge."
+        ],
+        "links": [
+          {
+            "label": "Slik fungerer strømmen",
+            "href": "/docs/ranking"
+          }
+        ]
+      },
+      {
+        "id": "operation",
+        "title": "Sikkerhet, rapportering og drift",
+        "paragraphs": [
+          "Når noen rapporterer innhold eller klager på en avgjørelse, registrerer Incommon berørt konto eller innhold, årsaken og utfallet av gjennomgangen. Autorisert personale kan behandle rapportene; administrative handlinger kan registreres i revisjonslogger. Innloggingsgrenser og tekniske logger brukes til drift og undersøkelse av feil og misbruk. Administratorpanelet kan beregne samlet aktivitet ut fra innlegg, meldinger og innlogginger. Å slå av valgfrie ytelsesrapporter fra nettleseren slår ikke av disse serverfunksjonene."
+        ]
+      },
+      {
+        "id": "recipients",
+        "title": "Hva går til andre tjenester?",
+        "paragraphs": [
+          "Driften krever hosting, database og fillagring for opplastinger. Avhengig av installasjonen får en e-postleverandør adressen og innholdet i e-poster om kontoen. En push-tjeneste for nettleseren leverer varsler hvis du aktiverer dem. Valgfrie integrasjoner kan mangle eller driftes selv. At de finnes i programvaren sier ikke hvilke leverandører nettstedet bruker eller i hvilke land data behandles.",
+          "Et GIF-søk kan sende søkeordene til den konfigurerte GIF-tjenesten. En forespørsel om oversettelse kan sende innleggsteksten og målspråket til en oversettelsestjeneste selv om innlegget ikke er offentlig. Hvis kontroll av kompromitterte passord er aktivert, sender serveren et kort prefiks av hashverdien til Have I Been Pwned, ikke passordet eller hele hashverdien.",
+          "Hvis du godkjenner en botapp, bør du kontrollere tillatelsene på samtykkeskjermen. Trekker du tilgangen tilbake, stanser fremtidig godkjent bruk, men data appen allerede har fått blir ikke fjernet. Et eksternt driftet spill fører til en annen operatørs nettsted, der deres personverninformasjon gjelder."
+        ]
+      },
+      {
+        "id": "storage",
+        "title": "Informasjonskapsler og enheten din",
+        "paragraphs": [
+          "Incommon bruker informasjonskapsler for å holde deg innlogget og nettleserlagring til blant annet preferanser, utkast og frakoblede filer. I innstillingene for informasjonskapsler kan du se valgfrie ytelsesrapporter atskilt fra nødvendige funksjoner. Du kan fortsatt bruke kontoen om du avslår rapportering. Senere endringer trekker ikke tilbake rapporter som er sendt."
+        ],
+        "links": [
+          {
+            "label": "Innstillinger for informasjonskapsler",
+            "href": "/cookies"
+          }
+        ]
+      },
+      {
+        "id": "retention",
+        "title": "Eksport, deaktivering og sletting",
+        "paragraphs": [
+          "Fra kontoinnstillingene kan du be om en JSON-eksport. Arkivet oppgir hvilke kategorier som er inkludert, utilgjengelige eller størrelsesbegrenset. Det inneholder ikke passord eller hemmelige tokener. Deaktivering kan angres og sletter ikke kontoen. Be om sletting hvis du vil stenge den permanent.",
+          "Ved forespørsel om sletting viser appen planlagt dato. Du kan avbryte i løpet av fristen på 30 dager. Etterpå kan en bakgrunnsoppgave slette kontoen. Dette er ingen garanti for at hver databasepost, fil, logg, sikkerhetskopi eller tredjepartskopi forsvinner på dag 30. Nedlasting i innstillingene erstatter ikke den lovfestede retten til innsyn."
+        ],
+        "links": [
+          {
+            "label": "Kontoinnstillinger",
+            "href": "/settings?section=account"
+          }
+        ]
+      },
+      {
+        "id": "rights",
+        "title": "Dine personvernrettigheter",
+        "paragraphs": [
+          "Hvis GDPR gjelder, kan du be om innsyn i og kopi av personopplysningene dine, retting av uriktige opplysninger og, på lovens vilkår, sletting, begrensning eller dataportabilitet. Du kan protestere mot behandling basert på berettigede interesser av grunner knyttet til din situasjon. Hvis behandlingen bygger på samtykke, kan du trekke det tilbake uten å påvirke lovligheten av tidligere behandling.",
+          "Du kan klage til en personvernmyndighet, særlig der du vanligvis bor eller arbeider, eller der det påståtte bruddet skjedde. I Polen er dette presidenten for kontoret for personvern (UODO). Ikke publiser passord, legitimasjon eller innhold i private meldinger i en offentlig sak eller et innlegg for å sende en personvernforespørsel."
+        ],
+        "links": [
+          {
+            "label": "Slik klager du til UODO",
+            "href": "https://uodo.gov.pl/pl/493/155"
+          }
+        ]
+      }
+    ]
+  },
+  "sv": {
+    "title": "Integritetspolicy",
+    "lead": "Det här utkastet förklarar vad som händer med dina uppgifter när du använder Incommon. Det är ännu inte ett gällande meddelande från operatören. Den personuppgiftsansvariges identitet och privata kontaktväg, rättsliga grunder, faktiska mottagare, överföringar och lagringstider behöver fortfarande bekräftas.",
+    "sections": [
+      {
+        "id": "account",
+        "title": "Vad krävs för ett konto?",
+        "paragraphs": [
+          "Registrering med e-post kräver ett visningsnamn, ett unikt användarnamn, en e-postadress och ett lösenord. Utan dem kan formuläret inte skapa kontot. Biografi, avatar, telefonnummer, födelsedag, kön och plats är frivilliga. Uppgifterna kan göra det lättare att identifiera dig.",
+          "När du loggar in skapar Incommon en session. En inloggningspost kan innehålla tidpunkt, IP-adress och uppgifter om webbläsaren eller enheten. Det hjälper till att upptäcka ovana inloggningar och låter dig granska dina sessioner. Använder du en extern inloggningstjänst som stöds får Incommon också ditt konto-ID hos leverantören och de kontouppgifter den skickar tillbaka."
+        ]
+      },
+      {
+        "id": "posting",
+        "title": "Vem kan se din profil och dina inlägg?",
+        "paragraphs": [
+          "Incommon lagrar innehållet du skickar, bland annat inlägg, svar, foton och videor, samt den målgrupp du väljer. Andra skapar också uppgifter om dig när de följer dig, nämner dig, svarar, bjuder in eller anmäler innehåll. Ditt användarnamn, din profil och offentliga inlägg kan synas i sökningar, länkförhandsvisningar och på webbplatser där någon delar en länk.",
+          "Kontrollera målgruppen innan du publicerar. I kontoinställningarna kan du begränsa åtkomst till valda profilfält, göra kontot privat och hantera blockeringar och tystade konton. Ändrad synlighet eller radering tar inte tillbaka skärmbilder, nedladdade kopior eller förhandsvisningar sparade av andra tjänster. En tidigare delad offentlig medielänk kan fortfarande vara tillgänglig oberoende av inlägget."
+        ]
+      },
+      {
+        "id": "messages",
+        "title": "Meddelanden, grupper och samtal",
+        "paragraphs": [
+          "Nya meddelanden i vanliga privata konversationer mellan människor som stöds av tjänsten kräver totalsträckskryptering. Före sändning måste deltagarna slutföra den avsedda konfigurationen, ge sitt samtycke och verifiera sina enheter. Det krypterar inte i efterhand gammal historik som servern kunde läsa. För leverans behandlar servern metadata om dirigering och medlemskap samt det krypterade innehållet. Kravet omfattar inte offentliga kanaler, bottars inkorgar, konversationer i utrymmen eller projekt och inte heller samtal. Mottagare kan spara egna kopior. Operatören måste kontrollera den faktiska konfigurationen innan skydd bekräftas i ett gällande meddelande.",
+          "Du kan välja vem som får skriva till dig, ringa eller bjuda in dig till grupper och om aktivitet eller läskvitton ska visas. Vid samtal hanterar deltagarnas enheter och eventuella konfigurerade samtals- eller relätjänster förbindelsen. Ljud, bild eller skärminnehåll delas när du aktiverar motsvarande funktion."
+        ]
+      },
+      {
+        "id": "discovery",
+        "title": "Varför syns ett inlägg i flödet?",
+        "paragraphs": [
+          "Rekommendationer tar bland annat hänsyn till vilka författare och taggar du följer, valda intressen, inläggets ålder, gillamarkeringar och vidarepubliceringar. Inlägg sorteras efter godkända synlighets- och säkerhetskontroller. Privat meddelandetext och privata bokmärken används inte för rangordningen. Välj Senaste för kronologisk ordning."
+        ],
+        "links": [
+          {
+            "label": "Så fungerar flödet",
+            "href": "/docs/ranking"
+          }
+        ]
+      },
+      {
+        "id": "operation",
+        "title": "Säkerhet, anmälningar och drift",
+        "paragraphs": [
+          "När någon anmäler innehåll eller överklagar ett beslut registrerar Incommon berört konto eller innehåll, orsaken och utfallet av granskningen. Behörig personal kan granska anmälningar; administrativa åtgärder kan skapa granskningsloggar. Inloggningsbegränsningar och tekniska loggar hjälper till med drift och utredning av fel och missbruk. Administrationspanelen kan räkna samman aktivitet utifrån inlägg, meddelanden och inloggningar. Om du stänger av webbläsarens frivilliga prestandarapporter kvarstår dessa serverfunktioner."
+        ]
+      },
+      {
+        "id": "recipients",
+        "title": "Vad går till andra tjänster?",
+        "paragraphs": [
+          "Driften kräver webbhotell eller motsvarande infrastruktur, databas och lagring för uppladdade filer. Beroende på installation får e-postleverantören adress och innehåll för kontomejl; webbläsarens pushtjänst levererar aviseringar om du aktiverar dem. Frivilliga integrationer kan saknas eller drivas i egen regi. Deras förekomst i programvaran visar inte vilka leverantörer webbplatsen använder eller i vilka länder uppgifterna behandlas.",
+          "En GIF-sökning kan skicka sökorden till den konfigurerade GIF-tjänsten. Vid översättning kan inläggstext och målspråk skickas till en översättningstjänst även för privata inlägg. Om kontrollen för läckta lösenord är aktiverad skickar servern bara ett kort hashprefix till Have I Been Pwned, inte lösenordet eller hela hashvärdet.",
+          "Kontrollera behörigheterna på samtyckessidan när du godkänner en botapp. Återkallad åtkomst stoppar kommande godkänd användning men raderar inte uppgifter appen redan fått. Spel som drivs externt öppnas på en annan operatörs webbplats där deras integritetsinformation gäller."
+        ]
+      },
+      {
+        "id": "storage",
+        "title": "Kakor och din enhet",
+        "paragraphs": [
+          "Incommon använder kakor för att hålla dig inloggad och webbläsarlagring för bland annat inställningar, utkast och offlinefiler. Under kakinställningar kan du granska frivilliga prestandarapporter skilt från nödvändiga funktioner. Du kan använda kontot även om du tackar nej. En senare ändring tar inte tillbaka rapporter som redan skickats."
+        ],
+        "links": [
+          {
+            "label": "Inställningar för kakor",
+            "href": "/cookies"
+          }
+        ]
+      },
+      {
+        "id": "retention",
+        "title": "Export, inaktivering och radering",
+        "paragraphs": [
+          "I kontoinställningarna kan du begära en JSON-export. Arkivet anger vilka kategorier som ingår, inte är tillgängliga eller är storleksbegränsade. Det innehåller inte lösenord eller hemliga token. Inaktivering kan ångras och raderar inte kontot. Begär radering för att stänga det permanent.",
+          "Appen visar planerat datum när du begär radering. Du kan avbryta under fristen på 30 dagar. Därefter kan ett bakgrundsjobb radera kontot. Detta garanterar inte att varje databaspost, fil, logg, säkerhetskopia eller kopia hos tredje part försvinner dag 30. Nedladdning från inställningarna ersätter inte din lagstadgade rätt till tillgång."
+        ],
+        "links": [
+          {
+            "label": "Kontoinställningar",
+            "href": "/settings?section=account"
+          }
+        ]
+      },
+      {
+        "id": "rights",
+        "title": "Dina dataskyddsrättigheter",
+        "paragraphs": [
+          "Om GDPR gäller kan du begära tillgång till och kopia av dina personuppgifter, rättelse av felaktiga uppgifter och, under lagens villkor, radering, begränsning eller dataportabilitet. Du kan invända mot behandling som bygger på berättigade intressen av skäl som rör din situation. Du kan återkalla ett samtycke utan att det påverkar lagligheten av tidigare behandling.",
+          "Du kan lämna klagomål till en dataskyddsmyndighet, särskilt där du normalt bor, arbetar eller där den påstådda överträdelsen ägde rum. I Polen är det ordföranden för myndigheten för skydd av personuppgifter (UODO). Publicera inte lösenord, identitetshandlingar eller privata meddelanden i offentliga ärenden eller inlägg när du gör en integritetsbegäran."
+        ],
+        "links": [
+          {
+            "label": "Så klagar du hos UODO",
+            "href": "https://uodo.gov.pl/pl/493/155"
+          }
+        ]
+      }
+    ]
+  },
+  "nl": {
+    "title": "Privacybeleid",
+    "lead": "Dit ontwerp legt uit wat er met je gegevens gebeurt als je Incommon gebruikt. Het is nog geen geldende verklaring van de beheerder. De identiteit en het vertrouwelijke contactkanaal van de verwerkingsverantwoordelijke, de rechtsgronden, feitelijke ontvangers, doorgiften en bewaartermijnen moeten nog worden bevestigd.",
+    "sections": [
+      {
+        "id": "account",
+        "title": "Wat heb je nodig voor een account?",
+        "paragraphs": [
+          "Voor registratie per e-mail zijn een weergavenaam, unieke gebruikersnaam, e-mailadres en wachtwoord nodig. Zonder deze gegevens maakt het formulier geen account aan. Een bio, avatar, telefoonnummer, geboortedatum, gender en locatie zijn optioneel. Ze kunnen het voor anderen makkelijker maken je te identificeren.",
+          "Bij het inloggen maakt Incommon een sessie aan. Een aanmeldlog kan het tijdstip, je IP-adres en informatie over je browser of apparaat bevatten. Dit helpt ongebruikelijke aanmeldingen te herkennen en laat je je sessies bekijken. Kies je een ondersteunde externe inlogdienst, dan ontvangt Incommon ook je account-ID bij die aanbieder en de accountgegevens die deze terugstuurt."
+        ]
+      },
+      {
+        "id": "posting",
+        "title": "Wie kan je berichten en profiel zien?",
+        "paragraphs": [
+          "Incommon bewaart je ingezonden inhoud, waaronder berichten, reacties, foto's en video's, en de gekozen doelgroep. Anderen maken ook gegevens over jou aan door je te volgen, te vermelden, te antwoorden, uit te nodigen of inhoud te melden. Je gebruikersnaam, profiel en openbare berichten kunnen opduiken in zoekresultaten, linkvoorbeelden en op websites waar iemand een link deelt.",
+          "Controleer de doelgroep voordat je iets plaatst. Onder accountinstellingen kun je profielvelden afschermen, je account privé maken en blokkeringen en gedempte accounts beheren. Een wijziging in zichtbaarheid of verwijdering haalt screenshots, gedownloade kopieën of elders bewaarde linkvoorbeelden niet terug. Een eerder gedeelde openbare media-URL kan los van het bericht toegankelijk blijven."
+        ]
+      },
+      {
+        "id": "messages",
+        "title": "Privéberichten, groepen en gesprekken",
+        "paragraphs": [
+          "Nieuwe berichten in ondersteunde gewone privégesprekken tussen mensen moeten end-to-end versleuteld zijn. Voor verzending moeten de deelnemers de ondersteunde inrichting afronden, toestemming geven en hun apparaten verifiëren. Hierdoor wordt oude, voor de server leesbare geschiedenis niet achteraf versleuteld. Voor de bezorging verwerkt de server routerings- en lidmaatschapsmetadata en de versleutelde inhoud. Deze eis geldt niet voor openbare kanalen, postvakken van bots, gesprekken in Spaces of projecten en oproepen. Ontvangers kunnen hun eigen kopieën bewaren. De beheerder moet de werkelijke configuratie controleren voordat de bescherming in een geldende verklaring wordt bevestigd.",
+          "Je kunt bepalen wie je mag schrijven, bellen of uitnodigen voor groepen en of activiteit en leesbevestigingen zichtbaar zijn. Tijdens een gesprek verzorgen de deelnemende apparaten en eventuele ingestelde bel- of doorgiftediensten de verbinding. Geluid, beeld of scherminhoud wordt gedeeld wanneer je die functie aanzet."
+        ]
+      },
+      {
+        "id": "discovery",
+        "title": "Waarom staat een bericht in je tijdlijn?",
+        "paragraphs": [
+          "Aanbevelingen houden onder meer rekening met gevolgde auteurs en tags, gekozen interesses, ouderdom van een bericht, likes en herplaatsingen. Ze ordenen berichten die de zichtbaarheids- en veiligheidscontroles doorstaan. Tekst van privéberichten en privébladwijzers tellen niet mee bij deze rangschikking. Kies Nieuwste voor chronologische volgorde."
+        ],
+        "links": [
+          {
+            "label": "Hoe de tijdlijn werkt",
+            "href": "/docs/ranking"
+          }
+        ]
+      },
+      {
+        "id": "operation",
+        "title": "Veiligheid, meldingen en beheer",
+        "paragraphs": [
+          "Bij een melding of bezwaar tegen een beslissing registreert Incommon het betrokken account of de inhoud, de reden en de uitkomst van de beoordeling. Bevoegde medewerkers kunnen meldingen onderzoeken; beheeracties kunnen auditlogs opleveren. Aanmeldlimieten en technische logs helpen bij de werking van de dienst en het onderzoeken van fouten en misbruik. Het beheerpaneel kan activiteitstotalen afleiden uit berichten, gesprekken en aanmeldingen. Het uitschakelen van optionele browserprestatierapporten zet deze serverfuncties niet uit."
+        ]
+      },
+      {
+        "id": "recipients",
+        "title": "Wat krijgen andere diensten?",
+        "paragraphs": [
+          "Voor de dienst zijn hosting, een database en opslag van geüploade bestanden nodig. Afhankelijk van de installatie ontvangt een maildienst het adres en de inhoud van accountmails; een browserpushdienst bezorgt meldingen als je die aanzet. Optionele integraties kunnen ontbreken of in eigen beheer draaien. Hun aanwezigheid in de software bewijst niet welke aanbieders deze site gebruikt of in welke landen gegevens worden verwerkt.",
+          "Bij het zoeken naar een GIF kunnen zoektermen naar de ingestelde GIF-dienst gaan. Een vertaalverzoek kan de berichttekst en de doeltaal naar een vertaaldienst sturen, ook bij niet-openbare berichten. Als de controle op gelekte wachtwoorden aanstaat, stuurt de server alleen een kort voorvoegsel van de hash naar Have I Been Pwned, niet het wachtwoord of de hele hash.",
+          "Controleer de machtigingen op het toestemmingsscherm als je een botapp toegang geeft. Intrekken stopt toekomstig toegestaan gebruik, maar wist eerder ontvangen gegevens niet. Een extern gehost spel opent de website van een andere beheerder, waar diens privacyinformatie geldt."
+        ]
+      },
+      {
+        "id": "storage",
+        "title": "Cookies en je apparaat",
+        "paragraphs": [
+          "Incommon gebruikt cookies om je aangemeld te houden en browseropslag voor onder meer voorkeuren, concepten en offlinebestanden. Bij cookie-instellingen kun je optionele prestatierapportage apart van noodzakelijke functies beoordelen. Weigeren verhindert het gebruik van je account niet. Een latere wijziging trekt verzonden rapporten niet terug."
+        ],
+        "links": [
+          {
+            "label": "Cookie-instellingen",
+            "href": "/cookies"
+          }
+        ]
+      },
+      {
+        "id": "retention",
+        "title": "Exporteren, deactiveren en verwijderen",
+        "paragraphs": [
+          "In de accountinstellingen kun je een JSON-export aanvragen. Het archief benoemt opgenomen, niet-beschikbare en in omvang beperkte categorieën. Het bevat geen wachtwoorden of geheime tokens. Deactivering is omkeerbaar en wist het account niet. Vraag verwijdering aan voor definitieve sluiting.",
+          "Bij een verwijderingsverzoek toont de app de geplande datum. Je kunt binnen de bedenktijd van 30 dagen annuleren. Daarna kan een achtergrondtaak het account verwijderen. Dit garandeert niet dat elk databaserecord, bestand, logboek, elke back-up of kopie bij derden op dag 30 verdwijnt. Downloaden vanuit instellingen vervangt je wettelijke recht op inzage niet."
+        ],
+        "links": [
+          {
+            "label": "Accountinstellingen",
+            "href": "/settings?section=account"
+          }
+        ]
+      },
+      {
+        "id": "rights",
+        "title": "Je rechten bij de verwerking van persoonsgegevens",
+        "paragraphs": [
+          "Als de AVG geldt, kun je inzage in en een kopie van je persoonsgegevens, rectificatie van onjuiste gegevens en onder de wettelijke voorwaarden wissing, beperking of overdraagbaarheid vragen. Je kunt op grond van je specifieke situatie bezwaar maken tegen verwerking op basis van gerechtvaardigde belangen. Toestemming kun je intrekken zonder dat dit de rechtmatigheid van eerdere verwerking aantast.",
+          "Je kunt een klacht indienen bij een toezichthouder, met name waar je doorgaans woont of werkt of waar de vermeende inbreuk plaatsvond. In Polen is dit de voorzitter van de dienst voor de bescherming van persoonsgegevens (UODO). Plaats voor een privacyverzoek geen wachtwoorden, identiteitsdocumenten of privéberichten in openbare tickets of berichten."
+        ],
+        "links": [
+          {
+            "label": "Een klacht indienen bij de UODO",
+            "href": "https://uodo.gov.pl/pl/493/155"
+          }
+        ]
+      }
+    ]
+  },
+  "tr": {
+    "title": "Gizlilik politikası",
+    "lead": "Bu taslak, Incommon’u kullanırken verilerinize ne olduğunu açıklar. Henüz işletmecinin yürürlükteki bildirimi değildir. Veri sorumlusunun kimliği ve özel iletişim kanalı, hukuki dayanaklar, fiilî alıcılar, aktarımlar ve saklama süreleri henüz doğrulanmalıdır.",
+    "sections": [
+      {
+        "id": "account",
+        "title": "Hesap açmak için gerekenler",
+        "paragraphs": [
+          "E-postayla kayıt için görünen ad, benzersiz kullanıcı adı, e-posta adresi ve parola gerekir. Bunlar olmadan form hesap oluşturamaz. Biyografi, avatar, telefon numarası, doğum günü, cinsiyet ve konum isteğe bağlıdır. Bunları eklemek başkalarının sizi tanımasını kolaylaştırabilir.",
+          "Giriş yaptığınızda Incommon bir oturum oluşturur. Giriş kaydı zamanı, IP adresini ve tarayıcı ya da cihaz bilgilerini içerebilir. Bu bilgiler olağan dışı girişleri saptamaya ve oturumlarınızı gözden geçirmenize yardımcı olur. Desteklenen bir dış giriş sağlayıcısı seçerseniz Incommon o sağlayıcıdaki hesap kimliğinizi ve sağlayıcının döndürdüğü hesap bilgilerini de alır."
+        ]
+      },
+      {
+        "id": "posting",
+        "title": "Profilinizi ve gönderilerinizi kimler görebilir?",
+        "paragraphs": [
+          "Incommon gönderiler, yanıtlar, fotoğraflar ve videolar dahil ilettiğiniz içeriği ve seçtiğiniz hedef kitleyi saklar. Başkaları sizi takip ederek, sizden bahsederek, yanıt vererek, davet göndererek veya içerik bildirerek hakkınızda veri oluşturabilir. Kullanıcı adınız, profiliniz ve herkese açık gönderileriniz aramalarda, bağlantı önizlemelerinde veya bağlantının paylaşıldığı sitelerde görünebilir.",
+          "Yayımlamadan önce hedef kitleye bakın. Hesap ayarlarında bazı profil alanlarına erişimi kısıtlayabilir, hesabı gizli yapabilir, engelleme ve sessize alma tercihlerini yönetebilirsiniz. Görünürlüğü değiştirmek veya gönderiyi silmek ekran görüntülerini, indirilmiş kopyaları ya da başka bir hizmetin kaydettiği önizlemeleri geri almaz. Önceden paylaşılmış herkese açık bir medya adresi gönderiden bağımsız olarak erişilebilir kalabilir."
+        ]
+      },
+      {
+        "id": "messages",
+        "title": "Mesajlar, gruplar ve aramalar",
+        "paragraphs": [
+          "İnsanlar arasındaki desteklenen normal özel sohbetlerde yeni mesajların uçtan uca şifrelenmesi zorunludur. Katılımcılar göndermeden önce desteklenen kurulumu tamamlamalı, onay vermeli ve cihazlarını doğrulamalıdır. Bu işlem, sunucunun okuyabildiği eski geçmişi geriye dönük şifrelemez. Sunucu iletim için yönlendirme ve üyelik üstverilerini ve şifrelenmiş içeriği işler. Herkese açık kanallar, bot gelen kutuları, alan veya proje sohbetleri ve aramalar bu gerekliliğin dışındadır. Alıcılar kendi kopyalarını tutabilir. İşletmeci yürürlükteki bir bildirimde korumaları doğrulamadan önce canlı yapılandırmayı kontrol etmelidir.",
+          "Kimlerin size yazabileceğini, sizi arayabileceğini veya gruba davet edebileceğini ve etkinlik ya da okundu bilgilerinin gösterilip gösterilmeyeceğini değiştirebilirsiniz. Aramalarda bağlantı, katılımcı cihazlar ve varsa yapılandırılmış arama veya aktarma hizmetleri tarafından yönetilir. Ses, görüntü veya ekran içeriği ilgili özelliği açtığınızda paylaşılır."
+        ]
+      },
+      {
+        "id": "discovery",
+        "title": "Akışınızda bir gönderiyi neden görürsünüz?",
+        "paragraphs": [
+          "Öneriler; takip ettiğiniz yazar ve etiketleri, seçtiğiniz ilgi alanlarını, gönderinin yaşını, beğenileri ve yeniden paylaşımları dikkate alır. Görünürlük ve güvenlik denetimlerinden geçen gönderileri sıralar. Özel mesaj metni ve özel yer imleri bu sıralamada kullanılmaz. Kronolojik sıra için En Yeni’yi seçin."
+        ],
+        "links": [
+          {
+            "label": "Akış nasıl çalışır?",
+            "href": "/docs/ranking"
+          }
+        ]
+      },
+      {
+        "id": "operation",
+        "title": "Güvenlik, bildirimler ve hizmetin işletilmesi",
+        "paragraphs": [
+          "Bir içerik bildirildiğinde veya bir karara itiraz edildiğinde Incommon ilgili hesabı veya içeriği, gerekçeyi ve inceleme sonucunu kaydeder. Yetkili personel bildirimleri inceleyebilir; yönetim işlemleri denetim kaydı oluşturabilir. Giriş sınırları ve teknik günlükler hizmetin işletilmesine, hataların ve kötüye kullanımın araştırılmasına yardımcı olur. Yönetim paneli gönderiler, mesajlar ve girişlerden toplam etkinlik sayıları çıkarabilir. Tarayıcının isteğe bağlı performans raporlarını kapatmak bu sunucu işlevlerini kapatmaz."
+        ]
+      },
+      {
+        "id": "recipients",
+        "title": "Diğer hizmetlere hangi bilgiler gider?",
+        "paragraphs": [
+          "Hizmet için barındırma, veritabanı ve yüklenen dosyalar için depolama gerekir. Kuruluma bağlı olarak bir e-posta sağlayıcısı hesap e-postalarının adres ve içeriğini alır; bildirimleri etkinleştirirseniz tarayıcının anlık bildirim hizmeti bunları iletir. İsteğe bağlı entegrasyonlar kurulu olmayabilir veya işletmecinin kendi altyapısında çalışabilir. Yazılımda yer almaları sitenin hangi sağlayıcıları kullandığını ya da verilerin hangi ülkelerde işlendiğini göstermez.",
+          "GIF araması, arama terimlerini yapılandırılmış GIF hizmetine gönderebilir. Çeviri istendiğinde, gönderi herkese açık olmasa da metin ve hedef dil bir çeviri hizmetine iletilebilir. Sızdırılmış parola denetimi açıksa sunucu Have I Been Pwned’a yalnızca özet değerin kısa bir ön ekini gönderir; parola veya özetin tamamı gönderilmez.",
+          "Bir bot uygulamasına yetki verirken onay ekranındaki izinleri inceleyin. Erişimi geri almak gelecekteki yetkili kullanımı durdurur, uygulamaya ulaşmış verileri silmez. Dışarıda barındırılan bir oyunu açmak sizi başka bir işletmecinin sitesine götürür; orada onun gizlilik açıklaması geçerlidir."
+        ]
+      },
+      {
+        "id": "storage",
+        "title": "Çerezler ve cihazınız",
+        "paragraphs": [
+          "Incommon oturumunuzu açık tutmak için çerezleri; tercihler, taslaklar ve çevrimdışı dosyalar gibi işlevler için tarayıcı depolamasını kullanır. Çerez ayarlarında isteğe bağlı performans raporlamasını temel işlevlerden ayrı inceleyebilirsiniz. Raporlamayı reddetmek hesap kullanımını engellemez. Ayarı sonradan değiştirmek gönderilmiş raporları geri almaz."
+        ],
+        "links": [
+          {
+            "label": "Çerez ayarları",
+            "href": "/cookies"
+          }
+        ]
+      },
+      {
+        "id": "retention",
+        "title": "Dışa aktarma, devre dışı bırakma ve silme",
+        "paragraphs": [
+          "Hesap ayarlarından JSON biçiminde dışa aktarım isteyebilirsiniz. Arşiv, dahil edilen, kullanılamayan ve boyutu sınırlanan kategorileri belirtir. Parola veya gizli erişim belirteci içermez. Devre dışı bırakma geri alınabilir ve hesabı silmez. Kalıcı olarak kapatmak için silme talebinde bulunun.",
+          "Silme talebinde uygulama planlanan tarihi gösterir. 30 günlük bekleme süresinde iptal edebilirsiniz. Ardından bir arka plan görevi hesabı silebilir. Bu, tüm veritabanı kayıtlarının, dosyaların, günlüklerin, yedeklerin veya üçüncü taraf kopyalarının 30. günde kaybolacağını garanti etmez. Ayarlardan veri indirmek, yasal erişim talep etme hakkınızın yerini tutmaz."
+        ],
+        "links": [
+          {
+            "label": "Hesap ayarları",
+            "href": "/settings?section=account"
+          }
+        ]
+      },
+      {
+        "id": "rights",
+        "title": "Verilerin korunmasına ilişkin haklarınız",
+        "paragraphs": [
+          "GDPR uygulanıyorsa kişisel verilerinize erişim ve bir kopyasını alma, yanlış verilerin düzeltilmesi ve yasada belirtilen durumlarda silme, işlemeyi kısıtlama veya veri taşınabilirliği talep edebilirsiniz. Meşru menfaate dayalı işlemeye kendi durumunuza ilişkin gerekçelerle itiraz edebilirsiniz. İşleme rızaya dayanıyorsa, önceki işlemenin hukuka uygunluğunu etkilemeden rızanızı geri çekebilirsiniz.",
+          "Özellikle olağan ikametinizin, iş yerinizin veya iddia edilen ihlalin bulunduğu yerde bir veri koruma kurumuna şikâyette bulunabilirsiniz. Polonya’da yetkili makam Kişisel Verileri Koruma Ofisi (UODO) Başkanıdır. Gizlilik talebi için herkese açık bir sorun kaydına veya gönderiye parola, kimlik belgesi ya da özel mesaj içeriği koymayın."
+        ],
+        "links": [
+          {
+            "label": "UODO’ya nasıl şikâyet edilir?",
+            "href": "https://uodo.gov.pl/pl/493/155"
+          }
+        ]
+      }
+    ]
+  },
+  "ro": {
+    "title": "Politica de confidențialitate",
+    "lead": "Acest proiect explică ce se întâmplă cu datele tale când folosești Incommon. Nu este încă o informare în vigoare a administratorului serviciului. Mai trebuie confirmate identitatea și canalul privat de contact ale operatorului de date, temeiurile juridice, destinatarii efectivi, transferurile și termenele de păstrare.",
+    "sections": [
+      {
+        "id": "account",
+        "title": "Datele necesare unui cont",
+        "paragraphs": [
+          "Înregistrarea prin e-mail necesită un nume afișat, un nume de utilizator unic, o adresă de e-mail și o parolă. Fără ele, formularul nu poate crea contul. Biografia, avatarul, telefonul, data nașterii, genul și locația sunt opționale. Adăugarea lor te poate face mai ușor de identificat.",
+          "La autentificare, Incommon creează o sesiune. Înregistrarea poate include ora, adresa IP și informații despre browser sau dispozitiv. Acestea ajută la detectarea autentificărilor neobișnuite și îți permit să verifici sesiunile. Dacă alegi un furnizor extern de autentificare compatibil, Incommon primește și identificatorul contului tău la acel furnizor, precum și datele de cont pe care acesta le returnează."
+        ]
+      },
+      {
+        "id": "posting",
+        "title": "Cine îți poate vedea profilul și postările",
+        "paragraphs": [
+          "Incommon păstrează conținutul trimis, inclusiv postări, răspunsuri, fotografii și videoclipuri, și publicul ales. Alții generează date despre tine când te urmăresc, te menționează, răspund, te invită sau raportează conținut. Numele de utilizator, profilul și postările publice pot apărea în căutări, previzualizări de linkuri și pe site-urile unde se distribuie un link.",
+          "Verifică publicul înainte de publicare. În setări poți limita accesul la anumite câmpuri ale profilului, poți face contul privat și poți gestiona blocările și conturile trecute pe silențios. Schimbarea vizibilității sau ștergerea postării nu retrage capturi de ecran, copii descărcate sau previzualizări salvate de alte servicii. O adresă publică a unui fișier media distribuită anterior poate rămâne accesibilă separat de postare."
+        ]
+      },
+      {
+        "id": "messages",
+        "title": "Mesaje, grupuri și apeluri",
+        "paragraphs": [
+          "Mesajele noi din conversațiile private obișnuite compatibile între persoane necesită criptare de la un capăt la altul. Înainte de trimitere, participanții trebuie să finalizeze configurarea prevăzută, să își dea consimțământul și să își verifice dispozitivele. Aceasta nu criptează retroactiv istoricul vechi pe care serverul îl putea citi. Pentru livrare, serverul procesează metadatele de rutare și de participare, precum și conținutul criptat. Cerința nu acoperă canalele publice, căsuțele de mesaje ale boților, conversațiile din spații sau proiecte și apelurile. Destinatarii își pot păstra propriile copii. Administratorul trebuie să verifice configurația reală înainte de a confirma protecțiile într-o informare în vigoare.",
+          "Poți alege cine îți poate scrie, te poate suna sau invita în grupuri și dacă se afișează activitatea sau confirmările de citire. În apeluri, conexiunea este gestionată de dispozitivele participante și de eventualele servicii de apel sau retransmisie configurate. Sunetul, imaginea video sau ecranul se partajează dacă activezi funcția respectivă."
+        ]
+      },
+      {
+        "id": "discovery",
+        "title": "De ce apare o postare în flux",
+        "paragraphs": [
+          "Recomandările țin cont, de exemplu, de autorii și etichetele urmărite, interesele alese, vechimea postării, aprecieri și redistribuiri. Sunt ordonate postările care trec verificările de vizibilitate și siguranță. Textul mesajelor private și marcajele private nu sunt folosite la clasificare. Alege «Cele mai recente» pentru ordinea cronologică."
+        ],
+        "links": [
+          {
+            "label": "Cum funcționează fluxul",
+            "href": "/docs/ranking"
+          }
+        ]
+      },
+      {
+        "id": "operation",
+        "title": "Siguranță, raportări și funcționarea serviciului",
+        "paragraphs": [
+          "La raportarea unui conținut sau contestarea unei decizii, Incommon înregistrează contul sau conținutul vizat, motivul și rezultatul verificării. Personalul autorizat poate analiza raportări, iar acțiunile administrative pot genera înregistrări de audit. Limitele de autentificare și jurnalele tehnice ajută la operarea serviciului și investigarea erorilor și abuzurilor. Panoul de administrare poate calcula totaluri de activitate din postări, mesaje și autentificări. Dezactivarea rapoartelor opționale de performanță ale browserului nu oprește aceste funcții ale serverului."
+        ]
+      },
+      {
+        "id": "recipients",
+        "title": "Ce primesc alte servicii",
+        "paragraphs": [
+          "Serviciul presupune găzduire, bază de date și stocarea fișierelor încărcate. În funcție de instalare, un furnizor de e-mail primește adresa și conținutul mesajelor despre cont, iar un serviciu push al browserului livrează notificările dacă le activezi. Integrările opționale pot lipsi sau pot fi găzduite intern. Prezența lor în software nu stabilește furnizorii folosiți pe site sau țările în care aceștia procesează date.",
+          "Căutarea unui GIF poate trimite termenii căutării serviciului GIF configurat. Solicitarea unei traduceri poate trimite textul și limba țintă unui serviciu de traducere, chiar dacă postarea nu este publică. Dacă verificarea parolelor compromise este activă, serverul trimite către Have I Been Pwned numai un prefix scurt al amprentei hash, nu parola sau amprenta completă.",
+          "Dacă autorizezi o aplicație de bot, verifică permisiunile din ecranul de consimțământ. Revocarea accesului oprește utilizările autorizate viitoare, dar nu șterge datele deja primite de aplicație. Un joc găzduit extern se deschide pe site-ul altui administrator, ale cărui informații de confidențialitate se aplică acolo."
+        ]
+      },
+      {
+        "id": "storage",
+        "title": "Cookie-uri și dispozitivul tău",
+        "paragraphs": [
+          "Incommon utilizează cookie-uri pentru a menține sesiunea deschisă și stocarea browserului pentru preferințe, ciorne, fișiere offline și alte funcții. În setările cookie poți analiza raportarea opțională a performanței separat de funcțiile esențiale. Refuzul raportării nu împiedică folosirea contului. O modificare ulterioară nu retrage rapoartele deja trimise."
+        ],
+        "links": [
+          {
+            "label": "Setări cookie",
+            "href": "/cookies"
+          }
+        ]
+      },
+      {
+        "id": "retention",
+        "title": "Export, dezactivare și ștergere",
+        "paragraphs": [
+          "În setările contului poți solicita un export JSON. Arhiva indică categoriile incluse, indisponibile sau limitate ca dimensiune. Nu conține parole sau tokenuri secrete. Dezactivarea este reversibilă și nu șterge contul. Pentru închidere definitivă solicită ștergerea.",
+          "La solicitare, aplicația arată data programată. Poți anula în perioada de grație de 30 de zile. Ulterior, o sarcină de fundal poate șterge contul. Nu se garantează că fiecare înregistrare, fișier, jurnal, copie de siguranță sau copie a terților dispare în ziua a 30-a. Descărcarea din setări nu înlocuiește dreptul legal de acces."
+        ],
+        "links": [
+          {
+            "label": "Setările contului",
+            "href": "/settings?section=account"
+          }
+        ]
+      },
+      {
+        "id": "rights",
+        "title": "Drepturile tale privind protecția datelor",
+        "paragraphs": [
+          "Dacă se aplică RGPD, poți solicita accesul la datele tale personale și o copie, rectificarea datelor inexacte și, în cazurile prevăzute de lege, ștergerea, restricționarea sau portabilitatea. Te poți opune prelucrării bazate pe interese legitime din motive legate de situația ta. Dacă prelucrarea se bazează pe consimțământ, îl poți retrage fără a afecta legalitatea prelucrării anterioare.",
+          "Poți depune o plângere la o autoritate de protecție a datelor, în special acolo unde locuiești de obicei, lucrezi sau unde a avut loc presupusa încălcare. În Polonia este competent președintele Oficiului pentru Protecția Datelor cu Caracter Personal (UODO). Nu publica parole, acte de identitate sau conținutul mesajelor private într-o sesizare ori postare publică pentru a face o cerere privind confidențialitatea."
+        ],
+        "links": [
+          {
+            "label": "Cum depui o plângere la UODO",
+            "href": "https://uodo.gov.pl/pl/493/155"
+          }
+        ]
+      }
+    ]
+  },
+  "id": {
+    "title": "Kebijakan privasi",
+    "lead": "Draf ini menjelaskan apa yang terjadi pada data Anda saat menggunakan Incommon. Ini belum merupakan pemberitahuan resmi yang berlaku dari pengelola. Identitas dan kontak pribadi pengendali data, dasar hukum, penerima sebenarnya, transfer data, serta jadwal penyimpanan masih perlu dikonfirmasi.",
+    "sections": [
+      {
+        "id": "account",
+        "title": "Data yang diperlukan untuk membuat akun",
+        "paragraphs": [
+          "Pendaftaran melalui email memerlukan nama tampilan, nama pengguna unik, alamat email, dan kata sandi. Tanpanya formulir tidak dapat membuat akun. Bio, avatar, nomor telepon, tanggal lahir, gender, dan lokasi bersifat opsional. Menambahkannya dapat memudahkan orang lain mengenali Anda.",
+          "Saat Anda masuk, Incommon membuat sesi. Catatan login dapat berisi waktu, alamat IP, dan informasi peramban atau perangkat. Ini membantu mendeteksi login yang tidak biasa dan memungkinkan Anda memeriksa sesi. Jika memilih penyedia login eksternal yang didukung, Incommon juga menerima pengenal akun Anda di penyedia tersebut serta data akun yang dikembalikannya."
+        ]
+      },
+      {
+        "id": "posting",
+        "title": "Siapa yang dapat melihat profil dan unggahan Anda",
+        "paragraphs": [
+          "Incommon menyimpan konten yang Anda kirim, termasuk unggahan, balasan, foto, dan video, beserta audiens yang dipilih. Orang lain juga menghasilkan data tentang Anda melalui tindakan mengikuti, menyebut, membalas, mengundang, atau melaporkan konten. Nama pengguna, profil, dan unggahan publik Anda dapat muncul dalam pencarian, pratinjau tautan, atau situs tempat tautan dibagikan.",
+          "Periksa audiens sebelum menerbitkan. Di pengaturan akun Anda dapat membatasi akses ke kolom profil tertentu, menjadikan akun privat, serta mengelola akun yang diblokir atau disenyapkan. Mengubah visibilitas atau menghapus unggahan tidak menarik kembali tangkapan layar, salinan yang sudah diunduh, atau pratinjau yang disimpan layanan lain. URL media publik yang pernah dibagikan bisa tetap dapat diakses terpisah dari unggahan."
+        ]
+      },
+      {
+        "id": "messages",
+        "title": "Pesan, grup, dan panggilan",
+        "paragraphs": [
+          "Pesan baru dalam percakapan privat biasa yang didukung antarpengguna manusia wajib menggunakan enkripsi ujung ke ujung. Peserta harus menyelesaikan penyiapan yang didukung, memberikan persetujuan, dan memverifikasi perangkat sebelum mengirim pesan. Langkah ini tidak mengenkripsi riwayat lama yang dapat dibaca server secara surut. Server memproses metadata perutean dan keanggotaan serta muatan terenkripsi untuk pengiriman. Ketentuan ini tidak mencakup kanal publik, kotak masuk bot, percakapan Space atau proyek, maupun panggilan. Penerima dapat menyimpan salinannya sendiri. Pengelola harus memeriksa konfigurasi yang sedang digunakan sebelum mengonfirmasi perlindungan dalam pemberitahuan yang berlaku.",
+          "Anda dapat mengatur siapa yang boleh mengirim pesan, menelepon, atau mengundang Anda ke grup serta apakah status aktivitas dan tanda dibaca ditampilkan. Selama panggilan, perangkat peserta dan layanan panggilan atau relai yang dikonfigurasi menangani koneksi. Audio, video, atau isi layar dibagikan saat fitur tersebut dinyalakan."
+        ]
+      },
+      {
+        "id": "discovery",
+        "title": "Mengapa sebuah unggahan muncul di beranda",
+        "paragraphs": [
+          "Rekomendasi mempertimbangkan antara lain penulis dan tag yang diikuti, minat yang dipilih, umur unggahan, jumlah suka, dan unggahan ulang. Unggahan diurutkan setelah lolos pemeriksaan visibilitas dan keamanan. Isi pesan pribadi dan markah pribadi tidak digunakan dalam pemeringkatan ini. Pilih Terbaru untuk urutan kronologis."
+        ],
+        "links": [
+          {
+            "label": "Cara kerja linimasa",
+            "href": "/docs/ranking"
+          }
+        ]
+      },
+      {
+        "id": "operation",
+        "title": "Keamanan, laporan, dan pengoperasian layanan",
+        "paragraphs": [
+          "Saat seseorang melaporkan konten atau mengajukan banding, Incommon mencatat akun atau konten terkait, alasan, dan hasil peninjauan. Staf yang berwenang dapat memeriksa laporan; tindakan administratif dapat menghasilkan catatan audit. Batas login dan log teknis membantu menjalankan layanan serta menyelidiki kesalahan dan penyalahgunaan. Dasbor admin dapat menghitung total aktivitas dari unggahan, pesan, dan login. Mematikan laporan kinerja peramban yang opsional tidak menonaktifkan fungsi server ini."
+        ]
+      },
+      {
+        "id": "recipients",
+        "title": "Apa yang dikirim ke layanan lain",
+        "paragraphs": [
+          "Layanan ini memerlukan hosting, basis data, dan penyimpanan untuk berkas unggahan. Tergantung pada instalasinya, penyedia email menerima alamat dan isi email akun, sedangkan layanan push peramban mengirim notifikasi jika Anda mengaktifkannya. Integrasi opsional mungkin tidak terpasang atau dihosting sendiri; keberadaannya di perangkat lunak tidak membuktikan penyedia mana yang dipakai situs ini atau di negara mana data diproses.",
+          "Saat mencari GIF, kata pencarian dapat dikirim ke layanan GIF yang dikonfigurasi. Saat meminta terjemahan, teks unggahan dan bahasa sasaran dapat dikirim ke layanan terjemahan meski unggahan tidak bersifat publik. Jika pemeriksaan kata sandi bocor aktif, server mengirim awalan singkat nilai hash ke Have I Been Pwned, bukan kata sandi atau hash lengkap.",
+          "Jika Anda mengizinkan aplikasi bot, baca izin pada layar persetujuan. Mencabut akses menghentikan penggunaan yang diizinkan selanjutnya tetapi tidak menghapus data yang sudah diterima aplikasi. Membuka gim yang dihosting pihak lain membawa Anda ke situs pengelola lain dan informasi privasi mereka berlaku di sana."
+        ]
+      },
+      {
+        "id": "storage",
+        "title": "Cookie dan perangkat Anda",
+        "paragraphs": [
+          "Incommon menggunakan cookie agar Anda tetap masuk, serta penyimpanan peramban untuk preferensi, draf, dan berkas luring, antara lain. Di pengaturan cookie, Anda dapat meninjau laporan kinerja opsional secara terpisah dari fungsi penting. Menolaknya tidak menghalangi penggunaan akun. Perubahan berikutnya tidak menarik kembali laporan yang telah dikirim."
+        ],
+        "links": [
+          {
+            "label": "Pengaturan cookie",
+            "href": "/cookies"
+          }
+        ]
+      },
+      {
+        "id": "retention",
+        "title": "Ekspor, penonaktifan, dan penghapusan",
+        "paragraphs": [
+          "Melalui pengaturan akun, Anda dapat meminta ekspor JSON. Arsip menunjukkan kategori yang disertakan, tidak tersedia, atau dibatasi ukurannya. Arsip tidak berisi kata sandi atau token rahasia. Penonaktifan dapat dibatalkan dan tidak menghapus akun. Untuk menutup secara permanen, ajukan penghapusan.",
+          "Saat Anda meminta penghapusan, aplikasi menampilkan tanggal yang dijadwalkan. Anda dapat membatalkan selama masa tenggang 30 hari. Setelah itu tugas latar belakang dapat menghapus akun. Ini bukan jaminan bahwa setiap rekaman basis data, berkas, log, cadangan, atau salinan pihak ketiga akan hilang pada hari ke-30. Unduhan dari pengaturan tidak menggantikan hak hukum untuk meminta akses."
+        ],
+        "links": [
+          {
+            "label": "Pengaturan akun",
+            "href": "/settings?section=account"
+          }
+        ]
+      },
+      {
+        "id": "rights",
+        "title": "Hak perlindungan data Anda",
+        "paragraphs": [
+          "Jika GDPR berlaku, Anda dapat meminta akses dan salinan data pribadi, perbaikan data yang tidak akurat, dan, dalam kondisi yang ditetapkan hukum, penghapusan, pembatasan, atau portabilitas data. Anda dapat menolak pemrosesan berdasarkan kepentingan yang sah karena alasan terkait keadaan Anda. Jika pemrosesan didasarkan pada persetujuan, Anda dapat menariknya tanpa memengaruhi keabsahan pemrosesan sebelum penarikan.",
+          "Anda dapat mengadu kepada otoritas perlindungan data, terutama di tempat Anda biasanya tinggal atau bekerja atau tempat dugaan pelanggaran terjadi. Di Polandia, otoritas tersebut adalah Presiden Kantor Perlindungan Data Pribadi (UODO). Jangan memasukkan kata sandi, dokumen identitas, atau isi pesan pribadi ke tiket atau unggahan publik untuk mengajukan permintaan privasi."
+        ],
+        "links": [
+          {
+            "label": "Cara mengajukan pengaduan kepada UODO",
+            "href": "https://uodo.gov.pl/pl/493/155"
+          }
+        ]
+      }
+    ]
+  },
+  "vi": {
+    "title": "Chính sách quyền riêng tư",
+    "lead": "Bản dự thảo này giải thích cách dữ liệu của bạn được xử lý khi dùng Incommon. Đây chưa phải là thông báo có hiệu lực của đơn vị vận hành. Danh tính và kênh liên hệ riêng của bên kiểm soát dữ liệu, căn cứ pháp lý, bên nhận thực tế, việc chuyển dữ liệu và thời hạn lưu giữ vẫn cần được xác nhận.",
+    "sections": [
+      {
+        "id": "account",
+        "title": "Thông tin cần có để tạo tài khoản",
+        "paragraphs": [
+          "Đăng ký qua email cần tên hiển thị, tên người dùng duy nhất, địa chỉ email và mật khẩu. Thiếu những thông tin này, biểu mẫu không thể tạo tài khoản. Tiểu sử, ảnh đại diện, số điện thoại, ngày sinh, giới tính và vị trí là tùy chọn. Cung cấp chúng có thể giúp người khác nhận ra bạn dễ hơn.",
+          "Khi bạn đăng nhập, Incommon tạo một phiên. Nhật ký đăng nhập có thể ghi thời gian, địa chỉ IP và thông tin về trình duyệt hoặc thiết bị. Việc này giúp phát hiện lượt đăng nhập lạ và cho phép bạn xem lại các phiên. Nếu chọn nhà cung cấp đăng nhập bên ngoài được hỗ trợ, Incommon cũng nhận mã định danh tài khoản của bạn tại đó và các thông tin tài khoản do nhà cung cấp trả về."
+        ]
+      },
+      {
+        "id": "posting",
+        "title": "Ai có thể xem bài viết và hồ sơ của bạn",
+        "paragraphs": [
+          "Incommon lưu nội dung bạn gửi, bao gồm bài viết, câu trả lời, ảnh và video, cùng đối tượng xem mà bạn chọn. Người khác cũng tạo dữ liệu về bạn khi theo dõi, nhắc tên, trả lời, gửi lời mời hoặc báo cáo nội dung. Tên người dùng, hồ sơ và bài công khai có thể xuất hiện trong kết quả tìm kiếm, bản xem trước liên kết và trang web nơi có người chia sẻ liên kết.",
+          "Hãy kiểm tra đối tượng xem trước khi đăng. Trong cài đặt tài khoản, bạn có thể hạn chế quyền xem một số mục hồ sơ, đặt tài khoản ở chế độ riêng tư, quản lý chặn và tắt tiếng. Thay đổi đối tượng xem hoặc xóa bài không thu hồi được ảnh chụp màn hình, bản sao đã tải xuống hay bản xem trước do dịch vụ khác lưu. Địa chỉ công khai của tệp đa phương tiện đã chia sẻ có thể vẫn truy cập được độc lập với bài viết."
+        ]
+      },
+      {
+        "id": "messages",
+        "title": "Tin nhắn, nhóm và cuộc gọi",
+        "paragraphs": [
+          "Tin nhắn mới trong những cuộc trò chuyện riêng thông thường được hỗ trợ giữa người với người bắt buộc phải được mã hóa đầu cuối. Người tham gia phải hoàn tất thiết lập được hỗ trợ, đồng ý và xác minh thiết bị trước khi gửi. Việc này không mã hóa hồi tố lịch sử cũ mà máy chủ có thể đọc. Để chuyển tin, máy chủ xử lý siêu dữ liệu định tuyến và thành viên cùng với nội dung đã mã hóa. Yêu cầu này không áp dụng cho kênh công khai, hộp thư bot, cuộc trò chuyện trong Không gian hoặc dự án và cuộc gọi. Người nhận có thể giữ bản sao riêng. Đơn vị vận hành phải kiểm tra cấu hình thực tế trước khi xác nhận biện pháp bảo vệ trong một thông báo có hiệu lực.",
+          "Bạn có thể chọn ai được nhắn tin, gọi hoặc mời bạn vào nhóm và có hiển thị hoạt động hay xác nhận đã đọc không. Khi bạn tham gia cuộc gọi, thiết bị của người tham gia và dịch vụ gọi hoặc chuyển tiếp đã cấu hình sẽ xử lý kết nối. Âm thanh, video hoặc màn hình được chia sẻ khi bạn bật tính năng tương ứng."
+        ]
+      },
+      {
+        "id": "discovery",
+        "title": "Vì sao bạn thấy một bài viết trong bảng tin",
+        "paragraphs": [
+          "Mục đề xuất dùng các thông tin như tác giả và thẻ bạn theo dõi, sở thích đã chọn, thời gian kể từ khi đăng, lượt thích và đăng lại. Các bài vượt qua kiểm tra phạm vi hiển thị và an toàn mới được xếp thứ tự. Nội dung tin nhắn riêng và dấu trang riêng không được dùng để xếp hạng. Chọn Mới nhất để xem theo thời gian."
+        ],
+        "links": [
+          {
+            "label": "Cách hoạt động của bảng tin",
+            "href": "/docs/ranking"
+          }
+        ]
+      },
+      {
+        "id": "operation",
+        "title": "An toàn, báo cáo và vận hành dịch vụ",
+        "paragraphs": [
+          "Khi có người báo cáo nội dung hoặc khiếu nại quyết định, Incommon ghi lại tài khoản hoặc nội dung liên quan, lý do và kết quả xem xét. Nhân viên có quyền phù hợp được xem báo cáo; thao tác quản trị có thể tạo nhật ký kiểm tra. Giới hạn đăng nhập và nhật ký kỹ thuật hỗ trợ vận hành, điều tra lỗi và hành vi lạm dụng. Bảng quản trị có thể tính số liệu hoạt động tổng hợp từ bài viết, tin nhắn và lượt đăng nhập. Tắt báo cáo hiệu năng tùy chọn của trình duyệt không tắt các chức năng máy chủ này."
+        ]
+      },
+      {
+        "id": "recipients",
+        "title": "Thông tin nào được chuyển cho dịch vụ khác",
+        "paragraphs": [
+          "Dịch vụ cần hạ tầng lưu trữ, cơ sở dữ liệu và nơi lưu tệp tải lên. Tùy cách triển khai, nhà cung cấp email nhận địa chỉ và nội dung thư liên quan đến tài khoản; dịch vụ thông báo đẩy của trình duyệt chuyển thông báo nếu bạn bật. Các tích hợp tùy chọn có thể không được cài đặt hoặc do đơn vị vận hành tự lưu trữ. Việc phần mềm hỗ trợ chúng không cho biết trang này dùng nhà cung cấp nào hoặc dữ liệu được xử lý ở nước nào.",
+          "Tìm GIF có thể gửi từ khóa tới dịch vụ GIF đã cấu hình. Yêu cầu dịch có thể gửi nội dung bài viết và ngôn ngữ đích tới dịch vụ dịch thuật, kể cả khi bài viết không công khai. Nếu bật kiểm tra mật khẩu bị lộ, máy chủ chỉ gửi một đoạn ngắn ở đầu giá trị băm tới Have I Been Pwned, không gửi mật khẩu hay toàn bộ giá trị băm.",
+          "Khi cấp quyền cho ứng dụng bot, hãy đọc quyền trên màn hình xin chấp thuận. Thu hồi quyền sẽ ngăn việc sử dụng được cho phép về sau nhưng không xóa dữ liệu ứng dụng đã nhận. Khi mở trò chơi được lưu trữ bên ngoài, bạn truy cập trang của đơn vị vận hành khác và thông tin quyền riêng tư của họ được áp dụng."
+        ]
+      },
+      {
+        "id": "storage",
+        "title": "Cookie và thiết bị của bạn",
+        "paragraphs": [
+          "Incommon dùng cookie để duy trì đăng nhập, đồng thời dùng bộ nhớ trình duyệt cho các tùy chọn, bản nháp và tệp ngoại tuyến. Trong cài đặt cookie, bạn có thể xem xét báo cáo hiệu năng tùy chọn riêng với các chức năng thiết yếu. Từ chối báo cáo không cản trở việc dùng tài khoản. Thay đổi về sau không thu hồi được báo cáo đã gửi."
+        ],
+        "links": [
+          {
+            "label": "Cài đặt cookie",
+            "href": "/cookies"
+          }
+        ]
+      },
+      {
+        "id": "retention",
+        "title": "Xuất dữ liệu, vô hiệu hóa và xóa",
+        "paragraphs": [
+          "Trong cài đặt tài khoản, bạn có thể yêu cầu xuất dữ liệu JSON. Tệp lưu trữ cho biết những loại dữ liệu nào được đưa vào, không có sẵn hoặc bị giới hạn kích thước. Tệp không chứa mật khẩu hay mã thông báo bí mật. Vô hiệu hóa có thể hoàn tác và không xóa tài khoản. Hãy yêu cầu xóa nếu muốn đóng vĩnh viễn.",
+          "Khi bạn yêu cầu xóa, ứng dụng hiển thị ngày dự kiến. Bạn có thể hủy trong thời gian chờ 30 ngày. Sau đó tác vụ nền có thể xóa tài khoản. Điều này không bảo đảm rằng mọi bản ghi cơ sở dữ liệu, tệp, nhật ký, bản sao lưu hay bản sao của bên thứ ba sẽ biến mất vào ngày thứ 30. Tải dữ liệu từ cài đặt không thay thế quyền yêu cầu truy cập theo luật."
+        ],
+        "links": [
+          {
+            "label": "Cài đặt tài khoản",
+            "href": "/settings?section=account"
+          }
+        ]
+      },
+      {
+        "id": "rights",
+        "title": "Quyền của bạn về bảo vệ dữ liệu",
+        "paragraphs": [
+          "Nếu GDPR áp dụng, bạn có thể yêu cầu truy cập và nhận bản sao dữ liệu cá nhân, chỉnh sửa dữ liệu không chính xác, và trong các trường hợp luật quy định, yêu cầu xóa, hạn chế xử lý hoặc chuyển dữ liệu. Bạn có thể phản đối việc xử lý dựa trên lợi ích chính đáng vì lý do liên quan đến hoàn cảnh của mình. Nếu căn cứ xử lý là sự đồng ý, bạn có thể rút lại mà không ảnh hưởng đến tính hợp pháp của việc xử lý trước đó.",
+          "Bạn có thể khiếu nại tới cơ quan bảo vệ dữ liệu, đặc biệt tại nơi thường trú, nơi làm việc hoặc nơi xảy ra vi phạm bị cáo buộc. Tại Ba Lan, cơ quan này là Chủ tịch Văn phòng Bảo vệ Dữ liệu Cá nhân (UODO). Khi gửi yêu cầu về quyền riêng tư, đừng đưa mật khẩu, giấy tờ tùy thân hoặc nội dung tin nhắn riêng vào phiếu yêu cầu hay bài đăng công khai."
+        ],
+        "links": [
+          {
+            "label": "Cách khiếu nại tới UODO",
+            "href": "https://uodo.gov.pl/pl/493/155"
+          }
+        ]
+      }
+    ]
+  },
+  "fi": {
+    "title": "Tietosuojaseloste",
+    "lead": "Tämä luonnos kertoo, mitä tiedoillesi tapahtuu käyttäessäsi Incommonia. Se ei ole vielä palvelun ylläpitäjän voimassa oleva seloste. Rekisterinpitäjän henkilöllisyys ja yksityinen yhteydenottokanava, käsittelyperusteet, todelliset vastaanottajat, tietojen siirrot ja säilytysajat on vielä vahvistettava.",
+    "sections": [
+      {
+        "id": "account",
+        "title": "Mitä tilin luominen edellyttää?",
+        "paragraphs": [
+          "Sähköpostilla rekisteröityminen edellyttää näyttönimeä, yksilöllistä käyttäjätunnusta, sähköpostiosoitetta ja salasanaa. Ilman niitä lomake ei voi luoda tiliä. Esittelyteksti, profiilikuva, puhelinnumero, syntymäpäivä, sukupuoli ja sijainti ovat vapaaehtoisia. Niiden lisääminen voi helpottaa tunnistamistasi.",
+          "Kun kirjaudut sisään, Incommon luo istunnon. Kirjautumistietoihin voi sisältyä ajankohta, IP-osoite ja tietoja selaimesta tai laitteesta. Niiden avulla voidaan havaita poikkeavia kirjautumisia ja voit tarkastella istuntojasi. Jos valitset tuetun ulkoisen kirjautumispalvelun, Incommon saa myös tilitunnisteesi kyseisessä palvelussa sekä sen palauttamat tilitiedot."
+        ]
+      },
+      {
+        "id": "posting",
+        "title": "Kuka näkee julkaisusi ja profiilisi?",
+        "paragraphs": [
+          "Incommon tallentaa lähettämäsi sisällön, kuten julkaisut, vastaukset, kuvat ja videot, sekä valitsemasi yleisön. Myös muut voivat tuottaa sinua koskevia tietoja seuraamalla sinua, mainitsemalla sinut, vastaamalla, lähettämällä kutsun tai ilmoittamalla sisällöstä. Käyttäjätunnuksesi, profiilisi ja julkiset julkaisusi voivat näkyä hauissa, linkkien esikatseluissa tai sivustoilla, joilla joku jakaa linkin.",
+          "Tarkista yleisö ennen julkaisemista. Tiliasetuksissa voit rajoittaa joidenkin profiilikenttien näkyvyyttä, asettaa tilin yksityiseksi sekä hallita estoja ja mykistyksiä. Näkyvyyden muuttaminen tai julkaisun poistaminen ei peru kuvakaappauksia, ladattuja kopioita tai toisen palvelun tallentamaa esikatselua. Aiemmin jaettu julkinen mediatiedoston osoite voi edelleen toimia erillään julkaisusta."
+        ]
+      },
+      {
+        "id": "messages",
+        "title": "Viestit, ryhmät ja puhelut",
+        "paragraphs": [
+          "Uudet viestit tuetuissa tavallisissa henkilöiden välisissä yksityiskeskusteluissa on salattava päästä päähän. Ennen lähettämistä osallistujien on suoritettava tuettu käyttöönotto, annettava suostumus ja vahvistettava laitteensa. Tämä ei salaa jälkikäteen vanhoja, palvelimen luettavissa olevia viestejä. Viestien toimittamista varten palvelin käsittelee reititys- ja jäsenyystietoja sekä salattua sisältöä. Vaatimus ei koske julkisia kanavia, bottien postilaatikoita, tiloihin tai projekteihin liittyviä keskusteluja eikä puheluita. Vastaanottajat voivat säilyttää omat kopionsa. Ylläpitäjän on tarkistettava käytössä olevat asetukset ennen kuin suojauksista annetaan vahvistus voimassa olevassa selosteessa.",
+          "Voit valita, kuka saa lähettää viestejä, soittaa tai kutsua sinut ryhmiin, ja näytetäänkö aktiivisuutesi tai lukukuittaukset. Puheluissa yhteyden käsittelevät osallistujien laitteet ja mahdolliset määritetyt puhelu- tai välityspalvelut. Ääni, video tai näytön sisältö jaetaan, kun otat kyseisen toiminnon käyttöön."
+        ]
+      },
+      {
+        "id": "discovery",
+        "title": "Miksi julkaisu näkyy syötteessäsi?",
+        "paragraphs": [
+          "Suosituksissa huomioidaan esimerkiksi seuraamasi kirjoittajat ja tunnisteet, valitsemasi kiinnostuksenkohteet, julkaisun ikä sekä tykkäykset ja uudelleenjaot. Vain näkyvyys- ja turvallisuustarkistukset läpäisseet julkaisut järjestetään. Yksityisviestien tekstiä tai yksityisiä kirjanmerkkejä ei käytetä tämän syötteen järjestämiseen. Valitse Uusimmat, jos haluat aikajärjestyksen."
+        ],
+        "links": [
+          {
+            "label": "Miten syöte toimii",
+            "href": "/docs/ranking"
+          }
+        ]
+      },
+      {
+        "id": "operation",
+        "title": "Turvallisuus, ilmoitukset ja palvelun toiminta",
+        "paragraphs": [
+          "Kun joku ilmoittaa sisällöstä tai hakee muutosta päätökseen, Incommon tallentaa kyseisen tilin tai sisällön, syyn ja käsittelyn tuloksen. Valtuutettu henkilöstö voi tarkastaa ilmoituksia, ja ylläpitotoimista voi syntyä tarkastuslokeja. Kirjautumisrajoitukset ja tekniset lokit tukevat palvelun toimintaa ja virheiden sekä väärinkäytösten selvittämistä. Hallintapaneelissa voidaan laskea yhteen toiminnan määriä julkaisuista, viesteistä ja kirjautumisista. Valinnaisten selaimen suorituskykyraporttien poistaminen käytöstä ei poista näitä palvelintoimintoja."
+        ]
+      },
+      {
+        "id": "recipients",
+        "title": "Mitä tietoja muille palveluille välitetään?",
+        "paragraphs": [
+          "Palvelu tarvitsee ylläpitoinfrastruktuurin, tietokannan ja tallennustilaa ladatuille tiedostoille. Asennuksesta riippuen sähköpostipalvelu saa tiliviestin vastaanottajan osoitteen ja viestin sisällön, ja selaimen push-palvelu toimittaa ilmoitukset, jos otat ne käyttöön. Valinnaisia liitäntöjä ei välttämättä ole asennettu, tai ne voivat toimia ylläpitäjän omassa ympäristössä. Niiden sisältyminen ohjelmistoon ei kerro, mitä toimittajia sivusto käyttää tai missä maissa ne käsittelevät tietoja.",
+          "GIF-haku voi lähettää hakusanat määritettyyn GIF-palveluun. Käännöspyyntö voi lähettää julkaisun tekstin ja kohdekielen käännöspalveluun, vaikka julkaisu ei olisi julkinen. Jos vuotaneiden salasanojen tarkistus on käytössä, palvelin lähettää Have I Been Pwned -palveluun lyhyen osan tiivisteen alusta, ei salasanaa tai koko tiivistettä.",
+          "Jos valtuutat bottisovelluksen, tarkista suostumusnäkymän käyttöoikeudet. Oikeuksien peruuttaminen lopettaa tulevan valtuutetun käytön, mutta ei poista jo luovutettuja tietoja. Muualla ylläpidetyn pelin avaaminen siirtää sinut toisen ylläpitäjän sivustolle, jolla sovelletaan sen tietosuojatietoja."
+        ]
+      },
+      {
+        "id": "storage",
+        "title": "Evästeet ja laitteesi",
+        "paragraphs": [
+          "Incommon pitää sinut kirjautuneena evästeillä ja käyttää selaimen tallennustilaa muun muassa asetuksiin, luonnoksiin ja offline-tiedostoihin. Evästeasetuksissa voit tarkastella valinnaisia suorituskykyraportteja erillään välttämättömistä toiminnoista. Raportoinnista kieltäytyminen ei estä tilin käyttöä. Myöhempi muutos ei peru jo lähetettyjä raportteja."
+        ],
+        "links": [
+          {
+            "label": "Evästeasetukset",
+            "href": "/cookies"
+          }
+        ]
+      },
+      {
+        "id": "retention",
+        "title": "Tietojen vienti, tilin sulkeminen väliaikaisesti ja poistaminen",
+        "paragraphs": [
+          "Tiliasetuksista voit pyytää tietojen vientiä JSON-muodossa. Arkistossa kerrotaan, mitkä tietoluokat sisältyivät vientiin, mitä ei ollut saatavilla ja mitä rajattiin koon perusteella. Salasanoja tai salaisia tunnuksia ei sisällytetä. Tilin käytöstäpoisto voidaan perua eikä se poista tiliä. Jos haluat sulkea tilin pysyvästi, pyydä poistamista.",
+          "Sovellus näyttää suunnitellun päivän poistopyynnön yhteydessä. Voit perua pyynnön 30 päivän harkinta-aikana. Sen jälkeen taustatehtävä voi poistaa tilin. Tämä ei takaa, että kaikki tietokantarivit, tiedostot, lokit, varmuuskopiot tai ulkopuolisten kopiot poistuvat 30. päivänä. Asetuksista tehty lataus ei korvaa lakisääteistä oikeuttasi pyytää pääsyä tietoihin."
+        ],
+        "links": [
+          {
+            "label": "Tiliasetukset",
+            "href": "/settings?section=account"
+          }
+        ]
+      },
+      {
+        "id": "rights",
+        "title": "Tietosuojaoikeutesi",
+        "paragraphs": [
+          "Jos yleistä tietosuoja-asetusta sovelletaan, voit pyytää pääsyä henkilötietoihisi, jäljennöstä niistä, virheellisten tietojen oikaisua ja laissa säädetyissä tilanteissa tietojen poistamista, käsittelyn rajoittamista tai tietojen siirtoa. Voit omaan tilanteeseesi liittyvistä syistä vastustaa oikeutettuun etuun perustuvaa käsittelyä. Jos käsittely perustuu suostumukseen, voit peruuttaa sen ilman, että aiemman käsittelyn lainmukaisuus muuttuu.",
+          "Voit tehdä valituksen tietosuojaviranomaiselle, erityisesti tavanomaisessa asuin- tai työskentelypaikassasi tai väitetyn rikkomuksen tapahtumapaikassa. Puolassa viranomainen on henkilötietojen suojasta vastaavan viraston johtaja (UODO). Älä julkaise salasanoja, henkilöllisyystodistuksia tai yksityisviestien sisältöä julkisessa tukipyynnössä tai julkaisussa tietosuojapyynnön tekemiseksi."
+        ],
+        "links": [
+          {
+            "label": "Valituksen tekeminen UODOlle",
+            "href": "https://uodo.gov.pl/pl/493/155"
+          }
+        ]
+      }
+    ]
+  },
+  "hu": {
+    "title": "Adatkezelési tájékoztató",
+    "lead": "Ez a tervezet ismerteti, mi történik az adataiddal az Incommon használatakor. Még nem az üzemeltető hatályos tájékoztatója. Meg kell erősíteni az adatkezelő kilétét és nem nyilvános elérhetőségét, a jogalapokat, a tényleges címzetteket, az adattovábbításokat és a megőrzési időket.",
+    "sections": [
+      {
+        "id": "account",
+        "title": "Mi szükséges a fiókhoz?",
+        "paragraphs": [
+          "Az e-mailes regisztrációhoz megjelenített név, egyedi felhasználónév, e-mail-cím és jelszó kell. Ezek nélkül az űrlap nem hoz létre fiókot. A bemutatkozás, profilkép, telefonszám, születésnap, nem és tartózkodási hely megadása választható. Ezek az adatok megkönnyíthetik másoknak az azonosításodat.",
+          "Bejelentkezéskor az Incommon munkamenetet hoz létre. A bejelentkezési napló az időpontot, az IP-címet és a böngésző vagy az eszköz adatait tartalmazhatja. Ez segít felismerni a szokatlan belépéseket, és lehetővé teszi a munkamenetek áttekintését. Ha támogatott külső bejelentkezési szolgáltatót választasz, az Incommon megkapja az ottani fiókazonosítódat és a szolgáltató által visszaadott fiókadatokat is."
+        ]
+      },
+      {
+        "id": "posting",
+        "title": "Ki láthatja a profilodat és a bejegyzéseidet?",
+        "paragraphs": [
+          "Az Incommon tárolja a beküldött tartalmat, például a bejegyzéseket, válaszokat, fényképeket és videókat, valamint a kiválasztott közönséget. Mások is létrehoznak rólad adatokat, amikor követnek, megemlítenek, válaszolnak, meghívnak vagy tartalmat jelentenek. Felhasználóneved, profilod és nyilvános bejegyzéseid megjelenhetnek keresésekben, hivatkozás-előnézetekben és olyan oldalakon, ahol valaki hivatkozást oszt meg.",
+          "Közzététel előtt ellenőrizd a közönséget. A fiókbeállításokban korlátozhatod egyes profilmezők láthatóságát, priváttá teheted a fiókot, és kezelheted a tiltásokat és némításokat. A láthatóság módosítása vagy a törlés nem vonja vissza a képernyőképeket, letöltött másolatokat és más szolgáltatások által mentett előnézeteket. Egy korábban megosztott nyilvános médiafájl címe a bejegyzéstől függetlenül is elérhető maradhat."
+        ]
+      },
+      {
+        "id": "messages",
+        "title": "Üzenetek, csoportok és hívások",
+        "paragraphs": [
+          "A támogatott, emberek közötti szokásos privát beszélgetésekben az új üzenetekhez kötelező a végpontok közötti titkosítás. Küldés előtt a résztvevőknek el kell végezniük a támogatott beállítást, hozzá kell járulniuk és hitelesíteniük kell eszközüket. Ez nem titkosítja visszamenőleg a szerver által olvasható régi előzményeket. A kézbesítéshez a szerver útválasztási és tagsági metaadatokat, valamint titkosított tartalmat kezel. A követelmény nem vonatkozik a nyilvános csatornákra, a botok postaládáira, a terekhez vagy projektekhez tartozó beszélgetésekre és a hívásokra. A címzettek saját másolatokat tarthatnak meg. Az üzemeltetőnek a hatályos tájékoztatóban szereplő védelem megerősítése előtt ellenőriznie kell az éles beállításokat.",
+          "Beállíthatod, ki írhat, hívhat vagy hívhat meg csoportba, illetve megjelenjen-e az aktivitásod vagy az olvasási visszajelzés. Híváskor a kapcsolatot a résztvevők eszközei és az esetleg beállított hívás- vagy továbbítószolgáltatások kezelik. Hangot, videót vagy képernyőt akkor osztasz meg, amikor bekapcsolod az adott funkciót."
+        ]
+      },
+      {
+        "id": "discovery",
+        "title": "Miért jelenik meg egy bejegyzés a hírfolyamban?",
+        "paragraphs": [
+          "Az ajánlások figyelembe veszik például a követett szerzőket és címkéket, a megadott érdeklődési köröket, a bejegyzés korát, a kedveléseket és az újramegosztásokat. Csak a láthatósági és biztonsági ellenőrzésen átment bejegyzéseket rendezik. A privát üzenetek szövege és a privát könyvjelzők nem részei ennek a rangsornak. Időrendi sorrendhez válaszd a Legújabb nézetet."
+        ],
+        "links": [
+          {
+            "label": "A hírfolyam működése",
+            "href": "/docs/ranking"
+          }
+        ]
+      },
+      {
+        "id": "operation",
+        "title": "Biztonság, bejelentések és működés",
+        "paragraphs": [
+          "Tartalom bejelentésekor vagy döntés elleni fellebbezéskor az Incommon rögzíti az érintett fiókot vagy tartalmat, az indokot és a felülvizsgálat eredményét. A bejelentéseket jogosult munkatársak kezelhetik; az adminisztratív műveletekről ellenőrzési napló készülhet. A belépési korlátozások és technikai naplók a működést, valamint a hibák és visszaélések kivizsgálását segítik. Az adminisztrációs felület bejegyzésekből, üzenetekből és belépésekből összesített aktivitási adatokat számíthat. A böngésző választható teljesítményjelentéseinek kikapcsolása ezeket a szerverfunkciókat nem kapcsolja ki."
+        ]
+      },
+      {
+        "id": "recipients",
+        "title": "Mit kapnak más szolgáltatások?",
+        "paragraphs": [
+          "A működéshez tárhely, adatbázis és a feltöltésekhez fájltárolás szükséges. A telepítéstől függően az e-mail-szolgáltató megkapja a fiókkal kapcsolatos levelek címét és tartalmát, a böngészős értesítési szolgáltatás pedig kézbesíti az értesítéseket, ha bekapcsolod őket. A választható integrációk hiányozhatnak vagy saját szerveren futhatnak. Jelenlétük a szoftverben nem igazolja, mely szolgáltatókat használja az oldal és mely országokban kezelik az adatokat.",
+          "GIF keresésekor a keresőszavak a beállított GIF-szolgáltatóhoz kerülhetnek. Fordítás kérésekor a bejegyzés szövege és a célnyelv akkor is eljuthat a fordítószolgáltatóhoz, ha a bejegyzés nem nyilvános. Ha a kiszivárgott jelszavak ellenőrzése aktív, a szerver csak a hashérték rövid előtagját küldi el a Have I Been Pwned szolgáltatásnak, nem a jelszót vagy a teljes hashértéket.",
+          "Botalkalmazás engedélyezésekor nézd át a hozzájárulási képernyőn a jogosultságokat. A hozzáférés visszavonása leállítja a jövőbeli engedélyezett használatot, de nem törli a már átvett adatokat. Egy külső szolgáltatónál futó játék más üzemeltető oldalára visz, ahol annak adatkezelési tájékoztatója érvényes."
+        ]
+      },
+      {
+        "id": "storage",
+        "title": "Sütik és az eszközöd",
+        "paragraphs": [
+          "Az Incommon sütikkel tart bejelentkezve, és a böngésző tárhelyét használja például a beállítások, piszkozatok és offline fájlok mentésére. A sütibeállításokban a választható teljesítményjelentések az alapvető funkcióktól elkülönítve tekinthetők át. Elutasításuk nem akadályozza a fiók használatát. Egy későbbi változtatás nem vonja vissza az elküldött jelentéseket."
+        ],
+        "links": [
+          {
+            "label": "Sütibeállítások",
+            "href": "/cookies"
+          }
+        ]
+      },
+      {
+        "id": "retention",
+        "title": "Exportálás, inaktiválás és törlés",
+        "paragraphs": [
+          "A fiókbeállításokban JSON-exportot kérhetsz. Az archívum jelzi a belefoglalt, nem elérhető és méretkorlátos kategóriákat. Nem tartalmaz jelszavakat vagy titkos tokeneket. Az inaktiválás visszavonható és nem törli a fiókot. Végleges bezáráshoz kérj törlést.",
+          "Törlési kéréskor az alkalmazás mutatja a tervezett dátumot. A 30 napos türelmi idő alatt visszavonhatod a kérést. Ezután egy háttérfolyamat törölheti a fiókot. Ez nem garancia arra, hogy minden adatbázisrekord, fájl, napló, biztonsági mentés vagy harmadik félnél lévő másolat eltűnik a 30. napon. A beállításokból letöltött fájl nem helyettesíti a törvényes hozzáférési jogodat."
+        ],
+        "links": [
+          {
+            "label": "Fiókbeállítások",
+            "href": "/settings?section=account"
+          }
+        ]
+      },
+      {
+        "id": "rights",
+        "title": "Adatvédelmi jogaid",
+        "paragraphs": [
+          "Ha a GDPR alkalmazandó, kérhetsz hozzáférést személyes adataidhoz és másolatot róluk, pontatlan adatok helyesbítését, továbbá törvényben meghatározott esetekben törlést, korlátozást vagy adathordozhatóságot. Saját helyzeteddel összefüggő okból tiltakozhatsz a jogos érdeken alapuló kezelés ellen. A hozzájárulás visszavonása nem érinti az azt megelőző adatkezelés jogszerűségét.",
+          "Panaszt tehetsz az adatvédelmi hatóságnál, különösen szokásos tartózkodási helyeden, munkahelyeden vagy a feltételezett jogsértés helyén. Lengyelországban az illetékes hatóság a Személyes Adatok Védelméért Felelős Hivatal (UODO) elnöke. Adatvédelmi kéréshez nyilvános hibajegyben vagy bejegyzésben ne tegyél közzé jelszavakat, személyazonosító okmányokat vagy privát üzenetek tartalmát."
+        ],
+        "links": [
+          {
+            "label": "Panasz benyújtása az UODO-hoz",
+            "href": "https://uodo.gov.pl/pl/493/155"
+          }
+        ]
+      }
+    ]
+  },
+  "ja": {
+    "title": "プライバシーポリシー",
+    "lead": "この案では、Incommonを利用するときに、あなたのデータがどのように扱われるかを説明します。運営者による正式なプライバシー通知としてはまだ発効していません。データ管理者の名称と非公開で連絡できる窓口、処理の法的根拠、実際の提供先、データ移転の有無と内容、保存期間は、今後確認が必要です。",
+    "sections": [
+      {
+        "id": "account",
+        "title": "アカウントの作成に必要な情報",
+        "paragraphs": [
+          "メールアドレスでの登録には、表示名、他の人と重複しないユーザー名、メールアドレス、パスワードが必要です。これらがそろわないと、メール登録フォームからアカウントを作成できません。自己紹介、アバター、電話番号、誕生日、性別、所在地の入力は任意です。これらの情報を追加すると、他の人があなたを特定しやすくなる場合があります。",
+          "ログインすると、Incommonはセッションを作成します。ログイン記録には、日時、IPアドレス、ブラウザーや端末に関する情報が含まれる場合があります。これは、心当たりのないログインの検出や、自分のセッションの確認に役立ちます。対応する外部サービスでのログインを選ぶと、Incommonはそのサービスでのアカウント識別子と、サービスから返されるアカウント情報も受け取ります。"
+        ]
+      },
+      {
+        "id": "posting",
+        "title": "投稿やプロフィールを見られる人",
+        "paragraphs": [
+          "Incommonは、あなたが送信した投稿、返信、写真、動画などのコンテンツと、選択した公開範囲を保存します。他の人があなたをフォローまたはメンションしたり、返信や招待を送ったり、コンテンツを通報したりすることでも、あなたに関するデータが作成されます。ユーザー名、プロフィール、公開投稿は、検索結果やリンクのプレビュー、リンクが共有された外部サイトに表示されることがあります。",
+          "投稿する前に、公開範囲を確認してください。アカウント設定では、プロフィールの一部項目の公開範囲を制限したり、アカウントを非公開にしたり、ブロックやミュートを管理したりできます。公開範囲を変更したり投稿を削除したりしても、スクリーンショット、ダウンロード済みのコピー、他のサービスが保存したプレビューを取り戻すことはできません。以前共有された公開メディアのURLは、投稿とは別に引き続きアクセスできる場合があります。"
+        ]
+      },
+      {
+        "id": "messages",
+        "title": "メッセージ、グループ、通話",
+        "paragraphs": [
+          "対応する通常の個人間の非公開チャットでは、新しいメッセージにエンドツーエンド暗号化が必須です。送信前に参加者は所定の設定を済ませ、同意し、端末を検証する必要があります。サーバーで読み取れた過去の履歴がさかのぼって暗号化されることはありません。配信のため、サーバーは経路と参加者に関するメタデータおよび暗号化された内容を処理します。この要件の対象に、公開チャンネル、ボットの受信箱、スペースやプロジェクト内の会話、通話は含まれません。受信者は自分のコピーを保存できます。運営者は、有効な通知で保護措置について明言する前に、本番環境の設定を確認する必要があります。",
+          "誰があなたにメッセージや電話、グループへの招待を送れるか、また、アクティビティや既読通知を表示するかどうかを変更できます。通話に参加すると、参加端末と、設定されている場合は通話サービスや中継サービスが接続を処理します。音声、映像、画面の内容は、それぞれの機能をオンにしたときに共有されます。"
+        ]
+      },
+      {
+        "id": "discovery",
+        "title": "その投稿がフィードに表示される理由",
+        "paragraphs": [
+          "「おすすめ」は、フォローしている投稿者やタグ、選択した興味・関心、投稿からの経過時間、「いいね」や再投稿の数といった情報を使い、公開範囲と安全性のチェックを通過した投稿を並べ替えます。このフィードの表示順を決めるために、プライベートメッセージの本文や非公開のブックマークを使うことはありません。時系列で見るには「最新」を選んでください。"
+        ],
+        "links": [
+          {
+            "label": "フィードの仕組み",
+            "href": "/docs/ranking"
+          }
+        ]
+      },
+      {
+        "id": "operation",
+        "title": "安全対策、通報、サービスの運営",
+        "paragraphs": [
+          "コンテンツの通報や判断に対する異議申し立てがあると、Incommonは対象のアカウントまたはコンテンツ、理由、審査結果を記録します。必要な権限を持つ担当者が通報を確認できます。管理操作は監査記録に残ることがあります。ログイン制限と技術ログは、サービスの運営やエラー・不正利用の調査に役立ちます。管理画面では投稿、メッセージ、ログインから活動件数を集計できます。任意のブラウザーパフォーマンス報告をオフにしても、これらのサーバー機能は停止しません。"
+        ]
+      },
+      {
+        "id": "recipients",
+        "title": "他のサービスに送られる情報",
+        "paragraphs": [
+          "サービスの提供にはホスティング環境とデータベースを、アップロードにはファイルストレージを使用します。導入環境によっては、メール配信事業者がアカウント関連メールの宛先と本文を受け取ります。通知を有効にした場合は、ブラウザーのプッシュ通知サービスが通知を配信します。任意の連携機能は、使用していない場合や自前で運用している場合もあります。ソフトウェアに連携機能があるだけでは、このサイトが実際にどの事業者を利用しているか、どの国でデータが処理されるかは分かりません。",
+          "たとえば、GIFを検索すると、設定されているGIFサービスに検索語が送られる場合があります。投稿の翻訳をリクエストすると、非公開の投稿であっても、本文と翻訳先の言語が翻訳サービスに送られる場合があります。流出パスワードのチェックが有効な場合、サーバーがHave I Been Pwnedに送信するのは、パスワードのハッシュ値の先頭の短い部分だけです。パスワードそのものやハッシュ値全体は送りません。",
+          "ボットアプリを認可する場合は、同意画面でアクセス権限を確認してください。認可を取り消すと、その権限を使った今後のアクセスは停止しますが、アプリがすでに受け取ったデータは削除されません。外部でホストされているゲームを開くと、別の運営者のウェブサイトに移動し、その運営者のプライバシーに関する案内が適用されます。"
+        ]
+      },
+      {
+        "id": "storage",
+        "title": "Cookieとお使いの端末",
+        "paragraphs": [
+          "Incommonは、ログイン状態を保つためにCookieを、設定、下書き、オフラインファイルなどの機能にブラウザーストレージを使用します。「Cookie設定」で、必須機能とは別に、任意のパフォーマンス報告の設定を確認できます。報告を拒否しても、アカウントは利用できます。後で設定を変更しても、送信済みの報告は取り消せません。"
+        ],
+        "links": [
+          {
+            "label": "Cookie設定",
+            "href": "/cookies"
+          }
+        ]
+      },
+      {
+        "id": "retention",
+        "title": "データのエクスポート、利用停止、削除",
+        "paragraphs": [
+          "アカウント設定から、JSON形式でのエクスポートをリクエストできます。アーカイブには、含まれるデータの種類、取得できなかった種類、サイズが制限された種類が示されます。パスワードや秘密のトークンは含まれません。利用停止は取り消すことができ、アカウントは削除されません。アカウントを完全に閉じたい場合は、利用停止ではなく削除をリクエストしてください。",
+          "削除をリクエストすると、アプリに削除予定日が表示されます。30日間の猶予期間中はリクエストを取り消せます。その期間が過ぎると、バックグラウンド処理でアカウントが削除される場合があります。30日目に、データベースの全記録、ファイル、ログ、バックアップ、第三者のコピーが消えることを保証するものではありません。設定からのダウンロードは、自分の個人データへのアクセスを求める法律上の権利に代わるものではありません。"
+        ],
+        "links": [
+          {
+            "label": "アカウント設定",
+            "href": "/settings?section=account"
+          }
+        ]
+      },
+      {
+        "id": "rights",
+        "title": "個人データの保護に関する権利",
+        "paragraphs": [
+          "GDPR（EU一般データ保護規則）が適用される場合、自分の個人データへのアクセスとその写しの提供、不正確なデータの訂正を求めることができます。法律で定められた状況では、消去、処理の制限、データポータビリティを求めることもできます。正当な利益に基づく処理に対しては、ご自身の状況に関連する理由で異議を申し立てることができます。処理が同意に基づいている場合、同意は撤回できますが、撤回前の処理の適法性には影響しません。",
+          "データ保護の監督機関に苦情を申し立てることができます。特に、普段住んでいる場所、働いている場所、または違反があったとされる場所の監督機関に申し立てることができます。ポーランドの監督機関は個人データ保護庁（UODO）の長官です。プライバシーに関する請求のために、公開の課題管理ページや投稿に、パスワード、本人確認書類、プライベートメッセージの内容を載せないでください。"
+        ],
+        "links": [
+          {
+            "label": "UODOへの苦情の申し立て方法",
+            "href": "https://uodo.gov.pl/pl/493/155"
+          }
+        ]
+      }
+    ]
+  },
+  "ko": {
+    "title": "개인정보 처리방침",
+    "lead": "이 초안은 Incommon을 이용할 때 회원님의 정보가 어떻게 처리되는지 설명합니다. 운영자가 시행하는 정식 개인정보 처리방침은 아직 아닙니다. 개인정보처리자의 신원과 비공개 문의처, 처리의 법적 근거, 실제 정보 수령자, 정보 이전 내역 및 보유 기간은 추가 확인이 필요합니다.",
+    "sections": [
+      {
+        "id": "account",
+        "title": "계정을 만드는 데 필요한 정보",
+        "paragraphs": [
+          "이메일로 가입하려면 표시 이름, 다른 사람과 중복되지 않는 사용자 이름, 이메일 주소, 비밀번호가 필요합니다. 이 정보가 없으면 이메일 가입 양식으로 계정을 만들 수 없습니다. 자기소개, 아바타, 전화번호, 생일, 성별, 위치는 선택 사항입니다. 이 정보를 추가하면 다른 사람이 회원님을 더 쉽게 알아볼 수 있습니다.",
+          "로그인하면 Incommon이 세션을 만듭니다. 로그인 기록에는 로그인 시각, IP 주소, 브라우저 또는 기기 정보가 포함될 수 있습니다. 이 정보는 평소와 다른 로그인을 감지하고 회원님이 자신의 세션을 확인하는 데 쓰입니다. 지원되는 외부 서비스로 로그인하면 Incommon은 해당 서비스의 계정 식별자와 그 서비스가 전달하는 계정 정보도 받습니다."
+        ]
+      },
+      {
+        "id": "posting",
+        "title": "내 게시물과 프로필을 볼 수 있는 사람",
+        "paragraphs": [
+          "Incommon은 회원님이 제출한 게시물, 답글, 사진, 동영상 등의 콘텐츠와 회원님이 선택한 공개 범위를 저장합니다. 다른 사람이 회원님을 팔로우하거나 언급할 때, 답글이나 초대를 보내거나 콘텐츠를 신고할 때도 회원님에 관한 정보가 생길 수 있습니다. 사용자 이름, 프로필, 공개 게시물이 검색 결과, 링크 미리보기 또는 다른 사람이 링크를 공유한 사이트에 표시될 수 있습니다.",
+          "게시하기 전에 공개 범위를 확인하세요. 계정 설정에서 일부 프로필 항목의 공개 범위를 제한하고, 계정을 비공개로 전환하고, 차단 및 숨기기를 관리할 수 있습니다. 공개 범위를 바꾸거나 게시물을 삭제해도 스크린샷, 이미 다운로드한 사본, 다른 서비스가 저장한 미리보기는 회수할 수 없습니다. 이전에 공유된 공개 미디어 URL은 게시물과 별개로 계속 열릴 수 있습니다."
+        ]
+      },
+      {
+        "id": "messages",
+        "title": "메시지, 그룹 및 통화",
+        "paragraphs": [
+          "사람 간의 일반 비공개 대화 중 지원 대상인 대화에서 새 메시지는 종단 간 암호화해야 합니다. 보내기 전에 참여자는 지원되는 설정 절차를 마치고 동의한 뒤 기기를 검증해야 합니다. 이 절차가 서버에서 읽을 수 있었던 과거 기록까지 소급해 암호화하지는 않습니다. 서버는 전달을 위해 라우팅 및 대화 참여에 관한 메타데이터와 암호화된 내용을 처리합니다. 공개 채널, 봇 받은편지함, 스페이스·프로젝트 대화 및 통화에는 이 요건이 적용되지 않습니다. 수신자는 자신의 사본을 보관할 수 있습니다. 운영자는 효력이 있는 고지에서 보호 조치를 확인하기 전에 실제 운영 설정을 점검해야 합니다.",
+          "메시지를 보내거나 전화를 걸거나 그룹에 초대할 수 있는 사람을 정하고, 활동 상태와 읽음 확인을 표시할지도 설정할 수 있습니다. 통화에 참여하면 참여 기기와 설정된 통화 또는 중계 서비스가 연결을 처리합니다. 음성, 영상, 화면 내용은 각각 해당 기능을 켰을 때 공유됩니다."
+        ]
+      },
+      {
+        "id": "discovery",
+        "title": "피드에 게시물이 표시되는 이유",
+        "paragraphs": [
+          "‘추천’은 팔로우하는 작성자와 태그, 선택한 관심사, 게시 후 경과 시간, 좋아요와 재게시 수 등의 정보를 바탕으로 공개 범위 및 안전성 검사를 통과한 게시물의 순서를 정합니다. 비공개 메시지의 본문과 비공개 북마크는 이 피드의 순위를 정하는 데 사용하지 않습니다. 시간순으로 보려면 ‘최신’을 선택하세요."
+        ],
+        "links": [
+          {
+            "label": "피드의 작동 방식",
+            "href": "/docs/ranking"
+          }
+        ]
+      },
+      {
+        "id": "operation",
+        "title": "안전, 신고 및 서비스 운영",
+        "paragraphs": [
+          "누군가 콘텐츠를 신고하거나 결정에 이의를 제기하면 Incommon은 관련 계정 또는 콘텐츠, 사유, 검토 결과를 기록합니다. 해당 권한이 있는 담당자가 신고를 검토할 수 있으며, 관리 작업에 대한 감사 기록이 생성될 수 있습니다. 로그인 제한과 기술 로그는 서비스 운영이나 오류 및 악용 사례 조사에 쓰입니다. 관리자 대시보드는 게시물, 메시지, 로그인 내역으로 활동 건수를 집계할 수 있습니다. 선택 사항인 브라우저 성능 보고를 꺼도 이러한 서버 기능은 중지되지 않습니다."
+        ]
+      },
+      {
+        "id": "recipients",
+        "title": "다른 서비스로 전달되는 정보",
+        "paragraphs": [
+          "서비스를 제공하기 위해 호스팅 환경과 데이터베이스를 사용하며 업로드에는 파일 저장소를 사용합니다. 설치 환경에 따라 이메일 발송 업체가 계정 관련 이메일의 수신 주소와 내용을 받으며, 알림을 켜면 브라우저 푸시 서비스가 알림을 전달합니다. 선택적 연동 기능은 설치되어 있지 않거나 자체 호스팅 방식으로 운영될 수 있습니다. 소프트웨어에 연동 기능이 있다고 해서 이 사이트가 실제 사용하는 업체나 해당 업체가 정보를 처리하는 국가를 알 수 있는 것은 아닙니다.",
+          "예를 들어 GIF를 검색하면 설정된 GIF 서비스로 검색어가 전송될 수 있습니다. 번역을 요청하면 비공개 게시물이라도 본문과 번역할 언어가 번역 서비스에 전송될 수 있습니다. 유출된 비밀번호 확인 기능이 켜져 있으면 서버는 해시값 앞부분의 짧은 문자열만 Have I Been Pwned에 보냅니다. 비밀번호나 해시값 전체는 보내지 않습니다.",
+          "봇 앱에 권한을 부여할 때는 동의 화면에서 요청 권한을 확인하세요. 권한을 철회하면 이후 그 권한을 이용한 접근은 중단되지만, 앱이 이미 받은 정보는 삭제되지 않습니다. 외부에서 호스팅되는 게임을 열면 다른 운영자의 웹사이트로 이동하며, 해당 운영자의 개인정보 관련 안내가 적용됩니다."
+        ]
+      },
+      {
+        "id": "storage",
+        "title": "쿠키와 회원님의 기기",
+        "paragraphs": [
+          "Incommon은 로그인 상태를 유지하기 위해 쿠키를 사용하고, 환경설정, 초안, 오프라인 파일 등의 기능에는 브라우저 저장소를 사용합니다. ‘쿠키 설정’에서 선택 사항인 성능 보고를 필수 기능과 별도로 확인할 수 있습니다. 선택적 보고를 거부해도 계정은 이용할 수 있습니다. 나중에 설정을 바꾸더라도 이미 전송한 보고서는 회수할 수 없습니다."
+        ],
+        "links": [
+          {
+            "label": "쿠키 설정",
+            "href": "/cookies"
+          }
+        ]
+      },
+      {
+        "id": "retention",
+        "title": "데이터 내보내기, 계정 비활성화 및 삭제",
+        "paragraphs": [
+          "계정 설정에서 JSON 형식으로 데이터 내보내기를 요청할 수 있습니다. 내보낸 파일에는 어떤 종류의 데이터가 포함되었는지, 어떤 종류를 제공할 수 없었는지 또는 어느 항목의 크기가 제한되었는지 표시됩니다. 비밀번호와 비밀 토큰은 포함되지 않습니다. 비활성화는 되돌릴 수 있으며 계정이 삭제되지는 않습니다. 계정을 영구적으로 닫으려면 비활성화 대신 삭제를 요청하세요.",
+          "삭제를 요청하면 앱에 삭제 예정일이 표시됩니다. 30일의 유예 기간에는 요청을 취소할 수 있습니다. 기간이 지나면 백그라운드 작업을 통해 계정이 삭제될 수 있습니다. 그렇다고 30일째에 모든 데이터베이스 기록, 파일, 로그, 백업, 제3자가 보유한 사본이 없어진다는 의미는 아닙니다. 설정에서 데이터를 다운로드하는 기능은 개인정보 열람을 청구할 법적 권리를 대신하지 않습니다."
+        ],
+        "links": [
+          {
+            "label": "계정 설정",
+            "href": "/settings?section=account"
+          }
+        ]
+      },
+      {
+        "id": "rights",
+        "title": "개인정보 보호에 관한 권리",
+        "paragraphs": [
+          "EU 일반개인정보보호법(GDPR)이 적용되는 경우, 본인의 개인정보 열람과 사본 제공, 부정확한 정보의 정정을 요청할 수 있습니다. 법에서 정한 경우에는 삭제, 처리 제한 또는 데이터 이동도 요청할 수 있습니다. 정당한 이익을 근거로 한 처리에 대해서는 본인의 상황과 관련된 사유로 이의를 제기할 수 있습니다. 처리가 동의에 근거하는 경우 동의를 철회할 수 있으며, 철회 전 처리의 적법성에는 영향을 주지 않습니다.",
+          "개인정보 보호 감독기관에 민원을 제기할 수 있습니다. 특히 평소 거주하거나 일하는 곳 또는 침해가 있었다고 주장하는 곳의 감독기관에 제기할 수 있습니다. 폴란드의 감독기관은 개인정보보호청(UODO) 청장입니다. 개인정보 관련 요청을 하기 위해 공개 이슈나 게시물에 비밀번호, 신분증 또는 비공개 메시지 내용을 올리지 마세요."
+        ],
+        "links": [
+          {
+            "label": "UODO에 민원을 제기하는 방법",
+            "href": "https://uodo.gov.pl/pl/493/155"
+          }
+        ]
+      }
+    ]
+  },
+  "th": {
+    "title": "นโยบายความเป็นส่วนตัว",
+    "lead": "ร่างนี้อธิบายว่าเมื่อคุณใช้ Incommon ข้อมูลของคุณจะถูกจัดการอย่างไร ขณะนี้ร่างนี้ยังไม่มีผลเป็นประกาศของผู้ให้บริการ ยังต้องยืนยันว่าใครเป็นผู้ควบคุมข้อมูล จะติดต่อเป็นการส่วนตัวได้ทางใด ฐานทางกฎหมายในการประมวลผลคืออะไร ใครได้รับข้อมูลจริง มีการโอนข้อมูลอย่างไร และจะเก็บข้อมูลไว้นานเท่าใด",
+    "sections": [
+      {
+        "id": "account",
+        "title": "ข้อมูลที่ต้องใช้ในการสร้างบัญชี",
+        "paragraphs": [
+          "การสมัครด้วยอีเมลต้องใช้ชื่อที่แสดง ชื่อผู้ใช้ที่ไม่ซ้ำกับผู้อื่น ที่อยู่อีเมล และรหัสผ่าน หากไม่มีข้อมูลเหล่านี้ แบบฟอร์มสมัครด้วยอีเมลจะไม่สามารถสร้างบัญชีได้ คุณเลือกได้ว่าจะระบุประวัติย่อ รูปประจำตัว หมายเลขโทรศัพท์ วันเกิด เพศ หรือตำแหน่งที่ตั้งหรือไม่ การเพิ่มรายละเอียดเหล่านี้อาจทำให้ผู้อื่นระบุตัวคุณได้ง่ายขึ้น",
+          "เมื่อคุณเข้าสู่ระบบ Incommon จะสร้างเซสชัน บันทึกการเข้าสู่ระบบอาจมีเวลา ที่อยู่ IP และข้อมูลเกี่ยวกับเบราว์เซอร์หรืออุปกรณ์ของคุณ ข้อมูลเหล่านี้ช่วยตรวจจับการเข้าสู่ระบบที่ไม่คุ้นเคยและช่วยให้คุณตรวจสอบเซสชันของตนเองได้ หากเลือกเข้าสู่ระบบผ่านผู้ให้บริการภายนอกที่รองรับ Incommon จะได้รับตัวระบุบัญชีของคุณจากผู้ให้บริการนั้น รวมถึงรายละเอียดบัญชีที่ผู้ให้บริการส่งกลับมาด้วย"
+        ]
+      },
+      {
+        "id": "posting",
+        "title": "ใครเห็นโพสต์และโปรไฟล์ของคุณได้บ้าง",
+        "paragraphs": [
+          "Incommon จัดเก็บเนื้อหาที่คุณส่ง เช่น โพสต์ การตอบกลับ รูปภาพ และวิดีโอ รวมทั้งขอบเขตผู้ชมที่คุณเลือก การที่ผู้อื่นติดตาม กล่าวถึง หรือตอบกลับคุณ ส่งคำเชิญ หรือรายงานเนื้อหาก็อาจทำให้เกิดข้อมูลเกี่ยวกับคุณได้ ชื่อผู้ใช้ โปรไฟล์ และโพสต์สาธารณะของคุณอาจปรากฏในผลการค้นหา ตัวอย่างลิงก์ หรือเว็บไซต์ที่มีคนนำลิงก์ไปแชร์",
+          "ก่อนเผยแพร่ โปรดตรวจสอบว่าใครจะเห็นโพสต์ได้บ้าง ในการตั้งค่าบัญชี คุณสามารถจำกัดผู้ที่เห็นข้อมูลโปรไฟล์บางรายการ ตั้งบัญชีเป็นส่วนตัว และจัดการการบล็อกหรือปิดเสียงได้ การเปลี่ยนขอบเขตการมองเห็นหรือลบโพสต์ไม่สามารถเรียกคืนภาพหน้าจอ สำเนาที่ดาวน์โหลดไปแล้ว หรือตัวอย่างลิงก์ที่บริการอื่นบันทึกไว้ได้ URL สาธารณะของไฟล์สื่อที่เคยแชร์อาจยังเปิดได้โดยไม่ต้องผ่านโพสต์นั้น"
+        ]
+      },
+      {
+        "id": "messages",
+        "title": "ข้อความ กลุ่ม และการโทร",
+        "paragraphs": [
+          "ข้อความใหม่ในการสนทนาส่วนตัวตามปกติระหว่างบุคคลที่ระบบรองรับต้องเข้ารหัสแบบต้นทางถึงปลายทาง ก่อนส่ง ผู้เข้าร่วมต้องตั้งค่าตามขั้นตอนที่รองรับ ให้ความยินยอม และยืนยันอุปกรณ์ให้เรียบร้อย การดำเนินการนี้ไม่ได้เข้ารหัสประวัติเก่าที่เซิร์ฟเวอร์อ่านได้ย้อนหลัง เซิร์ฟเวอร์ประมวลผลข้อมูลกำกับเกี่ยวกับเส้นทางการส่งและสมาชิก รวมทั้งเนื้อหาที่เข้ารหัสแล้ว เพื่อจัดส่งข้อความ ข้อกำหนดนี้ไม่ครอบคลุมช่องสาธารณะ กล่องข้อความของบอต การสนทนาในพื้นที่หรือโครงการ และการโทร ผู้รับเก็บสำเนาของตนไว้ได้ ผู้ดำเนินการต้องตรวจสอบการตั้งค่าที่ใช้งานจริงก่อนยืนยันมาตรการคุ้มครองในประกาศที่มีผลบังคับใช้",
+          "คุณกำหนดได้ว่าใครมีสิทธิ์ส่งข้อความ โทร หรือเชิญคุณเข้ากลุ่ม และจะให้แสดงสถานะการใช้งานหรือสถานะการอ่านหรือไม่ เมื่อคุณเข้าร่วมการโทร อุปกรณ์ของผู้เข้าร่วมและบริการโทรหรือบริการถ่ายทอดสัญญาณที่ตั้งค่าไว้ (ถ้ามี) จะจัดการการเชื่อมต่อ เสียง ภาพวิดีโอ หรือเนื้อหาบนหน้าจอจะแชร์เมื่อคุณเปิดใช้ฟังก์ชันนั้น"
+        ]
+      },
+      {
+        "id": "discovery",
+        "title": "ทำไมฟีดจึงแสดงโพสต์นี้ให้คุณเห็น",
+        "paragraphs": [
+          "ฟีด “แนะนำ” ใช้ข้อมูล เช่น ผู้เขียนและแท็กที่คุณติดตาม ความสนใจที่คุณเลือก เวลาที่ผ่านไปนับจากเผยแพร่โพสต์ รวมถึงยอดถูกใจและยอดรีโพสต์ เพื่อเรียงโพสต์ที่ผ่านการตรวจสอบขอบเขตการมองเห็นและความปลอดภัยแล้ว เนื้อหาของข้อความส่วนตัวและบุ๊กมาร์กส่วนตัวไม่ใช่ปัจจัยในการจัดอันดับของฟีดนี้ เลือก “ล่าสุด” หากต้องการดูตามลำดับเวลา"
+        ],
+        "links": [
+          {
+            "label": "ฟีดทำงานอย่างไร",
+            "href": "/docs/ranking"
+          }
+        ]
+      },
+      {
+        "id": "operation",
+        "title": "ความปลอดภัย การรายงาน และการดำเนินงานของบริการ",
+        "paragraphs": [
+          "เมื่อมีผู้รายงานเนื้อหาหรืออุทธรณ์คำตัดสิน Incommon จะบันทึกบัญชีหรือเนื้อหาที่เกี่ยวข้อง เหตุผล และผลการพิจารณา เจ้าหน้าที่ที่ได้รับสิทธิ์สามารถตรวจสอบเรื่องที่รายงานได้ การดำเนินการของผู้ดูแลอาจก่อให้เกิดบันทึกสำหรับการตรวจสอบย้อนหลัง การจำกัดการเข้าสู่ระบบและบันทึกทางเทคนิคช่วยในการให้บริการและในการตรวจสอบข้อผิดพลาดหรือการใช้งานในทางที่ผิด แผงควบคุมของผู้ดูแลสามารถคำนวณยอดกิจกรรมจากโพสต์ ข้อความ และการเข้าสู่ระบบได้ การปิดรายงานประสิทธิภาพเบราว์เซอร์ซึ่งเป็นทางเลือกไม่ได้ปิดฟังก์ชันเหล่านี้บนเซิร์ฟเวอร์"
+        ]
+      },
+      {
+        "id": "recipients",
+        "title": "ข้อมูลใดถูกส่งไปยังบริการอื่น",
+        "paragraphs": [
+          "การให้บริการต้องใช้โฮสติ้งและฐานข้อมูล รวมถึงพื้นที่จัดเก็บไฟล์สำหรับการอัปโหลด ผู้ให้บริการจัดส่งอีเมลอาจได้รับที่อยู่ผู้รับและเนื้อหาของอีเมลเกี่ยวกับบัญชี ทั้งนี้ขึ้นอยู่กับการติดตั้ง และหากคุณเปิดการแจ้งเตือน บริการพุชของเบราว์เซอร์จะเป็นผู้จัดส่งการแจ้งเตือน ระบบอาจไม่ได้ติดตั้งบริการเสริมบางอย่าง หรืออาจให้บริการเอง การที่ซอฟต์แวร์รองรับการเชื่อมต่อกับบริการเสริมจึงไม่ได้บอกว่าเว็บไซต์นี้ใช้ผู้ให้บริการรายใดจริง หรือผู้ให้บริการนั้นประมวลผลข้อมูลในประเทศใด",
+          "ตัวอย่างเช่น การค้นหา GIF อาจส่งคำค้นไปยังบริการ GIF ที่ตั้งค่าไว้ การขอคำแปลอาจส่งข้อความของโพสต์และภาษาปลายทางไปยังบริการแปล แม้ว่าโพสต์นั้นจะไม่ได้เผยแพร่ต่อสาธารณะก็ตาม หากเปิดการตรวจสอบรหัสผ่านที่รั่วไหล เซิร์ฟเวอร์จะส่งเฉพาะส่วนต้นสั้น ๆ ของค่าแฮชไปยัง Have I Been Pwned ไม่ได้ส่งรหัสผ่านหรือค่าแฮชทั้งหมด",
+          "หากคุณจะอนุญาตให้แอปบอตเข้าถึงข้อมูล โปรดตรวจสอบสิทธิ์ที่แสดงบนหน้าจอขอความยินยอม การเพิกถอนสิทธิ์จะหยุดการใช้งานตามสิทธิ์นั้นในอนาคต แต่ไม่ลบข้อมูลที่แอปได้รับไปแล้ว การเปิดเกมที่โฮสต์ภายนอกจะนำคุณไปยังเว็บไซต์ของผู้ให้บริการรายอื่น ซึ่งใช้ข้อมูลแจ้งเกี่ยวกับความเป็นส่วนตัวของผู้ให้บริการรายนั้น"
+        ]
+      },
+      {
+        "id": "storage",
+        "title": "คุกกี้และอุปกรณ์ของคุณ",
+        "paragraphs": [
+          "Incommon ใช้คุกกี้เพื่อให้คุณอยู่ในระบบต่อไป และใช้พื้นที่จัดเก็บข้อมูลในเบราว์เซอร์สำหรับฟังก์ชันต่าง ๆ เช่น การตั้งค่า ฉบับร่าง และไฟล์ออฟไลน์ คุณตรวจสอบการรายงานประสิทธิภาพซึ่งเป็นทางเลือก แยกจากฟังก์ชันที่จำเป็นได้ใน “การตั้งค่าคุกกี้” การปฏิเสธรายงานที่เป็นทางเลือกไม่ทำให้คุณหมดสิทธิ์ใช้งานบัญชี การเปลี่ยนการตั้งค่าในภายหลังไม่สามารถเรียกคืนรายงานที่ส่งไปแล้วได้"
+        ],
+        "links": [
+          {
+            "label": "การตั้งค่าคุกกี้",
+            "href": "/cookies"
+          }
+        ]
+      },
+      {
+        "id": "retention",
+        "title": "การส่งออกข้อมูล การปิดใช้งาน และการลบบัญชี",
+        "paragraphs": [
+          "คุณขอส่งออกข้อมูลในรูปแบบ JSON ได้จากการตั้งค่าบัญชี ไฟล์ที่ส่งออกจะระบุว่ามีข้อมูลประเภทใดรวมอยู่บ้าง ประเภทใดไม่มีให้ และประเภทใดถูกจำกัดขนาด โดยไม่มีรหัสผ่านหรือโทเคนลับ การปิดใช้งานสามารถย้อนกลับได้และไม่ได้ลบบัญชี หากต้องการปิดบัญชีถาวร ให้ขอลบบัญชีแทน",
+          "เมื่อคุณขอลบบัญชี แอปจะแสดงวันที่กำหนดให้ลบ คุณยกเลิกคำขอได้ภายในระยะผ่อนผัน 30 วัน เมื่อพ้นระยะเวลาดังกล่าว กระบวนการที่ทำงานอยู่เบื้องหลังอาจลบบัญชีได้ ทั้งนี้ไม่ได้รับประกันว่ารายการทั้งหมดในฐานข้อมูล ไฟล์ บันทึก สำเนาสำรอง หรือสำเนาที่บุคคลภายนอกถืออยู่จะหายไปในวันที่ 30 การดาวน์โหลดข้อมูลจากหน้าการตั้งค่าไม่ใช่สิ่งทดแทนสิทธิ์ตามกฎหมายในการขอเข้าถึงข้อมูลของคุณ"
+        ],
+        "links": [
+          {
+            "label": "การตั้งค่าบัญชี",
+            "href": "/settings?section=account"
+          }
+        ]
+      },
+      {
+        "id": "rights",
+        "title": "สิทธิของคุณในการคุ้มครองข้อมูลส่วนบุคคล",
+        "paragraphs": [
+          "หากกฎหมายคุ้มครองข้อมูลส่วนบุคคลของสหภาพยุโรป (GDPR) ใช้บังคับ คุณสามารถขอเข้าถึงและขอสำเนาข้อมูลส่วนบุคคลของคุณ ขอแก้ไขข้อมูลที่ไม่ถูกต้อง และในสถานการณ์ที่กฎหมายกำหนด ขอลบข้อมูล ขอจำกัดการประมวลผล หรือใช้สิทธิในการโอนย้ายข้อมูลได้ คุณสามารถคัดค้านการประมวลผลที่อาศัยฐานประโยชน์โดยชอบด้วยกฎหมายด้วยเหตุที่เกี่ยวข้องกับสถานการณ์ของคุณ หากการประมวลผลอาศัยความยินยอม คุณสามารถถอนความยินยอมได้โดยไม่กระทบต่อความชอบด้วยกฎหมายของการประมวลผลก่อนการถอน",
+          "คุณสามารถยื่นเรื่องร้องเรียนต่อหน่วยงานกำกับดูแลด้านการคุ้มครองข้อมูล โดยเฉพาะหน่วยงานในพื้นที่ที่คุณอาศัยหรือทำงานเป็นปกติ หรือในพื้นที่ที่เชื่อว่ามีการละเมิดเกิดขึ้น ในโปแลนด์ ผู้มีอำนาจกำกับดูแลคือประธานสำนักงานคุ้มครองข้อมูลส่วนบุคคล (UODO) เมื่อต้องการยื่นคำร้องด้านความเป็นส่วนตัว อย่าเผยแพร่รหัสผ่าน เอกสารประจำตัว หรือเนื้อหาข้อความส่วนตัวในรายการแจ้งปัญหาหรือโพสต์ที่เป็นสาธารณะ"
+        ],
+        "links": [
+          {
+            "label": "วิธียื่นเรื่องร้องเรียนต่อ UODO",
+            "href": "https://uodo.gov.pl/pl/493/155"
+          }
+        ]
+      }
+    ]
+  },
+  "hi": {
+    "title": "गोपनीयता नीति",
+    "lead": "यह मसौदा बताता है कि Incommon का इस्तेमाल करते समय आपके डेटा का क्या होता है। यह अभी संचालक की ओर से लागू गोपनीयता सूचना नहीं है। डेटा नियंत्रक की पहचान, उससे निजी तौर पर संपर्क करने का माध्यम, डेटा संसाधित करने के कानूनी आधार, वास्तविक प्राप्तकर्ता, डेटा का स्थानांतरण और उसे रखने की अवधि की अभी पुष्टि होनी है।",
+    "sections": [
+      {
+        "id": "account",
+        "title": "खाता खोलने के लिए क्या चाहिए",
+        "paragraphs": [
+          "ईमेल से पंजीकरण करने के लिए एक प्रदर्शन नाम, एक अनोखा उपयोगकर्ता नाम, ईमेल पता और पासवर्ड ज़रूरी हैं। इनके बिना पंजीकरण फ़ॉर्म खाता नहीं बना सकता। परिचय, प्रोफ़ाइल चित्र, फ़ोन नंबर, जन्मदिन, लिंग और स्थान देना वैकल्पिक है। इन्हें जोड़ने से दूसरों के लिए आपकी पहचान करना आसान हो सकता है।",
+          "साइन इन करने पर Incommon एक सत्र शुरू करता है। साइन-इन रिकॉर्ड में समय, आईपी पता और आपके ब्राउज़र या डिवाइस की जानकारी शामिल हो सकती है। इससे अपरिचित साइन-इन का पता लगाने में मदद मिलती है और आप अपने सत्र देख सकते हैं। अगर आप किसी समर्थित बाहरी सेवा से साइन इन करते हैं, तो Incommon को उस सेवा में आपके खाते का पहचानकर्ता और उसके द्वारा भेजा गया खाता विवरण भी मिलता है।"
+        ]
+      },
+      {
+        "id": "posting",
+        "title": "आपकी पोस्ट और प्रोफ़ाइल कौन देख सकता है",
+        "paragraphs": [
+          "Incommon आपकी भेजी सामग्री सहेजता है, जिसमें पोस्ट, जवाब, फ़ोटो और वीडियो के साथ यह जानकारी भी शामिल है कि आपने उसे किसके साथ साझा किया है। आपको फ़ॉलो करने, आपका ज़िक्र करने, जवाब देने, निमंत्रण भेजने या सामग्री की रिपोर्ट करने से भी आपके बारे में डेटा बन सकता है। आपका उपयोगकर्ता नाम, प्रोफ़ाइल और सार्वजनिक पोस्ट खोज के नतीजों, लिंक के पूर्वावलोकन या उन साइटों पर दिख सकते हैं जहाँ किसी ने लिंक साझा किया है।",
+          "पोस्ट करने से पहले देख लें कि उसे कौन देख सकेगा। खाता सेटिंग में आप प्रोफ़ाइल की कुछ जानकारियाँ देखने पर रोक लगा सकते हैं, खाता निजी कर सकते हैं और तय कर सकते हैं कि किसे ब्लॉक या म्यूट करना है। बाद में दर्शक बदलने या पोस्ट मिटाने से स्क्रीनशॉट, पहले से डाउनलोड की गई प्रति या दूसरी सेवा द्वारा सहेजा गया पूर्वावलोकन वापस नहीं लिया जा सकता। पहले साझा किए गए सार्वजनिक मीडिया का URL पोस्ट से अलग भी खुल सकता है।"
+        ]
+      },
+      {
+        "id": "messages",
+        "title": "संदेश, समूह और कॉल",
+        "paragraphs": [
+          "लोगों के बीच होने वाली समर्थित सामान्य निजी बातचीत में नए संदेशों के लिए एंड-टू-एंड एन्क्रिप्शन ज़रूरी है। संदेश भेजने से पहले प्रतिभागियों को निर्धारित सेटअप पूरा करना, सहमति देना और अपने डिवाइस सत्यापित करना होगा। इससे पुराना इतिहास, जिसे सर्वर पढ़ सकता था, पिछली तारीख से एन्क्रिप्ट नहीं होता। संदेश पहुँचाने के लिए सर्वर रूटिंग और सदस्यता से जुड़ा मेटाडेटा तथा एन्क्रिप्ट किया हुआ डेटा संसाधित करता है। यह नियम सार्वजनिक चैनलों, बॉट के इनबॉक्स, स्पेस या प्रोजेक्ट की बातचीत और कॉल पर लागू नहीं होता। प्राप्तकर्ता अपनी प्रतियाँ रख सकते हैं। प्रभावी सूचना में सुरक्षा उपायों की पुष्टि करने से पहले संचालक को वास्तविक कॉन्फ़िगरेशन की जाँच करनी होगी।",
+          "आप तय कर सकते हैं कि कौन आपको संदेश भेज सकता है, कॉल कर सकता है या समूह में आमंत्रित कर सकता है। आप यह भी चुन सकते हैं कि आपकी गतिविधि या संदेश पढ़े जाने की पुष्टि दिखे या नहीं। कॉल में शामिल डिवाइस और कॉन्फ़िगर की गई कॉल या रिले सेवा, यदि कोई हो, कनेक्शन सँभालते हैं। आवाज़, वीडियो या स्क्रीन की सामग्री तभी साझा की जाती है जब आप संबंधित सुविधा चालू करते हैं।"
+        ]
+      },
+      {
+        "id": "discovery",
+        "title": "फ़ीड में कोई पोस्ट क्यों दिखती है",
+        "paragraphs": [
+          "सुझाई गई पोस्ट के लिए फ़ीड यह देखती है कि आप किन लेखकों और टैगों को फ़ॉलो करते हैं, आपकी चुनी हुई रुचियाँ क्या हैं, पोस्ट कितनी पुरानी है और उसे कितने लाइक और रीपोस्ट मिले हैं। फ़ीड उन्हीं पोस्ट को क्रम देती है जो दृश्यता और सुरक्षा की जाँच में पास हुई हैं। इस क्रम को तय करने में निजी संदेशों का पाठ या निजी बुकमार्क इस्तेमाल नहीं होते। समय के क्रम में पोस्ट देखने के लिए ‘नवीनतम’ चुनें।"
+        ],
+        "links": [
+          {
+            "label": "फ़ीड कैसे काम करती है",
+            "href": "/docs/ranking"
+          }
+        ]
+      },
+      {
+        "id": "operation",
+        "title": "सुरक्षा, रिपोर्ट और सेवा का संचालन",
+        "paragraphs": [
+          "जब कोई सामग्री की रिपोर्ट करता है या किसी निर्णय के ख़िलाफ़ अपील करता है, तो Incommon संबंधित खाते या सामग्री, कारण और समीक्षा का परिणाम दर्ज करता है। उचित अनुमति वाले कर्मचारी रिपोर्ट की समीक्षा कर सकते हैं। प्रशासनिक कार्रवाइयों के ऑडिट रिकॉर्ड बन सकते हैं। साइन-इन की सीमाएँ और तकनीकी लॉग सेवा चलाने तथा त्रुटियों और दुरुपयोग की जाँच करने में मदद करते हैं। प्रशासनिक डैशबोर्ड पोस्ट, संदेशों और साइन-इन से गतिविधि के कुल आँकड़े निकाल सकता है। ब्राउज़र की वैकल्पिक प्रदर्शन रिपोर्ट बंद करने से सर्वर की ये सुविधाएँ बंद नहीं होतीं।"
+        ]
+      },
+      {
+        "id": "recipients",
+        "title": "दूसरी सेवाओं को क्या भेजा जाता है",
+        "paragraphs": [
+          "सेवा चलाने के लिए होस्टिंग, डेटाबेस और अपलोड की गई फ़ाइलों के लिए भंडारण चाहिए। इंस्टॉलेशन के अनुसार ईमेल भेजने वाली सेवा को खाते से संबंधित ईमेल का पता और उसकी सामग्री मिलती है। ब्राउज़र की पुश सेवा सूचनाएँ तभी पहुँचाती है जब आप उन्हें चालू करते हैं। वैकल्पिक सेवाएँ जुड़ी न भी हों या संचालक उन्हें ख़ुद होस्ट कर सकता है। सॉफ़्टवेयर में उनका विकल्प होने से यह तय नहीं होता कि यह साइट किन प्रदाताओं का इस्तेमाल करती है या वे किन देशों में डेटा संसाधित करते हैं।",
+          "मिसाल के लिए, GIF खोजने पर खोज के शब्द कॉन्फ़िगर की गई GIF सेवा को भेजे जा सकते हैं। अनुवाद माँगने पर पोस्ट का पाठ और जिस भाषा में अनुवाद चाहिए, वह अनुवाद सेवा को भेजे जा सकते हैं, भले ही पोस्ट सार्वजनिक न हो। अगर लीक हुए पासवर्ड की जाँच चालू है, तो सर्वर Have I Been Pwned को पासवर्ड के हैश का केवल छोटा-सा शुरुआती भाग भेजता है, न कि पासवर्ड या पूरा हैश।",
+          "किसी बॉट ऐप को अनुमति देते समय उसकी सहमति स्क्रीन पर माँगी गई अनुमतियाँ देख लें। पहुँच वापस लेने से भविष्य में वह उस अनुमति का इस्तेमाल नहीं कर सकेगा, लेकिन जो डेटा उसे मिल चुका है वह नहीं मिटेगा। बाहर होस्ट किया गया गेम खोलने से आप दूसरे संचालक की वेबसाइट पर जाते हैं, जहाँ उसी की गोपनीयता सूचना लागू होती है।"
+        ]
+      },
+      {
+        "id": "storage",
+        "title": "कुकी और आपका डिवाइस",
+        "paragraphs": [
+          "Incommon आपको साइन इन रखने के लिए कुकी का इस्तेमाल करता है। प्राथमिकताएँ, ड्राफ़्ट और ऑफ़लाइन फ़ाइलें जैसी सुविधाएँ ब्राउज़र के भंडारण का इस्तेमाल करती हैं। कुकी सेटिंग में वैकल्पिक प्रदर्शन रिपोर्टिंग को ज़रूरी सुविधाओं से अलग देखकर अपना विकल्प चुनें। वैकल्पिक रिपोर्टिंग से इनकार करने पर भी आप अपने खाते का इस्तेमाल कर सकते हैं। बाद में यह सेटिंग बदलने से पहले ही भेजी गई रिपोर्ट वापस नहीं आतीं।"
+        ],
+        "links": [
+          {
+            "label": "कुकी सेटिंग",
+            "href": "/cookies"
+          }
+        ]
+      },
+      {
+        "id": "retention",
+        "title": "डेटा निर्यात, खाता निष्क्रिय करना और मिटाना",
+        "paragraphs": [
+          "खाता सेटिंग में आप JSON प्रारूप में डेटा निर्यात का अनुरोध कर सकते हैं। संग्रह में बताया जाता है कि कौन-सी श्रेणियाँ शामिल हैं, किनका डेटा उपलब्ध नहीं था और किन पर आकार की सीमा लगी। इसमें पासवर्ड या गुप्त टोकन नहीं होते। खाता निष्क्रिय करने पर उसे दोबारा सक्रिय किया जा सकता है; इससे खाता मिटता नहीं। स्थायी रूप से बंद करने के लिए उसे मिटाने का अनुरोध करें।",
+          "खाता मिटाने का अनुरोध करने पर ऐप निर्धारित तारीख दिखाता है। आपके पास अनुरोध रद्द करने के लिए 30 दिन होते हैं। यह अवधि बीतने के बाद पृष्ठभूमि में चलने वाली प्रक्रिया खाता मिटा सकती है। यह वादा नहीं है कि डेटाबेस का हर रिकॉर्ड, फ़ाइल, लॉग, बैकअप या किसी तीसरे पक्ष की प्रति 30वें दिन ही मिट जाएगी। सेटिंग से डेटा डाउनलोड करना आपके डेटा तक पहुँच माँगने के कानूनी अधिकार का विकल्प नहीं है।"
+        ],
+        "links": [
+          {
+            "label": "खाता सेटिंग",
+            "href": "/settings?section=account"
+          }
+        ]
+      },
+      {
+        "id": "rights",
+        "title": "डेटा संरक्षण से जुड़े आपके अधिकार",
+        "paragraphs": [
+          "अगर GDPR लागू होता है, तो आप अपने व्यक्तिगत डेटा तक पहुँच और उसकी एक प्रति माँग सकते हैं, ग़लत जानकारी में सुधार का अनुरोध कर सकते हैं और कानून में तय परिस्थितियों में डेटा मिटाने, उसके प्रसंस्करण को सीमित करने या डेटा पोर्टेबिलिटी की माँग कर सकते हैं। अपनी स्थिति से संबंधित कारणों से आप वैध हितों पर आधारित प्रसंस्करण पर आपत्ति जता सकते हैं। यदि प्रसंस्करण आपकी सहमति पर आधारित है, तो आप सहमति वापस ले सकते हैं। इससे सहमति वापस लेने से पहले किए गए प्रसंस्करण की वैधता पर असर नहीं पड़ता।",
+          "आप डेटा संरक्षण प्राधिकरण से शिकायत कर सकते हैं, ख़ास तौर पर वहाँ जहाँ आप सामान्यतः रहते या काम करते हैं, या जहाँ कथित उल्लंघन हुआ है। पोलैंड में संबंधित प्राधिकारी व्यक्तिगत डेटा संरक्षण कार्यालय (UODO) के अध्यक्ष हैं। गोपनीयता संबंधी अनुरोध करने के लिए किसी सार्वजनिक टिकट या पोस्ट में पासवर्ड, पहचान दस्तावेज़ या निजी संदेशों की सामग्री प्रकाशित न करें।"
+        ],
+        "links": [
+          {
+            "label": "UODO से शिकायत कैसे करें",
+            "href": "https://uodo.gov.pl/pl/493/155"
+          }
+        ]
+      }
+    ]
+  },
+  "el": {
+    "title": "Πολιτική απορρήτου",
+    "lead": "Το προσχέδιο αυτό εξηγεί τι συμβαίνει στα δεδομένα σου όταν χρησιμοποιείς το Incommon. Δεν αποτελεί ακόμη ισχύουσα ενημέρωση από τον φορέα λειτουργίας. Πρέπει να επιβεβαιωθούν η ταυτότητα του υπευθύνου επεξεργασίας, ο τρόπος ιδιωτικής επικοινωνίας μαζί του, οι νομικές βάσεις της επεξεργασίας, οι πραγματικοί αποδέκτες, οι διαβιβάσεις και οι χρόνοι διατήρησης των δεδομένων.",
+    "sections": [
+      {
+        "id": "account",
+        "title": "Τι χρειάζεσαι για να ανοίξεις λογαριασμό",
+        "paragraphs": [
+          "Για εγγραφή μέσω email χρειάζεσαι εμφανιζόμενο όνομα, μοναδικό όνομα χρήστη, διεύθυνση email και κωδικό πρόσβασης. Χωρίς αυτά, η φόρμα εγγραφής μέσω email δεν μπορεί να δημιουργήσει λογαριασμό. Το βιογραφικό, η εικόνα προφίλ, ο αριθμός τηλεφώνου, η ημερομηνία γέννησης, το φύλο και η τοποθεσία είναι προαιρετικά. Αν προσθέσεις τέτοια στοιχεία, μπορεί να είναι πιο εύκολο για κάποιον να σε αναγνωρίσει.",
+          "Όταν συνδέεσαι, το Incommon δημιουργεί μια συνεδρία. Στην εγγραφή σύνδεσης μπορεί να περιλαμβάνονται η ώρα, η διεύθυνση IP και πληροφορίες για το πρόγραμμα περιήγησης ή τη συσκευή σου. Έτσι μπορούν να εντοπίζονται ασυνήθιστες συνδέσεις και μπορείς να ελέγχεις τις συνεδρίες σου. Αν επιλέξεις έναν υποστηριζόμενο εξωτερικό πάροχο σύνδεσης, το Incommon λαμβάνει επίσης το αναγνωριστικό του λογαριασμού σου στον πάροχο και τα στοιχεία λογαριασμού που εκείνος επιστρέφει."
+        ]
+      },
+      {
+        "id": "posting",
+        "title": "Ποιοι μπορούν να δουν τις αναρτήσεις και το προφίλ σου",
+        "paragraphs": [
+          "Το Incommon αποθηκεύει όσα υποβάλλεις, όπως αναρτήσεις, απαντήσεις, φωτογραφίες και βίντεο, καθώς και την επιλογή σου για το ποιοι μπορούν να τα δουν. Και άλλοι μπορούν να δημιουργήσουν δεδομένα που σε αφορούν, ακολουθώντας σε, αναφέροντας το όνομά σου, απαντώντας, στέλνοντας πρόσκληση ή υποβάλλοντας αναφορά περιεχομένου. Το όνομα χρήστη, το προφίλ και οι δημόσιες αναρτήσεις σου μπορεί να εμφανιστούν στα αποτελέσματα αναζήτησης, σε προεπισκοπήσεις συνδέσμων ή σε ιστοτόπους όπου κάποιος μοιράζεται έναν σύνδεσμο.",
+          "Πριν δημοσιεύσεις, έλεγξε ποιος μπορεί να δει την ανάρτηση. Στις ρυθμίσεις λογαριασμού μπορείς να περιορίσεις την πρόσβαση σε συγκεκριμένα πεδία του προφίλ, να κάνεις τον λογαριασμό σου ιδιωτικό και να διαχειριστείς τους αποκλεισμούς και τις σιγάσεις. Αν αλλάξεις την ορατότητα ή διαγράψεις μια ανάρτηση, δεν ανακαλούνται στιγμιότυπα οθόνης, αντίγραφα που έχουν ήδη ληφθεί ή προεπισκοπήσεις που αποθήκευσε άλλη υπηρεσία. Ένας δημόσιος σύνδεσμος προς αρχείο πολυμέσων που είχε κοινοποιηθεί νωρίτερα μπορεί να παραμείνει προσβάσιμος ανεξάρτητα από την ανάρτηση."
+        ]
+      },
+      {
+        "id": "messages",
+        "title": "Μηνύματα, ομάδες και κλήσεις",
+        "paragraphs": [
+          "Τα νέα μηνύματα στις υποστηριζόμενες συνήθεις ιδιωτικές συνομιλίες μεταξύ ανθρώπων απαιτούν κρυπτογράφηση από άκρο σε άκρο. Πριν από την αποστολή, οι συμμετέχοντες πρέπει να ολοκληρώσουν την προβλεπόμενη ρύθμιση, να δώσουν τη συγκατάθεσή τους και να επαληθεύσουν τις συσκευές τους. Αυτό δεν κρυπτογραφεί αναδρομικά το παλιό ιστορικό που ήταν αναγνώσιμο από τον διακομιστή. Για την παράδοση, ο διακομιστής επεξεργάζεται μεταδεδομένα δρομολόγησης και συμμετοχής καθώς και το κρυπτογραφημένο περιεχόμενο. Η απαίτηση δεν καλύπτει δημόσια κανάλια, εισερχόμενα bot, συνομιλίες σε χώρους ή έργα και κλήσεις. Οι παραλήπτες μπορούν να διατηρούν δικά τους αντίγραφα. Ο φορέας λειτουργίας πρέπει να ελέγξει την πραγματική διαμόρφωση πριν επιβεβαιώσει τα μέτρα προστασίας σε ενημέρωση που βρίσκεται σε ισχύ.",
+          "Μπορείς να επιλέξεις ποιος επιτρέπεται να σου στέλνει μηνύματα, να σε καλεί ή να σε προσκαλεί σε ομάδες, καθώς και αν θα εμφανίζεται η δραστηριότητά σου ή οι αποδείξεις ανάγνωσης. Αν λάβεις μέρος σε κλήση, τη σύνδεση διαχειρίζονται οι συσκευές των συμμετεχόντων και τυχόν διαμορφωμένες υπηρεσίες κλήσεων ή αναμετάδοσης. Ήχος, βίντεο ή περιεχόμενο οθόνης κοινοποιούνται όταν ενεργοποιείς την αντίστοιχη λειτουργία."
+        ]
+      },
+      {
+        "id": "discovery",
+        "title": "Γιατί εμφανίζεται μια ανάρτηση στη ροή σου",
+        "paragraphs": [
+          "Η ροή προτεινόμενων αναρτήσεων λαμβάνει υπόψη, μεταξύ άλλων, τους δημιουργούς και τις ετικέτες που ακολουθείς, τα ενδιαφέροντα που επιλέγεις, πόσο πρόσφατη είναι μια ανάρτηση και πόσες επισημάνσεις «Μου αρέσει» και αναδημοσιεύσεις έχει λάβει. Κατατάσσει μόνο αναρτήσεις που περνούν τους ελέγχους ορατότητας και ασφάλειας. Το κείμενο των προσωπικών μηνυμάτων και οι ιδιωτικοί σελιδοδείκτες δεν λαμβάνονται υπόψη στην κατάταξη αυτής της ροής. Επίλεξε «Πιο πρόσφατα» για χρονολογική σειρά."
+        ],
+        "links": [
+          {
+            "label": "Πώς λειτουργεί η ροή",
+            "href": "/docs/ranking"
+          }
+        ]
+      },
+      {
+        "id": "operation",
+        "title": "Ασφάλεια, αναφορές και λειτουργία της υπηρεσίας",
+        "paragraphs": [
+          "Όταν κάποιος αναφέρει περιεχόμενο ή υποβάλλει ένσταση για μια απόφαση, το Incommon καταγράφει τον σχετικό λογαριασμό ή το περιεχόμενο, τον λόγο και το αποτέλεσμα της εξέτασης. Το προσωπικό με την κατάλληλη άδεια μπορεί να εξετάζει αναφορές. Οι διαχειριστικές ενέργειες μπορεί να καταγράφονται για σκοπούς ελέγχου. Τα όρια στις προσπάθειες σύνδεσης και τα τεχνικά αρχεία καταγραφής βοηθούν στη λειτουργία της υπηρεσίας και στη διερεύνηση σφαλμάτων ή κατάχρησης. Ο πίνακας διαχείρισης μπορεί να υπολογίζει συγκεντρωτικά στοιχεία δραστηριότητας από αναρτήσεις, μηνύματα και συνδέσεις. Η απενεργοποίηση των προαιρετικών αναφορών απόδοσης του προγράμματος περιήγησης δεν απενεργοποιεί αυτές τις λειτουργίες του διακομιστή."
+        ]
+      },
+      {
+        "id": "recipients",
+        "title": "Ποιες πληροφορίες λαμβάνουν άλλες υπηρεσίες",
+        "paragraphs": [
+          "Για τη λειτουργία της υπηρεσίας χρειάζονται φιλοξενία, βάση δεδομένων και χώρος αποθήκευσης για τα αρχεία που μεταφορτώνονται. Ανάλογα με την εγκατάσταση, ένας πάροχος αποστολής email λαμβάνει τη διεύθυνση και το περιεχόμενο των email που αφορούν τον λογαριασμό. Αν ενεργοποιήσεις τις ειδοποιήσεις, μια υπηρεσία ειδοποιήσεων push του προγράμματος περιήγησης τις παραδίδει. Προαιρετικές διασυνδέσεις μπορεί να μην έχουν εγκατασταθεί ή να φιλοξενούνται από τον ίδιο τον φορέα. Το ότι υπάρχουν στο λογισμικό δεν δείχνει ποιους παρόχους χρησιμοποιεί αυτός ο ιστότοπος ή σε ποιες χώρες επεξεργάζονται δεδομένα.",
+          "Για παράδειγμα, κατά την αναζήτηση GIF, οι όροι αναζήτησης μπορεί να σταλούν στην υπηρεσία GIF που έχει οριστεί. Αν ζητήσεις μετάφραση, μπορεί να σταλούν το κείμενο της ανάρτησης και η γλώσσα προορισμού σε υπηρεσία μετάφρασης, ακόμη κι αν η ανάρτηση δεν είναι δημόσια. Αν είναι ενεργός ο έλεγχος για κωδικούς που έχουν διαρρεύσει, ο διακομιστής στέλνει στην υπηρεσία Have I Been Pwned μόνο ένα μικρό αρχικό τμήμα της τιμής κατακερματισμού, όχι τον κωδικό ή ολόκληρη την τιμή.",
+          "Αν εξουσιοδοτήσεις εφαρμογή bot, έλεγξε τα δικαιώματα στην οθόνη συγκατάθεσης. Η ανάκληση της πρόσβασης παύει τη μελλοντική εξουσιοδοτημένη χρήση, δεν αφαιρεί όμως τα δεδομένα που έχει ήδη λάβει η εφαρμογή. Αν ανοίξεις ένα παιχνίδι που φιλοξενείται αλλού, μεταφέρεσαι στον ιστότοπο άλλου φορέα, όπου ισχύει η δική του ενημέρωση για την ιδιωτικότητα."
+        ]
+      },
+      {
+        "id": "storage",
+        "title": "Cookies και η συσκευή σου",
+        "paragraphs": [
+          "Το Incommon χρησιμοποιεί cookies για να παραμένεις συνδεδεμένος και χώρο αποθήκευσης του προγράμματος περιήγησης για λειτουργίες όπως οι προτιμήσεις, τα προσχέδια και τα αρχεία εκτός σύνδεσης. Στις ρυθμίσεις cookies μπορείς να εξετάσεις τις προαιρετικές αναφορές απόδοσης χωριστά από τις απαραίτητες λειτουργίες. Αν αρνηθείς την προαιρετική υποβολή αναφορών, μπορείς να συνεχίσεις να χρησιμοποιείς τον λογαριασμό σου. Η μεταγενέστερη αλλαγή της ρύθμισης δεν ανακαλεί αναφορές που έχουν ήδη σταλεί."
+        ],
+        "links": [
+          {
+            "label": "Ρυθμίσεις cookies",
+            "href": "/cookies"
+          }
+        ]
+      },
+      {
+        "id": "retention",
+        "title": "Εξαγωγή δεδομένων, απενεργοποίηση και διαγραφή",
+        "paragraphs": [
+          "Στις ρυθμίσεις λογαριασμού μπορείς να ζητήσεις εξαγωγή δεδομένων σε μορφή JSON. Το αρχείο εξαγωγής αναφέρει ποιες κατηγορίες περιλήφθηκαν, ποιες δεν ήταν διαθέσιμες και σε ποιες εφαρμόστηκε όριο μεγέθους. Δεν περιλαμβάνει κωδικούς πρόσβασης ή μυστικά διακριτικά. Η απενεργοποίηση είναι αναστρέψιμη και δεν διαγράφει τον λογαριασμό σου. Για οριστικό κλείσιμο, ζήτησε διαγραφή.",
+          "Όταν ζητήσεις διαγραφή, η εφαρμογή εμφανίζει την προγραμματισμένη ημερομηνία. Μπορείς να ακυρώσεις το αίτημα μέσα στην προθεσμία των 30 ημερών. Έπειτα μια διεργασία παρασκηνίου μπορεί να διαγράψει τον λογαριασμό. Δεν πρόκειται για υπόσχεση ότι κάθε εγγραφή βάσης δεδομένων, αρχείο, αρχείο καταγραφής, αντίγραφο ασφαλείας ή αντίγραφο σε τρίτους θα εξαφανιστεί την 30ή ημέρα. Η λήψη αρχείου από τις ρυθμίσεις δεν υποκαθιστά το νόμιμο δικαίωμά σου να ζητήσεις πρόσβαση στα δεδομένα σου."
+        ],
+        "links": [
+          {
+            "label": "Ρυθμίσεις λογαριασμού",
+            "href": "/settings?section=account"
+          }
+        ]
+      },
+      {
+        "id": "rights",
+        "title": "Τα δικαιώματά σου για την προστασία δεδομένων",
+        "paragraphs": [
+          "Εφόσον εφαρμόζεται ο ΓΚΠΔ, μπορείς να ζητήσεις πρόσβαση στα προσωπικά δεδομένα σου και αντίγραφό τους, διόρθωση ανακριβών στοιχείων και, υπό τις προϋποθέσεις του νόμου, διαγραφή, περιορισμό της επεξεργασίας ή φορητότητα. Για λόγους που σχετίζονται με την κατάστασή σου, μπορείς να εναντιωθείς στην επεξεργασία που βασίζεται σε έννομα συμφέροντα. Αν η επεξεργασία βασίζεται στη συγκατάθεσή σου, μπορείς να την ανακαλέσεις χωρίς να θίγεται η νομιμότητα της επεξεργασίας πριν από την ανάκληση.",
+          "Μπορείς να υποβάλεις καταγγελία σε αρχή προστασίας δεδομένων, ιδίως στον τόπο συνήθους διαμονής ή εργασίας σου ή στον τόπο όπου εικάζεται ότι έγινε η παράβαση. Στην Πολωνία αρμόδιος είναι ο Πρόεδρος του Γραφείου Προστασίας Δεδομένων Προσωπικού Χαρακτήρα (UODO). Για να υποβάλεις αίτημα σχετικό με τα προσωπικά δεδομένα σου, μη δημοσιεύεις κωδικούς πρόσβασης, έγγραφα ταυτοποίησης ή το περιεχόμενο ιδιωτικών μηνυμάτων σε δημόσιο αίτημα υποστήριξης ή σε ανάρτηση."
+        ],
+        "links": [
+          {
+            "label": "Πώς να υποβάλεις καταγγελία στην UODO",
             "href": "https://uodo.gov.pl/pl/493/155"
           }
         ]

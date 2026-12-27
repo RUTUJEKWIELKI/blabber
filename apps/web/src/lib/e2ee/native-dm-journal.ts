@@ -7,6 +7,7 @@ import type {
   GenerationStore,
 } from "./native-dm-generation";
 import type { GroupGenerationState, GroupGenerationStore } from "./native-group-generation";
+import { openNativeStorage } from "./native-storage-open";
 import type { CutoverRecord, CutoverStore } from "./native-cutover-ledger";
 export type Scope = {
   protocol?: 2 | 3;
@@ -108,28 +109,13 @@ export function openBrowserJournalStore(): Promise<
       close(): void;
     }
 > {
-  return new Promise((resolve, reject) => {
-    let abandoned = false;
-    const request = indexedDB.open("incommon-native-dm-journal-v1", 3);
-    request.onupgradeneeded = () => {
-      const db = request.result;
-      if (!db.objectStoreNames.contains("journal"))
-        db.createObjectStore("journal", { keyPath: "scope" });
-      if (!db.objectStoreNames.contains("generation"))
-        db.createObjectStore("generation", { keyPath: "key" });
-      if (!db.objectStoreNames.contains("history-v3"))
-        db.createObjectStore("history-v3", { keyPath: ["scope", "seq"] });
-      // Only create the table here. Never read or decrypt other accounts'
-      // records during an IDB schema upgrade.
-    };
-    request.onerror = request.onblocked = () => {
-      abandoned = true;
-      reject(Error("NATIVE_JOURNAL_UNAVAILABLE"));
-    };
-    request.onsuccess = () => {
-      const db = request.result;
-      if (abandoned) { db.close(); return; }
-      db.onversionchange = () => db.close();
+  return openNativeStorage("incommon-native-dm-journal-v1", 3, (db) => {
+    if (!db.objectStoreNames.contains("journal")) db.createObjectStore("journal", { keyPath: "scope" });
+    if (!db.objectStoreNames.contains("generation")) db.createObjectStore("generation", { keyPath: "key" });
+    if (!db.objectStoreNames.contains("history-v3")) db.createObjectStore("history-v3", { keyPath: ["scope", "seq"] });
+    // Schema only: never load records for another account during an upgrade.
+  }, "NATIVE_JOURNAL_UNAVAILABLE").then(
+    (db) => {
       function op(
         table: "journal" | "generation",
         writable: boolean,
@@ -143,7 +129,7 @@ export function openBrowserJournalStore(): Promise<
             bad(Error("NATIVE_JOURNAL_STORAGE_FAILED"));
         });
       }
-      resolve({
+      return {
         load: (key) => op("journal", false, (s) => s.get(key)),
         save: (state) => op("journal", true, (s) => s.put(state)),
         history: {
@@ -271,9 +257,9 @@ export function openBrowserJournalStore(): Promise<
           return keys.length !== 0;
         },
         close: () => db.close(),
-      });
-    };
-  });
+      };
+    },
+  );
 }
 function clone(state: JournalState): JournalState {
   return structuredClone(state);

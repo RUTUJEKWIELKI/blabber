@@ -19,6 +19,7 @@ import {
 } from "@/components/admin/shared";
 import { formatDateTime } from "@/lib/format";
 import { useI18n, type MessageKey } from "@/lib/i18n";
+import { nativeEncryptionMonitoringCopy } from "@/lib/i18n/native-encryption-monitoring";
 import {
   monitoringRefetchInterval,
   monitoringRetryDelay,
@@ -157,6 +158,7 @@ export function AdminMonitoringTab() {
     );
   }
   const data = query.data;
+  const encryptionCopy = nativeEncryptionMonitoringCopy(language);
   const percent = new Intl.NumberFormat(language, {
     style: "percent",
     maximumFractionDigits: 1,
@@ -210,6 +212,25 @@ export function AdminMonitoringTab() {
             </Button>
           </div>
         </div>
+      </section>
+
+      <section className={panelCls} aria-labelledby="admin-encryption-title">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2 id="admin-encryption-title" className="text-base font-semibold">{encryptionCopy.title}</h2>
+            <p className="mt-1 text-sm text-muted-foreground">{encryptionCopy.caveat}</p>
+          </div>
+          {data.encryption?.available && <span className="rounded-full border border-border px-3 py-1 text-xs font-medium">{data.encryption.counts.required ? encryptionCopy.required : encryptionCopy.optional}</span>}
+        </div>
+        {!data.encryption?.available ? <p className="mt-4 rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">{encryptionCopy.warnings.unavailable}</p> : <>
+          <dl className="mt-4 grid grid-cols-2 gap-3">
+            {[{ label: encryptionCopy.rooms, value: data.encryption.counts.rooms }, { label: encryptionCopy.pending, value: data.encryption.counts.awaitingCutover }].map(item => <div key={item.label} className="min-w-0 rounded-xl border border-border bg-muted/40 p-3"><dt className="break-words text-xs text-muted-foreground">{item.label}</dt><dd className="mt-1 text-2xl font-semibold tabular-nums">{formatNumber(item.value)}</dd></div>)}
+          </dl>
+          <ul className="mt-4 grid gap-2 sm:grid-cols-3">
+            {(["dm", "group", "files"] as const).map(key => <li key={key} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2"><span className="text-sm font-medium">{encryptionCopy[key]}</span><StatusPill status={data.encryption!.available && data.encryption.runtime?.[key] ? "ok" : "not-configured"} /></li>)}
+          </ul>
+          {data.encryption.warnings.length === 0 ? <p className="mt-4 text-sm text-muted-foreground">{encryptionCopy.noWarning}</p> : <ul className="mt-4 space-y-2" aria-live="polite">{data.encryption.warnings.map(key => <li key={key} className="rounded-lg border border-destructive/35 bg-destructive/5 p-3 text-sm text-foreground">{data.encryption!.available && key in data.encryption.counts && typeof data.encryption.counts[key as keyof typeof data.encryption.counts] === "number" && <strong className="me-2 tabular-nums">{formatNumber(Number(data.encryption.counts[key as keyof typeof data.encryption.counts]))}</strong>}{encryptionCopy.warnings[key]}</li>)}</ul>}
+        </>}
       </section>
 
       <section className={panelCls}>

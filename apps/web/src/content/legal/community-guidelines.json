@@ -118,5 +118,1421 @@
         ]
       }
     ]
+  },
+  "de": {
+    "title": "Gemeinschaftsrichtlinien",
+    "lead": "Dieser Richtlinienentwurf gilt für Beiträge, Profile, Spaces, Chats und Integrationen auf incommon.rocks. Er erklärt auch, wie du die bereits verfügbaren Melde- und Einspruchsfunktionen nutzt.",
+    "sections": [
+      {
+        "id": "boundaries",
+        "title": "Respektiere dein Gegenüber",
+        "paragraphs": [
+          "Widersprich einer Idee, ohne die Person anzugreifen, die sie geäußert hat. Bedrohe oder verfolge niemanden, stifte nicht zur Belästigung an und greife Menschen nicht wegen ihrer Identität an. Wenn dich jemand blockiert oder eine Einladung ablehnt, versuche nicht, über andere Konten, eine Gruppe, einen Bot oder Freunde weiter Kontakt aufzunehmen."
+        ]
+      },
+      {
+        "id": "privacy",
+        "title": "Lass andere selbst entscheiden, was sie preisgeben",
+        "paragraphs": [
+          "Veröffentliche keine Privatadressen, genauen Standorte, Wiederherstellungscodes oder sonstigen privaten Informationen anderer. Teile intime Bilder nur mit Zustimmung aller abgebildeten Personen und drohe nicht mit ihrer Veröffentlichung. Zugang zu einem privaten Gespräch ist keine Erlaubnis, dessen Inhalt öffentlich zu machen."
+        ]
+      },
+      {
+        "id": "young-people",
+        "title": "Schütze Kinder und Jugendliche",
+        "paragraphs": [
+          "Sexuell motivierte Kontaktanbahnung mit Kindern, ihre sexuelle Ausbeutung und Anfragen nach sexuellen Bildern Minderjähriger haben hier keinen Platz. Erstelle, erbitte oder verbreite kein solches Material, auch nicht als Warnung. Melde das Original per Link oder Kennung, ohne es herunterzuladen, weiterzuleiten oder eine Kopie anzuhängen. Wende dich bei unmittelbarer Gefahr an den örtlichen Notdienst, statt auf die Moderation zu warten."
+        ]
+      },
+      {
+        "id": "honesty",
+        "title": "Mach deutlich, wer spricht",
+        "paragraphs": [
+          "Pseudonyme, Fanseiten und Parodien sind willkommen, solange klar ist, wer hinter dem Konto steht. Kennzeichne inoffizielle Auftritte als solche. Gib dich nicht als Support aus, frage nicht nach Zugangsdaten, poste keine irreführenden Zahlungslinks und nutze keine Scheinprofile, um Follower, Stimmen oder Meldungen zu erzeugen."
+        ]
+      },
+      {
+        "id": "posts-and-apps",
+        "title": "Nimm bei Beiträgen, Spielen und Bots Rücksicht",
+        "paragraphs": [
+          "Veröffentliche keine sexuell expliziten Inhalte und verweise nicht darauf. Teile keine schädlichen Dateien, kopiere keine fremden Werke ohne Erlaubnis und dränge niemanden, eine App zu installieren oder einem Chat beizutreten. Ein hilfreicher Bot antwortet Menschen, die mit ihm interagieren möchten; er nutzt die Mitgliederliste einer Gruppe nicht als Verteiler."
+        ]
+      },
+      {
+        "id": "reports",
+        "title": "Melde das Original, keine Kopie",
+        "paragraphs": [
+          "Öffne das Menü des Beitrags, wähle „Melden“, gib einen Grund an und ergänze bei Bedarf den Kontext. Dafür musst du angemeldet sein. Verweise bei Drohungen oder privaten Angaben auf das Original, statt sie zu wiederholen. Du kannst ein Konto auch ohne die Moderation blockieren. Eine Blockierung ersetzt keine Meldung.",
+          "Automatische Prüfungen erkennen manche Texte und Links, aber nicht jedes schädliche Bild oder jede schädliche Nachricht. Die Moderation kann eine Meldung verwerfen, Inhalte einschränken, jemanden verwarnen oder ein Konto sperren. Hältst du eine Entscheidung über dich für falsch, erkläre nach der Anmeldung im Einspruchsformular, warum."
+        ],
+        "links": [
+          {
+            "label": "Einspruchsformular öffnen (Anmeldung erforderlich)",
+            "href": "/admin"
+          },
+          {
+            "label": "Nutzungsbedingungen",
+            "href": "/terms"
+          }
+        ]
+      }
+    ]
+  },
+  "es": {
+    "title": "Normas de la comunidad",
+    "lead": "Esta propuesta de normas abarca las publicaciones, los perfiles, los espacios, los chats y las integraciones de incommon.rocks. También explica cómo utilizar las herramientas de denuncia y apelación disponibles en la actualidad.",
+    "sections": [
+      {
+        "id": "boundaries",
+        "title": "Respeta a la persona al otro lado de la pantalla",
+        "paragraphs": [
+          "Cuestiona las ideas sin atacar a quien las comparte. No amenaces ni persigas a nadie, no organices campañas de acoso ni ataques a las personas por ser quienes son. Si alguien te bloquea o rechaza una invitación, no cambies de cuenta ni recurras a un grupo, un bot o una amistad para seguir contactándole."
+        ]
+      },
+      {
+        "id": "privacy",
+        "title": "Deja que cada persona decida qué revela",
+        "paragraphs": [
+          "No divulgues el domicilio, la ubicación exacta, los códigos de recuperación ni otros datos privados de otra persona. No compartas imágenes íntimas sin el consentimiento de todas las personas que aparecen en ellas ni amenaces con publicarlas. Tener acceso a una conversación privada no te autoriza a divulgar su contenido."
+        ]
+      },
+      {
+        "id": "young-people",
+        "title": "Protege a la infancia y a la juventud",
+        "paragraphs": [
+          "Aquí no tienen cabida la captación de menores con fines sexuales, la explotación sexual infantil ni las peticiones de imágenes sexuales de menores. No crees, solicites ni distribuyas ese material, ni siquiera para alertar a otras personas. Denuncia el original mediante su enlace o identificador; no lo descargues, reenvíes ni adjuntes una copia. Si alguien corre peligro inmediato, contacta con los servicios de emergencia locales en vez de esperar a que actúe el equipo de moderación."
+        ]
+      },
+      {
+        "id": "honesty",
+        "title": "Deja claro quién habla",
+        "paragraphs": [
+          "Se admiten los seudónimos, las páginas de fans y las parodias siempre que no engañen sobre quién gestiona la cuenta. Aclara si la cuenta no es oficial. No suplantes al personal de soporte, no pidas credenciales de acceso, no publiques enlaces de pago engañosos ni uses cuentas falsas para inflar el número de seguidores, votos o denuncias."
+        ]
+      },
+      {
+        "id": "posts-and-apps",
+        "title": "Ten en cuenta a los demás en tus publicaciones, juegos y bots",
+        "paragraphs": [
+          "No publiques material sexualmente explícito ni dirijas a nadie hacia él. No compartas archivos maliciosos, copies obras ajenas sin permiso ni presiones a otras personas para que instalen una aplicación o se unan a un chat. Un bot útil responde a quienes eligen interactuar con él; no convierte la lista de miembros de un grupo en una lista de distribución."
+        ]
+      },
+      {
+        "id": "reports",
+        "title": "Denuncia el original, no una copia",
+        "paragraphs": [
+          "Abre el menú de la publicación, selecciona «Denunciar», elige un motivo y añade contexto si resulta útil. Debes iniciar sesión. Si se trata de una amenaza o de información privada, indica dónde está el original en lugar de repetirlo. También puedes bloquear una cuenta sin esperar a la moderación; bloquear no equivale a denunciar.",
+          "Las comprobaciones automáticas detectan algunos textos y enlaces, pero no todas las imágenes o mensajes dañinos. El equipo de moderación puede desestimar una denuncia, restringir contenido, advertir a una persona o suspender una cuenta. Si crees que han tomado una decisión equivocada sobre ti, inicia sesión y explica por qué en el formulario de apelación."
+        ],
+        "links": [
+          {
+            "label": "Abrir el formulario de apelación (requiere iniciar sesión)",
+            "href": "/admin"
+          },
+          {
+            "label": "Condiciones de uso",
+            "href": "/terms"
+          }
+        ]
+      }
+    ]
+  },
+  "fr": {
+    "title": "Règles de la communauté",
+    "lead": "Ce projet de règles couvre les publications, les profils, les espaces, les discussions et les intégrations sur incommon.rocks. Il explique aussi comment utiliser les outils de signalement et de recours disponibles aujourd’hui.",
+    "sections": [
+      {
+        "id": "boundaries",
+        "title": "Respectez la personne en face de vous",
+        "paragraphs": [
+          "Contestez une idée sans vous en prendre à la personne qui l’a exprimée. Ne menacez ni ne traquez personne, n’organisez pas de harcèlement et n’attaquez pas les gens en raison de leur identité. Si quelqu’un vous bloque ou refuse une invitation, ne passez pas par un autre compte, un groupe, un bot ou un proche pour reprendre contact."
+        ]
+      },
+      {
+        "id": "privacy",
+        "title": "Laissez chacun décider de ce qu’il révèle",
+        "paragraphs": [
+          "Ne divulguez ni l’adresse, ni la position précise, ni les codes de récupération, ni d’autres informations privées d’une personne. Ne partagez pas d’images intimes sans l’accord de toutes les personnes représentées et ne menacez pas de les publier. Avoir accès à une conversation privée ne vous autorise pas à en diffuser le contenu."
+        ]
+      },
+      {
+        "id": "young-people",
+        "title": "Protégez les enfants et les jeunes",
+        "paragraphs": [
+          "La manipulation de mineurs à des fins sexuelles, l’exploitation sexuelle des enfants et les demandes d’images sexuelles de mineurs n’ont pas leur place ici. Ne créez, ne demandez et ne diffusez pas de tels contenus, même pour avertir autrui. Signalez l’original par son lien ou son identifiant ; ne le téléchargez pas, ne le transférez pas et n’en joignez pas de copie. En cas de danger immédiat, contactez les services de secours locaux sans attendre la modération."
+        ]
+      },
+      {
+        "id": "honesty",
+        "title": "Indiquez clairement qui s’exprime",
+        "paragraphs": [
+          "Pseudonymes, pages de fans et parodies sont les bienvenus s’ils n’induisent personne en erreur sur l’identité du gestionnaire du compte. Indiquez clairement si le compte n’est pas officiel. Ne vous faites pas passer pour le service d’assistance, ne demandez pas d’identifiants de connexion, ne publiez pas de liens de paiement trompeurs et n’utilisez pas de faux comptes pour gonfler les abonnements, votes ou signalements."
+        ]
+      },
+      {
+        "id": "posts-and-apps",
+        "title": "Respectez les autres dans les publications, les jeux et les bots",
+        "paragraphs": [
+          "Ne publiez pas de contenu sexuellement explicite et n’y renvoyez pas les autres. Ne partagez pas de fichiers malveillants, ne copiez pas le travail d’autrui sans autorisation et ne faites pas pression pour que quelqu’un installe une application ou rejoigne une discussion. Un bot utile répond aux personnes qui choisissent d’interagir avec lui ; il ne transforme pas la liste des membres d’un groupe en liste de diffusion."
+        ]
+      },
+      {
+        "id": "reports",
+        "title": "Signalez l’original, pas une copie",
+        "paragraphs": [
+          "Ouvrez le menu de la publication, choisissez « Signaler », sélectionnez un motif et ajoutez des précisions si nécessaire. Vous devez être connecté. En cas de menace ou de données privées, renvoyez à l’original plutôt que de le reproduire. Vous pouvez aussi bloquer un compte sans attendre la modération ; un blocage ne vaut pas signalement.",
+          "Les contrôles automatiques détectent certains textes et liens, mais pas tous les messages ou images préjudiciables. La modération peut classer un signalement, limiter un contenu, adresser un avertissement ou suspendre un compte. Si une décision vous concernant vous paraît erronée, connectez-vous et expliquez pourquoi dans le formulaire de recours."
+        ],
+        "links": [
+          {
+            "label": "Ouvrir le formulaire de recours (connexion requise)",
+            "href": "/admin"
+          },
+          {
+            "label": "Conditions d’utilisation",
+            "href": "/terms"
+          }
+        ]
+      }
+    ]
+  },
+  "uk": {
+    "title": "Правила спільноти",
+    "lead": "Цей проєкт правил стосується дописів, профілів, просторів, чатів та інтеграцій на incommon.rocks. Тут також описано, як користуватися вже доступними засобами подання скарг та оскарження рішень.",
+    "sections": [
+      {
+        "id": "boundaries",
+        "title": "Поважайте співрозмовника",
+        "paragraphs": [
+          "Заперечуйте думку, не нападаючи на людину, яка її висловила. Не погрожуйте, не переслідуйте, не організовуйте цькування й не нападайте на людей через те, ким вони є. Якщо вас заблокували чи відхилили запрошення, не намагайтеся продовжити спілкування через інший обліковий запис, групу, бота чи друга."
+        ]
+      },
+      {
+        "id": "privacy",
+        "title": "Дайте людям самим вирішувати, що розповідати",
+        "paragraphs": [
+          "Не розголошуйте чужу домашню адресу, точне місцеперебування, коди відновлення чи іншу приватну інформацію. Не поширюйте інтимні зображення без згоди всіх зображених осіб і не погрожуйте їх оприлюднити. Доступ до приватної розмови не означає дозволу розголошувати її зміст."
+        ]
+      },
+      {
+        "id": "young-people",
+        "title": "Захищайте дітей і молодь",
+        "paragraphs": [
+          "Тут немає місця схилянню дітей до сексуальних контактів, сексуальній експлуатації дітей чи проханням надіслати зображення сексуального характеру за участю неповнолітніх. Не створюйте, не запитуйте й не поширюйте таких матеріалів, навіть щоб застерегти інших. У скарзі вкажіть посилання або ідентифікатор оригіналу; не завантажуйте, не пересилайте й не додавайте копію. Якщо комусь загрожує безпосередня небезпека, зверніться до місцевих екстрених служб, не чекаючи на модераторів."
+        ]
+      },
+      {
+        "id": "honesty",
+        "title": "Чітко вказуйте, від чийого імені говорите",
+        "paragraphs": [
+          "Псевдоніми, фан-сторінки й пародії вітаються, якщо вони не вводять інших в оману щодо того, хто веде обліковий запис. Чітко позначайте неофіційний статус. Не видавайте себе за службу підтримки, не випрошуйте дані для входу, не поширюйте оманливі платіжні посилання й не накручуйте підписників, голоси чи скарги фальшивими обліковими записами."
+        ]
+      },
+      {
+        "id": "posts-and-apps",
+        "title": "Зважайте на інших у дописах, іграх та ботах",
+        "paragraphs": [
+          "Не публікуйте відверто сексуальних матеріалів і не скеровуйте до них інших. Не поширюйте шкідливих файлів, не копіюйте чужих робіт без дозволу й не тисніть на людей, щоб вони встановили застосунок чи приєдналися до чату. Корисний бот відповідає тим, хто сам обрав взаємодію з ним, а не перетворює список учасників групи на список розсилки."
+        ]
+      },
+      {
+        "id": "reports",
+        "title": "Скаржтеся на оригінал, а не на копію",
+        "paragraphs": [
+          "Відкрийте меню допису, виберіть «Поскаржитися», зазначте причину та за потреби додайте пояснення. Для цього потрібно увійти. У разі погроз чи розголошення приватних даних вкажіть оригінал, не відтворюючи його. Можете заблокувати обліковий запис, не чекаючи на модераторів; блокування не замінює скаргу.",
+          "Автоматичні перевірки виявляють деякі тексти й посилання, але не всі шкідливі зображення та повідомлення. Модератори можуть відхилити скаргу, обмежити доступ до матеріалу, винести попередження чи призупинити дію облікового запису. Якщо рішення щодо вас здається помилковим, увійдіть і поясніть чому у формі оскарження."
+        ],
+        "links": [
+          {
+            "label": "Відкрити форму оскарження (потрібно увійти)",
+            "href": "/admin"
+          },
+          {
+            "label": "Умови використання",
+            "href": "/terms"
+          }
+        ]
+      }
+    ]
+  },
+  "it": {
+    "title": "Linee guida della comunità",
+    "lead": "Questa proposta riguarda post, profili, spazi, chat e integrazioni su incommon.rocks. Spiega anche come usare gli strumenti già disponibili per le segnalazioni e i ricorsi.",
+    "sections": [
+      {
+        "id": "boundaries",
+        "title": "Rispetta la persona con cui parli",
+        "paragraphs": [
+          "Critica un’idea senza attaccare chi l’ha espressa. Non minacciare, perseguitare o organizzare molestie contro qualcuno, né attaccare le persone per la loro identità. Se ti bloccano o rifiutano un invito, non cambiare account e non usare un gruppo, un bot o un amico per continuare a contattarle."
+        ]
+      },
+      {
+        "id": "privacy",
+        "title": "Lascia che ciascuno decida cosa rivelare",
+        "paragraphs": [
+          "Non divulgare indirizzi di casa, posizioni precise, codici di recupero o altre informazioni private altrui. Non condividere immagini intime senza il consenso di tutte le persone ritratte e non minacciare di pubblicarle. Partecipare a una conversazione privata non ti autorizza a divulgarne il contenuto."
+        ]
+      },
+      {
+        "id": "young-people",
+        "title": "Proteggi bambini e ragazzi",
+        "paragraphs": [
+          "Qui non c’è spazio per l’adescamento, lo sfruttamento sessuale dei minori o le richieste di immagini sessuali di minorenni. Non creare, richiedere o distribuire questi materiali, neppure per avvertire altri. Segnala l’originale con il link o l’identificativo: non scaricarlo, non inoltrarlo e non allegarne una copia. In caso di pericolo immediato contatta i servizi di emergenza locali senza aspettare la moderazione."
+        ]
+      },
+      {
+        "id": "honesty",
+        "title": "Chiarisci chi sta parlando",
+        "paragraphs": [
+          "Pseudonimi, pagine di fan e parodie sono benvenuti se non ingannano sulla persona che gestisce l’account. Indica chiaramente se l’account non è ufficiale. Non fingerti un addetto all’assistenza, non chiedere credenziali, non pubblicare link di pagamento ingannevoli e non usare account falsi per gonfiare follower, voti o segnalazioni."
+        ]
+      },
+      {
+        "id": "posts-and-apps",
+        "title": "Rispetta gli altri nei post, nei giochi e nei bot",
+        "paragraphs": [
+          "Non pubblicare materiale sessualmente esplicito e non indirizzare altre persone verso di esso. Non condividere file dannosi, copiare il lavoro altrui senza permesso o fare pressioni perché qualcuno installi un’app o entri in una chat. Un bot utile risponde a chi sceglie di interagire; non trasforma l’elenco dei membri di un gruppo in una mailing list."
+        ]
+      },
+      {
+        "id": "reports",
+        "title": "Segnala l’originale, non una copia",
+        "paragraphs": [
+          "Apri il menu del post, scegli «Segnala», seleziona il motivo e aggiungi dettagli se utili. Devi aver effettuato l’accesso. In caso di minacce o informazioni private, indica l’originale anziché ripeterlo. Puoi anche bloccare un account senza attendere la moderazione; bloccare e segnalare non sono la stessa cosa.",
+          "I controlli automatici rilevano alcuni testi e link, ma non tutte le immagini o i messaggi dannosi. I moderatori possono archiviare una segnalazione, limitare i contenuti, ammonire una persona o sospendere un account. Se ritieni errata una decisione che ti riguarda, accedi e spiega perché nel modulo di ricorso."
+        ],
+        "links": [
+          {
+            "label": "Apri il modulo di ricorso (accesso richiesto)",
+            "href": "/admin"
+          },
+          {
+            "label": "Condizioni d’uso",
+            "href": "/terms"
+          }
+        ]
+      }
+    ]
+  },
+  "pt-BR": {
+    "title": "Diretrizes da comunidade",
+    "lead": "Estas diretrizes propostas abrangem publicações, perfis, espaços, conversas e integrações no incommon.rocks. Elas também explicam como usar as ferramentas de denúncia e recurso já disponíveis.",
+    "sections": [
+      {
+        "id": "boundaries",
+        "title": "Respeite a pessoa do outro lado",
+        "paragraphs": [
+          "Discorde de uma ideia sem atacar quem a compartilhou. Não ameace nem persiga ninguém, não organize campanhas de assédio nem ataque pessoas por serem quem são. Se alguém bloquear você ou recusar um convite, não troque de conta nem use um grupo, bot ou amigo para continuar tentando contato."
+        ]
+      },
+      {
+        "id": "privacy",
+        "title": "Deixe cada pessoa decidir o que revelar",
+        "paragraphs": [
+          "Não divulgue o endereço residencial, a localização exata, os códigos de recuperação nem outras informações privadas de alguém. Não compartilhe imagens íntimas sem o consentimento de todas as pessoas retratadas nem ameace publicá-las. Participar de uma conversa privada não dá permissão para divulgar seu conteúdo."
+        ]
+      },
+      {
+        "id": "young-people",
+        "title": "Proteja crianças e jovens",
+        "paragraphs": [
+          "Não há espaço para aliciamento, exploração sexual infantil ou pedidos de imagens sexuais de menores de idade. Não crie, solicite nem distribua esse material, mesmo para alertar outras pessoas. Denuncie o original pelo link ou identificador; não baixe, encaminhe nem anexe uma cópia. Em caso de perigo imediato, procure o serviço de emergência local sem esperar pela moderação."
+        ]
+      },
+      {
+        "id": "honesty",
+        "title": "Deixe claro quem está falando",
+        "paragraphs": [
+          "Pseudônimos, páginas de fãs e paródias são bem-vindos desde que não enganem as pessoas sobre quem administra a conta. Deixe claro quando o perfil não for oficial. Não se passe pelo suporte, não peça credenciais de acesso, não publique links de pagamento enganosos nem use contas falsas para inflar seguidores, votos ou denúncias."
+        ]
+      },
+      {
+        "id": "posts-and-apps",
+        "title": "Tenha consideração pelas pessoas nas publicações, nos jogos e nos bots",
+        "paragraphs": [
+          "Não publique material sexualmente explícito nem direcione outras pessoas a ele. Não compartilhe arquivos maliciosos, copie obras alheias sem permissão nem pressione ninguém a instalar um aplicativo ou entrar em um chat. Um bot útil responde a quem escolhe interagir com ele; não transforma a lista de membros de um grupo em lista de distribuição."
+        ]
+      },
+      {
+        "id": "reports",
+        "title": "Denuncie o original, não uma cópia",
+        "paragraphs": [
+          "Abra o menu da publicação, escolha «Denunciar», selecione o motivo e acrescente contexto se for útil. É preciso entrar na conta. Se o problema for uma ameaça ou informação privada, indique o original em vez de reproduzi-lo. Você também pode bloquear uma conta sem esperar pela moderação; bloquear não é o mesmo que denunciar.",
+          "As verificações automáticas detectam alguns textos e links, mas não todas as imagens ou mensagens prejudiciais. A moderação pode descartar uma denúncia, restringir conteúdo, advertir alguém ou suspender uma conta. Se uma decisão a seu respeito parecer equivocada, entre na sua conta e explique o motivo no formulário de recurso."
+        ],
+        "links": [
+          {
+            "label": "Abrir o formulário de recurso (é preciso entrar na conta)",
+            "href": "/admin"
+          },
+          {
+            "label": "Termos de uso",
+            "href": "/terms"
+          }
+        ]
+      }
+    ]
+  },
+  "nl": {
+    "title": "Richtlijnen voor de gemeenschap",
+    "lead": "Deze voorgestelde richtlijnen gelden voor berichten, profielen, Spaces, chats en integraties op incommon.rocks. Ze leggen ook uit hoe je de bestaande mogelijkheden voor meldingen en bezwaar gebruikt.",
+    "sections": [
+      {
+        "id": "boundaries",
+        "title": "Respecteer de persoon aan de andere kant",
+        "paragraphs": [
+          "Bestrijd een idee zonder degene die het deelt aan te vallen. Bedreig of stalk niemand, zet niet aan tot gezamenlijke pesterijen en val mensen niet aan om wie ze zijn. Als iemand je blokkeert of een uitnodiging afslaat, gebruik dan geen ander account, groep, bot of vriend om toch contact te zoeken."
+        ]
+      },
+      {
+        "id": "privacy",
+        "title": "Laat mensen bepalen wat ze delen",
+        "paragraphs": [
+          "Deel nooit andermans huisadres, exacte locatie, herstelcodes of andere privégegevens. Deel geen intieme beelden zonder toestemming van iedereen die erop staat en dreig ook niet met publicatie. Toegang tot een privégesprek geeft je geen toestemming om de inhoud openbaar te maken."
+        ]
+      },
+      {
+        "id": "young-people",
+        "title": "Bescherm kinderen en jongeren",
+        "paragraphs": [
+          "Seksuele toenadering tot kinderen, seksuele uitbuiting van kinderen en verzoeken om seksuele beelden van minderjarigen horen hier niet thuis. Maak, vraag of verspreid zulk materiaal niet, ook niet om anderen te waarschuwen. Meld het origineel via de link of het kenmerk; download het niet, stuur het niet door en voeg geen kopie toe. Neem bij direct gevaar contact op met de plaatselijke hulpdiensten in plaats van op moderatie te wachten."
+        ]
+      },
+      {
+        "id": "honesty",
+        "title": "Maak duidelijk wie er spreekt",
+        "paragraphs": [
+          "Schuilnamen, fanpagina’s en parodieën zijn welkom zolang ze niemand misleiden over wie het account beheert. Geef aan wanneer een account niet officieel is. Doe je niet voor als de helpdesk, vraag niet om inloggegevens, plaats geen misleidende betaallinks en gebruik geen nepaccounts om aantallen volgers, stemmen of meldingen op te blazen."
+        ]
+      },
+      {
+        "id": "posts-and-apps",
+        "title": "Houd bij berichten, spellen en bots rekening met anderen",
+        "paragraphs": [
+          "Publiceer geen seksueel expliciet materiaal en verwijs mensen er niet naar. Deel geen schadelijke bestanden, kopieer geen werk zonder toestemming en zet niemand onder druk om een app te installeren of een chat binnen te gaan. Een nuttige bot antwoordt mensen die zelf contact zoeken; hij maakt van de ledenlijst van een groep geen verzendlijst."
+        ]
+      },
+      {
+        "id": "reports",
+        "title": "Meld het origineel, niet een kopie",
+        "paragraphs": [
+          "Open het berichtmenu, kies ‘Melden’, selecteer een reden en geef waar nodig toelichting. Hiervoor moet je ingelogd zijn. Verwijs bij bedreigingen of privégegevens naar het origineel in plaats van de inhoud te herhalen. Je kunt ook een account blokkeren zonder op een moderator te wachten; blokkeren is geen melding.",
+          "Automatische controles herkennen sommige teksten en links, maar niet elk schadelijk beeld of bericht. Moderators kunnen een melding afwijzen, inhoud beperken, iemand waarschuwen of een account schorsen. Denk je dat een beslissing over jou niet klopt? Log in en leg in het bezwaarformulier uit waarom."
+        ],
+        "links": [
+          {
+            "label": "Bezwaarformulier openen (inloggen vereist)",
+            "href": "/admin"
+          },
+          {
+            "label": "Gebruiksvoorwaarden",
+            "href": "/terms"
+          }
+        ]
+      }
+    ]
+  },
+  "cs": {
+    "title": "Pravidla komunity",
+    "lead": "Tento návrh pravidel se vztahuje na příspěvky, profily, prostory, chaty a integrace na incommon.rocks. Popisuje také, jak používat již dostupné nástroje pro hlášení a odvolání.",
+    "sections": [
+      {
+        "id": "boundaries",
+        "title": "Respektujte člověka na druhé straně",
+        "paragraphs": [
+          "Vymezte se vůči názoru, ne vůči člověku, který ho vyslovil. Nikomu nevyhrožujte, nikoho nepronásledujte, neorganizujte šikanu a nenapadejte lidi kvůli tomu, kým jsou. Pokud vás někdo zablokuje nebo odmítne pozvánku, nekontaktujte ho přes jiný účet, skupinu, bota ani známého."
+        ]
+      },
+      {
+        "id": "privacy",
+        "title": "Nechte lidi rozhodovat, co o sobě zveřejní",
+        "paragraphs": [
+          "Nezveřejňujte cizí adresu bydliště, přesnou polohu, kódy pro obnovení účtu ani jiné soukromé údaje. Nesdílejte intimní snímky bez souhlasu všech vyobrazených osob ani nevyhrožujte jejich zveřejněním. Přístup k soukromému rozhovoru není svolením ke zveřejnění jeho obsahu."
+        ]
+      },
+      {
+        "id": "young-people",
+        "title": "Chraňte děti a mladé lidi",
+        "paragraphs": [
+          "Navazování kontaktu s dětmi za sexuálním účelem, sexuální vykořisťování dětí ani žádosti o sexuální snímky nezletilých sem nepatří. Takový materiál nevytvářejte, nevyžadujte ani nešiřte, a to ani jako varování. Při hlášení uveďte odkaz či identifikátor originálu; nestahujte ho, nepřeposílejte a nepřikládejte kopii. Pokud někomu bezprostředně hrozí nebezpečí, kontaktujte místní tísňovou službu a nečekejte na moderátory."
+        ]
+      },
+      {
+        "id": "honesty",
+        "title": "Uveďte, za koho mluvíte",
+        "paragraphs": [
+          "Přezdívky, fanouškovské stránky a parodie jsou vítané, pokud nikoho neklamou ohledně toho, kdo účet spravuje. Neoficiální účet jasně označte. Nevydávejte se za podporu, nevyžadujte přihlašovací údaje, nezveřejňujte klamavé platební odkazy a nepoužívejte falešné účty k navyšování počtu sledujících, hlasů či hlášení."
+        ]
+      },
+      {
+        "id": "posts-and-apps",
+        "title": "Berte v příspěvcích, hrách i botech ohled na ostatní",
+        "paragraphs": [
+          "Nezveřejňujte sexuálně explicitní materiály ani na ně neodkazujte. Nesdílejte škodlivé soubory, nekopírujte cizí díla bez svolení a netlačte na lidi, aby si nainstalovali aplikaci nebo se připojili k chatu. Užitečný bot odpovídá lidem, kteří s ním chtějí komunikovat; neudělá ze seznamu členů skupiny adresář pro hromadné zprávy."
+        ]
+      },
+      {
+        "id": "reports",
+        "title": "Nahlaste originál, ne kopii",
+        "paragraphs": [
+          "Otevřete nabídku příspěvku, vyberte „Nahlásit“, zvolte důvod a případně doplňte souvislosti. Musíte být přihlášení. U výhrůžek nebo soukromých údajů odkažte na originál a obsah neopakujte. Účet můžete také zablokovat bez čekání na moderátora; blokace není hlášení.",
+          "Automatické kontroly odhalí některé texty a odkazy, nikoli každý škodlivý obrázek či zprávu. Moderátoři mohou hlášení zamítnout, omezit obsah, udělit varování nebo pozastavit účet. Pokud se vám rozhodnutí o vás zdá chybné, přihlaste se a v odvolacím formuláři vysvětlete proč."
+        ],
+        "links": [
+          {
+            "label": "Otevřít odvolací formulář (vyžaduje přihlášení)",
+            "href": "/admin"
+          },
+          {
+            "label": "Podmínky používání",
+            "href": "/terms"
+          }
+        ]
+      }
+    ]
+  },
+  "sv": {
+    "title": "Riktlinjer för gemenskapen",
+    "lead": "De här föreslagna riktlinjerna gäller inlägg, profiler, Spaces, chattar och integrationer på incommon.rocks. De beskriver också hur du använder de verktyg som redan finns för att anmäla och överklaga.",
+    "sections": [
+      {
+        "id": "boundaries",
+        "title": "Respektera personen på andra sidan",
+        "paragraphs": [
+          "Invänd mot en idé utan att angripa den som uttryckte den. Hota eller förfölj inte någon, organisera inte trakasserier och angrip inte människor för vilka de är. Om någon blockerar dig eller tackar nej till en inbjudan, försök inte nå personen via ett annat konto, en grupp, en bot eller en vän."
+        ]
+      },
+      {
+        "id": "privacy",
+        "title": "Låt människor själva välja vad de berättar",
+        "paragraphs": [
+          "Lämna inte ut någon annans hemadress, exakta plats, återställningskoder eller andra privata uppgifter. Dela inte intima bilder utan samtycke från alla på bilden och hota inte att publicera dem. Att få delta i ett privat samtal innebär inte tillstånd att offentliggöra innehållet."
+        ]
+      },
+      {
+        "id": "young-people",
+        "title": "Skydda barn och unga",
+        "paragraphs": [
+          "Här finns ingen plats för grooming, sexuellt utnyttjande av barn eller förfrågningar om sexuella bilder på minderåriga. Skapa, efterfråga eller sprid inte sådant material, inte ens för att varna andra. Anmäl originalet med en länk eller identifierare; ladda inte ned, vidarebefordra eller bifoga en kopia. Kontakta lokal räddningstjänst vid omedelbar fara i stället för att vänta på moderering."
+        ]
+      },
+      {
+        "id": "honesty",
+        "title": "Gör det tydligt vem som talar",
+        "paragraphs": [
+          "Pseudonymer, fansidor och parodier är välkomna så länge de inte vilseleder om vem som driver kontot. Ange tydligt om kontot är inofficiellt. Utge dig inte för att vara supportpersonal, be inte om inloggningsuppgifter, publicera inte vilseledande betalningslänkar och använd inte falska konton för att blåsa upp antalet följare, röster eller anmälningar."
+        ]
+      },
+      {
+        "id": "posts-and-apps",
+        "title": "Visa hänsyn i inlägg, spel och botar",
+        "paragraphs": [
+          "Publicera inte sexuellt explicit material och hänvisa inte andra till det. Dela inte skadliga filer, kopiera inte andras verk utan lov och pressa inte någon att installera en app eller gå med i en chatt. En användbar bot svarar dem som väljer att interagera med den; den gör inte gruppens medlemslista till en sändlista."
+        ]
+      },
+      {
+        "id": "reports",
+        "title": "Anmäl originalet, inte en kopia",
+        "paragraphs": [
+          "Öppna inläggets meny, välj ”Anmäl”, välj anledning och förklara sammanhanget om det behövs. Du måste vara inloggad. Vid hot eller privata uppgifter ska du hänvisa till originalet utan att upprepa innehållet. Du kan också blockera ett konto utan att invänta en moderator; en blockering är inte en anmälan.",
+          "Automatiska kontroller fångar upp vissa texter och länkar men inte varje skadlig bild eller varje skadligt meddelande. Moderatorer kan avvisa en anmälan, begränsa innehåll, varna någon eller stänga av ett konto. Om du tycker att ett beslut som rör dig är fel, logga in och förklara varför i formuläret för överklagande."
+        ],
+        "links": [
+          {
+            "label": "Öppna formuläret för överklagande (inloggning krävs)",
+            "href": "/admin"
+          },
+          {
+            "label": "Användarvillkor",
+            "href": "/terms"
+          }
+        ]
+      }
+    ]
+  },
+  "tr": {
+    "title": "Topluluk kuralları",
+    "lead": "Bu taslak kurallar incommon.rocks üzerindeki gönderileri, profilleri, alanları, sohbetleri ve entegrasyonları kapsar. Ayrıca mevcut bildirim ve itiraz araçlarının nasıl kullanılacağını açıklar.",
+    "sections": [
+      {
+        "id": "boundaries",
+        "title": "Karşınızdaki kişiye saygı gösterin",
+        "paragraphs": [
+          "Bir fikre karşı çıkarken onu dile getiren kişiyi hedef almayın. Kimseyi tehdit etmeyin, ısrarla takip etmeyin, topluca taciz etmeye kalkışmayın veya kimliği nedeniyle insanlara saldırmayın. Biri sizi engeller ya da davetinizi reddederse başka bir hesap, grup, bot veya arkadaş üzerinden iletişim kurmaya devam etmeyin."
+        ]
+      },
+      {
+        "id": "privacy",
+        "title": "Neyi açıklayacaklarına insanlar kendileri karar versin",
+        "paragraphs": [
+          "Başkalarının ev adresini, tam konumunu, kurtarma kodlarını veya başka özel bilgilerini ifşa etmeyin. Görüntüdeki herkesin rızası olmadan mahrem görüntüler paylaşmayın ve bunları yayımlamakla tehdit etmeyin. Özel bir sohbete kabul edilmek içeriğini açıklama izni değildir."
+        ]
+      },
+      {
+        "id": "young-people",
+        "title": "Çocukları ve gençleri koruyun",
+        "paragraphs": [
+          "Çocuklara cinsel amaçla yaklaşmanın, çocukların cinsel istismarının veya reşit olmayanların cinsel içerikli görüntülerini istemenin burada yeri yoktur. Başkalarını uyarmak için bile böyle materyaller üretmeyin, talep etmeyin veya dağıtmayın. Orijinal içeriği bağlantısı veya tanımlayıcısıyla bildirin; indirmeyin, iletmeyin veya kopyasını eklemeyin. Birisi acil tehlikedeyse moderatörleri beklemeden yerel acil yardım birimine ulaşın."
+        ]
+      },
+      {
+        "id": "honesty",
+        "title": "Kimin konuştuğunu açıkça belirtin",
+        "paragraphs": [
+          "Hesabı kimin yönettiği konusunda yanıltıcı olmadığı sürece takma adlar, hayran sayfaları ve parodiler kullanılabilir. Resmî olmayan bağlantıları açıkça belirtin. Destek görevlisi gibi davranmayın, giriş bilgilerini istemeyin, aldatıcı ödeme bağlantıları paylaşmayın ve takipçi, oy veya bildirim sayılarını sahte hesaplarla şişirmeyin."
+        ]
+      },
+      {
+        "id": "posts-and-apps",
+        "title": "Gönderilerde, oyunlarda ve botlarda başkalarını düşünün",
+        "paragraphs": [
+          "Açık cinsel içerik yayımlamayın veya insanları böyle içeriklere yönlendirmeyin. Zararlı dosya paylaşmayın, başkasının çalışmasını izinsiz kopyalamayın, kimseyi uygulama yüklemeye veya sohbete katılmaya zorlamayın. Yararlı bir bot kendisiyle etkileşime girmeyi seçenlere yanıt verir; grubun üye listesini toplu mesaj listesine çevirmez."
+        ]
+      },
+      {
+        "id": "reports",
+        "title": "Kopyayı değil, asıl içeriği bildirin",
+        "paragraphs": [
+          "Gönderinin menüsünü açın, «Bildir» seçeneğini ve bir neden seçin, gerekirse açıklama ekleyin. Oturum açmış olmanız gerekir. Tehdit ya da özel bilgi söz konusuysa içeriği tekrar etmek yerine kaynağını gösterin. Moderatörü beklemeden hesabı engelleyebilirsiniz; engellemek bildirimde bulunmakla aynı şey değildir.",
+          "Otomatik denetimler bazı metin ve bağlantıları yakalar, ancak zararlı her görüntüyü veya mesajı tespit edemez. Moderatörler bildirimi reddedebilir, içeriği kısıtlayabilir, uyarı verebilir veya hesabı askıya alabilir. Hakkınızdaki kararın hatalı olduğunu düşünüyorsanız oturum açıp itiraz formunda nedenini açıklayın."
+        ],
+        "links": [
+          {
+            "label": "İtiraz formunu aç (oturum açmak gerekir)",
+            "href": "/admin"
+          },
+          {
+            "label": "Kullanım koşulları",
+            "href": "/terms"
+          }
+        ]
+      }
+    ]
+  },
+  "ja": {
+    "title": "コミュニティガイドライン",
+    "lead": "このガイドライン案は、incommon.rocks の投稿、プロフィール、スペース、チャット、連携機能を対象とします。現在利用できる通報と異議申し立ての方法についても説明します。",
+    "sections": [
+      {
+        "id": "boundaries",
+        "title": "相手を尊重する",
+        "paragraphs": [
+          "意見に反対するときは、発言者ではなくその意見について話してください。脅迫、つきまとい、集団での嫌がらせ、相手の属性を理由にした攻撃はやめてください。ブロックされたり招待を断られたりしたら、別のアカウント、グループ、ボット、友人を介して連絡を続けないでください。"
+        ]
+      },
+      {
+        "id": "privacy",
+        "title": "何を明かすかは本人に任せる",
+        "paragraphs": [
+          "他人の自宅住所、正確な現在地、復旧コードなどの私的な情報を公開しないでください。親密な場面の画像を、写っている全員の同意なく共有したり、公開すると脅したりしないでください。非公開の会話に参加できることは、その内容を公表してよいという意味ではありません。"
+        ]
+      },
+      {
+        "id": "young-people",
+        "title": "子どもや若者を守る",
+        "paragraphs": [
+          "性的な目的で子どもに近づくこと、子どもの性的搾取、未成年者の性的な画像の要求は認めません。注意喚起が目的でも、そのような資料を作成、要求、配布しないでください。元のコンテンツのリンクか識別子で通報し、ダウンロード、転送、コピーの添付はしないでください。差し迫った危険がある場合は、運営の対応を待たずに地域の緊急窓口に連絡してください。"
+        ]
+      },
+      {
+        "id": "honesty",
+        "title": "誰が発信しているのかを明確にする",
+        "paragraphs": [
+          "運営者について誤解を招かなければ、別名やファンページ、パロディーは歓迎します。非公式の場合はその旨を明示してください。サポート担当者へのなりすまし、ログイン情報の要求、偽の支払いリンクの投稿、偽アカウントでのフォロワー数・投票数・通報数の水増しはしないでください。"
+        ]
+      },
+      {
+        "id": "posts-and-apps",
+        "title": "投稿・ゲーム・ボットでは他の人に配慮する",
+        "paragraphs": [
+          "露骨な性的コンテンツを投稿したり、そこへ誘導したりしないでください。有害なファイルの共有、他人の作品の無断複製、アプリのインストールやチャットへの参加の強要はやめてください。役に立つボットは、自らやり取りを選んだ人に応答します。グループのメンバー一覧を一斉送信先には使いません。"
+        ]
+      },
+      {
+        "id": "reports",
+        "title": "コピーではなく元のコンテンツを通報する",
+        "paragraphs": [
+          "投稿のメニューから「通報」を選び、理由を選択し、必要なら事情を添えてください。ログインが必要です。脅迫や個人情報については、内容を書き写さず元の投稿を示してください。運営を待たずにアカウントをブロックすることもできますが、ブロックは通報ではありません。",
+          "自動チェックは一部の文章やリンクを検出しますが、すべての有害な画像やメッセージを見つけられるわけではありません。運営は通報の却下、コンテンツの制限、警告、アカウントの停止を行うことがあります。自分に関する判断が誤っていると思う場合は、ログインして異議申し立てフォームで理由を説明してください。"
+        ],
+        "links": [
+          {
+            "label": "異議申し立てフォームを開く（ログインが必要）",
+            "href": "/admin"
+          },
+          {
+            "label": "利用規約",
+            "href": "/terms"
+          }
+        ]
+      }
+    ]
+  },
+  "ko": {
+    "title": "커뮤니티 가이드라인",
+    "lead": "이 가이드라인 초안은 incommon.rocks의 게시물, 프로필, 스페이스, 채팅 및 연동 기능에 적용됩니다. 현재 제공하는 신고 및 이의 제기 도구의 사용법도 안내합니다.",
+    "sections": [
+      {
+        "id": "boundaries",
+        "title": "대화 상대를 존중하세요",
+        "paragraphs": [
+          "의견에 반대하더라도 그 의견을 낸 사람을 공격하지 마세요. 다른 사람을 위협하거나 스토킹하거나 집단 괴롭힘을 주도하지 말고, 정체성을 이유로 공격하지 마세요. 상대가 차단하거나 초대를 거절했다면 다른 계정이나 그룹, 봇, 친구를 통해 계속 연락하지 마세요."
+        ]
+      },
+      {
+        "id": "privacy",
+        "title": "무엇을 공개할지는 당사자가 정하게 하세요",
+        "paragraphs": [
+          "다른 사람의 집 주소, 정확한 위치, 복구 코드 등 사적인 정보를 공개하지 마세요. 사진에 나온 모든 사람의 동의 없이 사적인 성적 이미지를 공유하거나 공개하겠다고 위협하지 마세요. 비공개 대화에 참여할 수 있다는 것이 내용을 공개해도 된다는 뜻은 아닙니다."
+        ]
+      },
+      {
+        "id": "young-people",
+        "title": "어린이와 청소년을 보호하세요",
+        "paragraphs": [
+          "아동을 성적으로 유인하거나 착취하는 일, 미성년자의 성적 이미지를 요구하는 일은 허용되지 않습니다. 경고 목적이라도 이런 자료를 제작하거나 요구하거나 배포하지 마세요. 원본의 링크나 식별자로 신고하고, 내려받거나 전달하거나 사본을 첨부하지 마세요. 누군가 즉각적인 위험에 처했다면 운영진을 기다리지 말고 지역 긴급 구조 기관에 연락하세요."
+        ]
+      },
+      {
+        "id": "honesty",
+        "title": "누가 말하는지 분명히 밝히세요",
+        "paragraphs": [
+          "누가 계정을 운영하는지 속이지 않는 한 가명, 팬 페이지, 패러디는 환영합니다. 비공식 계정이라면 이를 명시하세요. 지원 담당자를 사칭하거나 로그인 정보를 요구하거나 속임수 결제 링크를 게시하지 마세요. 가짜 계정으로 팔로워, 투표, 신고 수를 부풀리지 마세요."
+        ]
+      },
+      {
+        "id": "posts-and-apps",
+        "title": "게시물, 게임, 봇에서도 타인을 배려하세요",
+        "paragraphs": [
+          "노골적인 성적 자료를 게시하거나 그쪽으로 사람들을 유도하지 마세요. 악성 파일을 공유하거나 남의 작업물을 허락 없이 복제하거나 앱 설치나 채팅 참여를 강요하지 마세요. 유용한 봇은 스스로 상호작용을 선택한 사람에게 응답하며 그룹 구성원 목록을 단체 발송 명단으로 쓰지 않습니다."
+        ]
+      },
+      {
+        "id": "reports",
+        "title": "사본이 아닌 원본을 신고하세요",
+        "paragraphs": [
+          "게시물 메뉴에서 ‘신고’를 누르고 사유를 선택한 뒤 필요하면 상황을 설명하세요. 로그인해야 합니다. 위협이나 사적인 정보라면 내용을 반복하지 말고 원본을 가리키세요. 운영진을 기다리지 않고 계정을 차단할 수도 있지만 차단은 신고와 다릅니다.",
+          "자동 검사는 일부 텍스트와 링크를 감지하지만 모든 유해 이미지나 메시지를 찾아내지는 못합니다. 운영진은 신고를 기각하거나 콘텐츠를 제한하거나 경고하거나 계정을 정지할 수 있습니다. 본인에 대한 결정이 잘못됐다고 생각하면 로그인 후 이의 제기 양식에 이유를 적어 주세요."
+        ],
+        "links": [
+          {
+            "label": "이의 제기 양식 열기(로그인 필요)",
+            "href": "/admin"
+          },
+          {
+            "label": "이용약관",
+            "href": "/terms"
+          }
+        ]
+      }
+    ]
+  },
+  "id": {
+    "title": "Pedoman komunitas",
+    "lead": "Usulan pedoman ini mencakup postingan, profil, ruang, obrolan, dan integrasi di incommon.rocks. Di sini juga dijelaskan cara menggunakan sarana pelaporan dan banding yang sudah tersedia.",
+    "sections": [
+      {
+        "id": "boundaries",
+        "title": "Hormati orang yang Anda ajak bicara",
+        "paragraphs": [
+          "Tanggapi gagasannya tanpa menyerang orang yang menyampaikannya. Jangan mengancam, menguntit, mengajak orang lain melecehkan seseorang, atau menyerang orang karena identitasnya. Jika seseorang memblokir Anda atau menolak undangan, jangan gunakan akun lain, grup, bot, atau teman agar tetap bisa menghubunginya."
+        ]
+      },
+      {
+        "id": "privacy",
+        "title": "Biarkan orang menentukan informasi yang mereka ungkapkan",
+        "paragraphs": [
+          "Jangan sebarkan alamat rumah, lokasi persis, kode pemulihan, atau informasi pribadi orang lain. Jangan bagikan gambar intim tanpa persetujuan semua orang yang tampak di dalamnya atau mengancam akan memublikasikannya. Diizinkan mengikuti percakapan pribadi bukan berarti Anda boleh menyebarkan isinya."
+        ]
+      },
+      {
+        "id": "young-people",
+        "title": "Lindungi anak dan remaja",
+        "paragraphs": [
+          "Di sini tidak ada tempat untuk pendekatan terhadap anak dengan tujuan seksual, eksploitasi seksual anak, atau permintaan gambar seksual anak di bawah umur. Jangan membuat, meminta, atau menyebarkan materi tersebut, bahkan untuk memperingatkan orang lain. Laporkan sumber asli melalui tautan atau pengenal; jangan unduh, teruskan, atau lampirkan salinannya. Jika seseorang berada dalam bahaya langsung, hubungi layanan darurat setempat tanpa menunggu moderator."
+        ]
+      },
+      {
+        "id": "honesty",
+        "title": "Perjelas siapa yang berbicara",
+        "paragraphs": [
+          "Nama samaran, halaman penggemar, dan parodi diperbolehkan selama tidak menyesatkan orang tentang siapa pengelola akun. Jelaskan jika akun bukan akun resmi. Jangan menyamar sebagai petugas dukungan, meminta informasi masuk, mengunggah tautan pembayaran yang menipu, atau menggunakan akun palsu untuk menggelembungkan jumlah pengikut, suara, atau laporan."
+        ]
+      },
+      {
+        "id": "posts-and-apps",
+        "title": "Pertimbangkan orang lain saat membuat postingan, gim, dan bot",
+        "paragraphs": [
+          "Jangan publikasikan materi seksual eksplisit atau mengarahkan orang ke sana. Jangan bagikan berkas berbahaya, menyalin karya tanpa izin, atau mendesak orang untuk memasang aplikasi atau bergabung ke obrolan. Bot yang berguna merespons orang yang memilih berinteraksi dengannya; bot tidak mengubah daftar anggota grup menjadi daftar penerima pesan massal."
+        ]
+      },
+      {
+        "id": "reports",
+        "title": "Laporkan sumber asli, bukan salinannya",
+        "paragraphs": [
+          "Buka menu postingan, pilih «Laporkan», pilih alasan, dan tambahkan konteks bila perlu. Anda harus masuk. Untuk ancaman atau informasi pribadi, tunjukkan sumber aslinya tanpa mengulang isinya. Anda juga dapat memblokir akun tanpa menunggu moderator; memblokir tidak sama dengan melaporkan.",
+          "Pemeriksaan otomatis mendeteksi sebagian teks dan tautan, bukan setiap gambar atau pesan berbahaya. Moderator dapat menolak laporan, membatasi konten, memberi peringatan, atau menangguhkan akun. Jika menurut Anda keputusan tentang Anda keliru, masuk dan jelaskan alasannya di formulir banding."
+        ],
+        "links": [
+          {
+            "label": "Buka formulir banding (harus masuk)",
+            "href": "/admin"
+          },
+          {
+            "label": "Ketentuan penggunaan",
+            "href": "/terms"
+          }
+        ]
+      }
+    ]
+  },
+  "vi": {
+    "title": "Nguyên tắc cộng đồng",
+    "lead": "Dự thảo này áp dụng cho bài đăng, hồ sơ, không gian, cuộc trò chuyện và các tích hợp trên incommon.rocks. Nội dung cũng giải thích cách dùng các công cụ báo cáo và khiếu nại hiện có.",
+    "sections": [
+      {
+        "id": "boundaries",
+        "title": "Tôn trọng người ở phía bên kia",
+        "paragraphs": [
+          "Hãy phản biện ý kiến, đừng công kích người nêu ý kiến. Không đe dọa, đeo bám, lôi kéo người khác quấy rối hoặc tấn công ai vì bản sắc của họ. Nếu ai đó chặn bạn hoặc từ chối lời mời, đừng đổi tài khoản hay nhờ nhóm, bot hoặc bạn bè tiếp tục liên lạc với họ."
+        ]
+      },
+      {
+        "id": "privacy",
+        "title": "Để mỗi người tự quyết định điều muốn tiết lộ",
+        "paragraphs": [
+          "Không công khai địa chỉ nhà, vị trí chính xác, mã khôi phục hoặc thông tin riêng tư của người khác. Không chia sẻ hình ảnh thân mật khi chưa được tất cả những người xuất hiện đồng ý, cũng không đe dọa công bố chúng. Được tham gia một cuộc trò chuyện riêng không có nghĩa là được phép công khai nội dung."
+        ]
+      },
+      {
+        "id": "young-people",
+        "title": "Bảo vệ trẻ em và thanh thiếu niên",
+        "paragraphs": [
+          "Nơi đây không chấp nhận việc dụ dỗ trẻ em vì mục đích tình dục, bóc lột tình dục trẻ em hay yêu cầu hình ảnh tình dục của người chưa thành niên. Không tạo, yêu cầu hoặc phát tán các tài liệu đó, kể cả để cảnh báo. Hãy báo cáo bản gốc bằng liên kết hoặc mã định danh; đừng tải xuống, chuyển tiếp hay đính kèm bản sao. Nếu có người đang gặp nguy hiểm tức thời, hãy liên hệ dịch vụ khẩn cấp địa phương thay vì chờ kiểm duyệt viên."
+        ]
+      },
+      {
+        "id": "honesty",
+        "title": "Nêu rõ ai đang lên tiếng",
+        "paragraphs": [
+          "Bạn có thể dùng bút danh, lập trang người hâm mộ hoặc trang nhại, miễn là không khiến người khác hiểu lầm về người quản lý tài khoản. Hãy nêu rõ nếu đây không phải tài khoản chính thức. Không mạo danh nhân viên hỗ trợ, xin thông tin đăng nhập, đăng liên kết thanh toán lừa đảo hoặc dùng tài khoản giả để tăng lượt theo dõi, phiếu bầu hay số báo cáo."
+        ]
+      },
+      {
+        "id": "posts-and-apps",
+        "title": "Quan tâm đến người khác khi đăng bài, làm trò chơi và bot",
+        "paragraphs": [
+          "Không đăng tài liệu tình dục lộ liễu hoặc hướng người khác đến đó. Không chia sẻ tệp độc hại, sao chép tác phẩm khi chưa được phép hay ép ai cài ứng dụng hoặc tham gia trò chuyện. Bot hữu ích phản hồi những người chủ động tương tác; nó không biến danh sách thành viên nhóm thành danh sách gửi tin hàng loạt."
+        ]
+      },
+      {
+        "id": "reports",
+        "title": "Báo cáo bản gốc, không báo cáo bản sao",
+        "paragraphs": [
+          "Mở menu của bài đăng, chọn «Báo cáo», chọn lý do và bổ sung thông tin nếu cần. Bạn phải đăng nhập. Nếu có lời đe dọa hoặc thông tin riêng tư, hãy chỉ đến bản gốc thay vì nhắc lại nội dung. Bạn cũng có thể chặn tài khoản mà không cần đợi kiểm duyệt viên; chặn không đồng nghĩa với báo cáo.",
+          "Kiểm tra tự động phát hiện một số văn bản và liên kết, nhưng không phát hiện được mọi hình ảnh hay tin nhắn gây hại. Kiểm duyệt viên có thể bác báo cáo, hạn chế nội dung, cảnh cáo hoặc tạm đình chỉ tài khoản. Nếu nghĩ rằng quyết định liên quan đến mình là sai, hãy đăng nhập và giải thích lý do trong biểu mẫu khiếu nại."
+        ],
+        "links": [
+          {
+            "label": "Mở biểu mẫu khiếu nại (cần đăng nhập)",
+            "href": "/admin"
+          },
+          {
+            "label": "Điều khoản sử dụng",
+            "href": "/terms"
+          }
+        ]
+      }
+    ]
+  },
+  "th": {
+    "title": "แนวทางปฏิบัติของชุมชน",
+    "lead": "ร่างแนวทางนี้ครอบคลุมโพสต์ โปรไฟล์ พื้นที่สนทนา แชต และการเชื่อมต่อกับบริการอื่นบน incommon.rocks พร้อมอธิบายวิธีใช้เครื่องมือรายงานและอุทธรณ์ที่มีอยู่ในปัจจุบัน",
+    "sections": [
+      {
+        "id": "boundaries",
+        "title": "เคารพคนที่คุณกำลังพูดด้วย",
+        "paragraphs": [
+          "โต้แย้งความคิดเห็นโดยไม่โจมตีผู้แสดงความเห็น อย่าข่มขู่ สะกดรอย ชักชวนผู้อื่นให้รุมคุกคาม หรือโจมตีใครเพราะตัวตนของเขา หากมีคนบล็อกคุณหรือปฏิเสธคำเชิญ อย่าเปลี่ยนบัญชีหรือติดต่อซ้ำผ่านกลุ่ม บอต หรือเพื่อน"
+        ]
+      },
+      {
+        "id": "privacy",
+        "title": "ให้แต่ละคนตัดสินใจเองว่าจะเปิดเผยอะไร",
+        "paragraphs": [
+          "อย่าเปิดเผยที่อยู่บ้าน ตำแหน่งที่แน่นอน รหัสกู้คืน หรือข้อมูลส่วนตัวอื่น ๆ ของผู้อื่น อย่าเผยแพร่ภาพส่วนตัวเชิงวาบหวิวโดยไม่ได้รับความยินยอมจากทุกคนในภาพ หรือข่มขู่ว่าจะเผยแพร่ การได้รับอนุญาตให้เข้าร่วมบทสนทนาส่วนตัวไม่ได้หมายความว่าคุณมีสิทธิ์นำเนื้อหาไปเปิดเผย"
+        ]
+      },
+      {
+        "id": "young-people",
+        "title": "ปกป้องเด็กและเยาวชน",
+        "paragraphs": [
+          "ที่นี่ไม่ยอมรับการล่อลวงเด็กเพื่อจุดประสงค์ทางเพศ การแสวงหาประโยชน์ทางเพศจากเด็ก หรือการขอภาพทางเพศของผู้เยาว์ ห้ามทำ ขอ หรือส่งต่อสื่อดังกล่าว แม้จะมีเจตนาเตือนผู้อื่นก็ตาม ให้รายงานด้วยลิงก์หรือรหัสระบุต้นฉบับ อย่าดาวน์โหลด ส่งต่อ หรือแนบสำเนา หากมีผู้ตกอยู่ในอันตรายเฉพาะหน้า ให้ติดต่อหน่วยฉุกเฉินในพื้นที่ทันทีโดยไม่ต้องรอผู้ดูแล"
+        ]
+      },
+      {
+        "id": "honesty",
+        "title": "ระบุให้ชัดว่าใครเป็นผู้สื่อสาร",
+        "paragraphs": [
+          "ใช้นามแฝง ทำแฟนเพจ หรือทำบัญชีล้อเลียนได้หากไม่ทำให้เข้าใจผิดว่าใครดูแลบัญชี หากเป็นบัญชีที่ไม่เป็นทางการให้ระบุไว้ชัดเจน อย่าแอบอ้างเป็นเจ้าหน้าที่สนับสนุน ขอข้อมูลเข้าสู่ระบบ โพสต์ลิงก์ชำระเงินหลอกลวง หรือใช้บัญชีปลอมเพื่อปั่นยอดผู้ติดตาม คะแนนโหวต หรือจำนวนรายงาน"
+        ]
+      },
+      {
+        "id": "posts-and-apps",
+        "title": "คำนึงถึงผู้อื่นเมื่อสร้างโพสต์ เกม และบอต",
+        "paragraphs": [
+          "อย่าเผยแพร่สื่อทางเพศที่โจ่งแจ้งหรือชี้ทางให้ผู้อื่นเข้าถึง อย่าแชร์ไฟล์อันตราย คัดลอกผลงานผู้อื่นโดยไม่ได้รับอนุญาต หรือกดดันให้ใครติดตั้งแอปหรือเข้าร่วมแชต บอตที่มีประโยชน์ตอบคนที่เลือกจะโต้ตอบด้วย ไม่ได้นำรายชื่อสมาชิกกลุ่มไปใช้ส่งข้อความหาทุกคน"
+        ]
+      },
+      {
+        "id": "reports",
+        "title": "รายงานต้นฉบับ ไม่ใช่สำเนา",
+        "paragraphs": [
+          "เปิดเมนูของโพสต์ เลือก «รายงาน» ระบุเหตุผล และเพิ่มรายละเอียดหากจำเป็น คุณต้องเข้าสู่ระบบก่อน หากเป็นคำข่มขู่หรือข้อมูลส่วนตัว ให้ชี้ไปยังต้นฉบับแทนการเผยแพร่เนื้อหาซ้ำ คุณบล็อกบัญชีได้โดยไม่ต้องรอผู้ดูแล แต่การบล็อกไม่ใช่การรายงาน",
+          "ระบบอัตโนมัติตรวจพบข้อความและลิงก์ได้บางส่วน แต่ไม่อาจตรวจพบรูปภาพหรือข้อความที่เป็นอันตรายทุกกรณี ผู้ดูแลอาจยกคำร้อง จำกัดเนื้อหา ตักเตือน หรือระงับบัญชี หากคิดว่าคำตัดสินเกี่ยวกับคุณผิดพลาด ให้เข้าสู่ระบบและอธิบายเหตุผลในแบบฟอร์มอุทธรณ์"
+        ],
+        "links": [
+          {
+            "label": "เปิดแบบฟอร์มอุทธรณ์ (ต้องเข้าสู่ระบบ)",
+            "href": "/admin"
+          },
+          {
+            "label": "ข้อกำหนดการใช้งาน",
+            "href": "/terms"
+          }
+        ]
+      }
+    ]
+  },
+  "hi": {
+    "title": "समुदाय के दिशानिर्देश",
+    "lead": "ये प्रस्तावित दिशानिर्देश incommon.rocks पर पोस्ट, प्रोफ़ाइल, स्पेस, चैट और इंटीग्रेशन के लिए हैं। इनमें बताया गया है कि अभी उपलब्ध रिपोर्ट और अपील की सुविधाओं का उपयोग कैसे करें।",
+    "sections": [
+      {
+        "id": "boundaries",
+        "title": "दूसरे व्यक्ति का सम्मान करें",
+        "paragraphs": [
+          "किसी के विचार से असहमति जताएँ, न कि उसे व्यक्त करने वाले पर हमला करें। किसी को धमकाएँ नहीं, उसका पीछा न करें, उसके ख़िलाफ़ लोगों को उत्पीड़न के लिए न जुटाएँ और उसकी पहचान के कारण उसे निशाना न बनाएँ। अगर कोई आपको ब्लॉक करता है या निमंत्रण ठुकराता है तो दूसरे खाते, समूह, बॉट या दोस्त के ज़रिए संपर्क जारी न रखें।"
+        ]
+      },
+      {
+        "id": "privacy",
+        "title": "लोगों को तय करने दें कि वे क्या साझा करें",
+        "paragraphs": [
+          "किसी का घर का पता, सटीक स्थान, रिकवरी कोड या दूसरी निजी जानकारी उजागर न करें। अंतरंग तस्वीरों में दिखाई देने वाले हर व्यक्ति की सहमति के बिना उन्हें साझा न करें, न ही उन्हें प्रकाशित करने की धमकी दें। निजी बातचीत में शामिल होने की अनुमति उसकी बातें सार्वजनिक करने की अनुमति नहीं है।"
+        ]
+      },
+      {
+        "id": "young-people",
+        "title": "बच्चों और युवाओं की सुरक्षा करें",
+        "paragraphs": [
+          "यहाँ बच्चों को यौन उद्देश्यों के लिए फुसलाने, उनके यौन शोषण या नाबालिगों की यौन तस्वीरें माँगने की कोई जगह नहीं है। दूसरों को चेतावनी देने के लिए भी ऐसी सामग्री न बनाएँ, न माँगें और न बाँटें। मूल सामग्री का लिंक या पहचान संख्या देकर रिपोर्ट करें; उसे डाउनलोड न करें, आगे न भेजें और प्रति संलग्न न करें। अगर किसी को तत्काल ख़तरा है तो मॉडरेटर का इंतज़ार करने के बजाय स्थानीय आपातकालीन सेवा से संपर्क करें।"
+        ]
+      },
+      {
+        "id": "honesty",
+        "title": "स्पष्ट करें कि कौन बोल रहा है",
+        "paragraphs": [
+          "छद्म नाम, प्रशंसक पेज और पैरोडी स्वीकार्य हैं, बशर्ते इनसे यह भ्रम न हो कि खाता कौन चलाता है। अगर खाता आधिकारिक नहीं है तो यह साफ़ बताएँ। सहायता दल का सदस्य बनकर पेश न आएँ, लॉगिन जानकारी न माँगें, धोखाधड़ी वाले भुगतान लिंक साझा न करें और फ़ॉलोअर, वोट या रिपोर्ट की संख्या बढ़ाने के लिए नकली खातों का इस्तेमाल न करें।"
+        ]
+      },
+      {
+        "id": "posts-and-apps",
+        "title": "पोस्ट, गेम और बॉट में दूसरों का ध्यान रखें",
+        "paragraphs": [
+          "खुली यौन सामग्री प्रकाशित न करें और न ही लोगों को उसकी ओर भेजें। हानिकारक फ़ाइलें साझा न करें, बिना अनुमति किसी के काम की नकल न करें और लोगों पर ऐप इंस्टॉल करने या चैट में शामिल होने का दबाव न डालें। उपयोगी बॉट उनका जवाब देता है जो उससे बातचीत करना चुनते हैं; वह समूह के सदस्यों की सूची का इस्तेमाल सामूहिक संदेश भेजने के लिए नहीं करता।"
+        ]
+      },
+      {
+        "id": "reports",
+        "title": "मूल सामग्री की रिपोर्ट करें, उसकी प्रति की नहीं",
+        "paragraphs": [
+          "पोस्ट का मेन्यू खोलें, «रिपोर्ट करें» चुनें, कारण बताएँ और ज़रूरत हो तो संदर्भ जोड़ें। इसके लिए लॉगिन करना ज़रूरी है। धमकी या निजी जानकारी के मामले में सामग्री दोहराने के बजाय मूल पोस्ट का संदर्भ दें। मॉडरेटर का इंतज़ार किए बिना आप खाता ब्लॉक भी कर सकते हैं; ब्लॉक करना रिपोर्ट करने से अलग है।",
+          "स्वचालित जाँच कुछ टेक्स्ट और लिंक पहचानती है, लेकिन हर हानिकारक तस्वीर या संदेश नहीं। मॉडरेटर रिपोर्ट खारिज कर सकते हैं, सामग्री सीमित कर सकते हैं, चेतावनी दे सकते हैं या खाता निलंबित कर सकते हैं। अगर आपको लगता है कि आपके बारे में लिया गया फ़ैसला ग़लत है तो लॉगिन करके अपील फ़ॉर्म में कारण बताएँ।"
+        ],
+        "links": [
+          {
+            "label": "अपील फ़ॉर्म खोलें (लॉगिन ज़रूरी है)",
+            "href": "/admin"
+          },
+          {
+            "label": "उपयोग की शर्तें",
+            "href": "/terms"
+          }
+        ]
+      }
+    ]
+  },
+  "ro": {
+    "title": "Regulile comunității",
+    "lead": "Acest proiect de reguli privește postările, profilurile, spațiile, conversațiile și integrările de pe incommon.rocks. Explică și cum poți folosi instrumentele disponibile acum pentru sesizări și contestații.",
+    "sections": [
+      {
+        "id": "boundaries",
+        "title": "Respectă persoana cu care vorbești",
+        "paragraphs": [
+          "Critică ideea fără a ataca persoana care a exprimat-o. Nu amenința, nu urmări și nu organiza hărțuirea cuiva. Nu ataca oameni din cauza identității lor. Dacă cineva te blochează sau îți refuză invitația, nu încerca să păstrezi contactul prin alt cont, un grup, un bot sau un prieten."
+        ]
+      },
+      {
+        "id": "privacy",
+        "title": "Lasă oamenii să decidă ce dezvăluie",
+        "paragraphs": [
+          "Nu dezvălui adresa de acasă, locația exactă, codurile de recuperare sau alte informații private ale cuiva. Nu distribui imagini intime fără acordul tuturor persoanelor din ele și nu amenința cu publicarea lor. Accesul la o conversație privată nu înseamnă permisiunea de a-i face public conținutul."
+        ]
+      },
+      {
+        "id": "young-people",
+        "title": "Protejează copiii și tinerii",
+        "paragraphs": [
+          "Atragerea copiilor în scopuri sexuale, exploatarea lor sexuală și solicitările de imagini sexuale cu minori nu au loc aici. Nu crea, nu solicita și nu distribui astfel de materiale, nici măcar pentru a-i avertiza pe alții. Raportează originalul prin link sau identificator; nu îl descărca, nu îl redirecționa și nu atașa o copie. În caz de pericol imediat, contactează serviciile locale de urgență fără a aștepta moderatorii."
+        ]
+      },
+      {
+        "id": "honesty",
+        "title": "Arată clar cine vorbește",
+        "paragraphs": [
+          "Pseudonimele, paginile de fani și parodiile sunt binevenite dacă nu induc în eroare cu privire la cine administrează contul. Precizează când contul nu este oficial. Nu te da drept personal de asistență, nu cere date de autentificare, nu posta linkuri de plată înșelătoare și nu folosi conturi false pentru a umfla numărul de urmăritori, voturi sau sesizări."
+        ]
+      },
+      {
+        "id": "posts-and-apps",
+        "title": "Ține cont de ceilalți în postări, jocuri și boți",
+        "paragraphs": [
+          "Nu publica materiale sexuale explicite și nu îndruma oamenii către ele. Nu distribui fișiere dăunătoare, nu copia lucrările altcuiva fără permisiune și nu presa oamenii să instaleze o aplicație sau să intre într-o conversație. Un bot util răspunde celor care aleg să interacționeze cu el; nu transformă membrii grupului într-o listă de distribuție."
+        ]
+      },
+      {
+        "id": "reports",
+        "title": "Raportează originalul, nu o copie",
+        "paragraphs": [
+          "Deschide meniul postării, alege „Raportează”, selectează un motiv și adaugă context dacă este util. Trebuie să fii conectat. În caz de amenințări sau informații private, indică originalul în loc să reproduci conținutul. Poți și bloca un cont fără să aștepți un moderator; blocarea nu ține loc de sesizare.",
+          "Verificările automate detectează unele texte și linkuri, dar nu toate imaginile sau mesajele dăunătoare. Moderatorii pot respinge o sesizare, limita conținutul, avertiza o persoană sau suspenda un cont. Dacă o decizie care te privește ți se pare greșită, autentifică-te și explică motivul în formularul de contestație."
+        ],
+        "links": [
+          {
+            "label": "Deschide formularul de contestație (necesită autentificare)",
+            "href": "/admin"
+          },
+          {
+            "label": "Condiții de utilizare",
+            "href": "/terms"
+          }
+        ]
+      }
+    ]
+  },
+  "el": {
+    "title": "Κανόνες της κοινότητας",
+    "lead": "Αυτό το σχέδιο κανόνων καλύπτει τις αναρτήσεις, τα προφίλ, τους χώρους, τις συνομιλίες και τις διασυνδέσεις στο incommon.rocks. Εξηγεί επίσης πώς χρησιμοποιούνται τα εργαλεία αναφοράς και ένστασης που είναι ήδη διαθέσιμα.",
+    "sections": [
+      {
+        "id": "boundaries",
+        "title": "Σεβάσου τον άνθρωπο απέναντί σου",
+        "paragraphs": [
+          "Διαφώνησε με την ιδέα χωρίς να στοχοποιείς το άτομο που την εξέφρασε. Μην απειλείς, μην καταδιώκεις, μην οργανώνεις παρενόχληση και μην επιτίθεσαι σε ανθρώπους λόγω της ταυτότητάς τους. Αν κάποιος σε αποκλείσει ή αρνηθεί πρόσκληση, μη χρησιμοποιήσεις άλλο λογαριασμό, ομάδα, bot ή φίλο για να συνεχίσεις την επικοινωνία."
+        ]
+      },
+      {
+        "id": "privacy",
+        "title": "Άφησε τους ανθρώπους να αποφασίζουν τι αποκαλύπτουν",
+        "paragraphs": [
+          "Μην αποκαλύπτεις διευθύνσεις κατοικίας, ακριβείς τοποθεσίες, κωδικούς ανάκτησης ή άλλες ιδιωτικές πληροφορίες τρίτων. Μην κοινοποιείς προσωπικές ερωτικές εικόνες χωρίς τη συναίνεση όλων όσοι απεικονίζονται και μην απειλείς να τις δημοσιεύσεις. Η πρόσβαση σε ιδιωτική συνομιλία δεν αποτελεί άδεια δημοσιοποίησης του περιεχομένου της."
+        ]
+      },
+      {
+        "id": "young-people",
+        "title": "Προστάτευε τα παιδιά και τους νέους",
+        "paragraphs": [
+          "Δεν υπάρχει θέση εδώ για προσέγγιση παιδιών για σεξουαλικούς σκοπούς, σεξουαλική εκμετάλλευση παιδιών ή αιτήματα για σεξουαλικές εικόνες ανηλίκων. Μη δημιουργείς, ζητάς ή διανέμεις τέτοιο υλικό, ακόμη και για προειδοποίηση. Ανάφερε το πρωτότυπο με σύνδεσμο ή αναγνωριστικό· μην το κατεβάσεις, μην το προωθήσεις και μην επισυνάψεις αντίγραφο. Αν κάποιος διατρέχει άμεσο κίνδυνο, επικοινώνησε με τις τοπικές υπηρεσίες έκτακτης ανάγκης αντί να περιμένεις τους συντονιστές."
+        ]
+      },
+      {
+        "id": "honesty",
+        "title": "Διευκρίνισε ποιος μιλά",
+        "paragraphs": [
+          "Τα ψευδώνυμα, οι σελίδες θαυμαστών και η παρωδία είναι ευπρόσδεκτα εφόσον δεν παραπλανούν σχετικά με το ποιος διαχειρίζεται τον λογαριασμό. Διευκρίνισε τυχόν ανεπίσημη σχέση. Μην παριστάνεις το προσωπικό υποστήριξης, μη ζητάς στοιχεία σύνδεσης, μη δημοσιεύεις παραπλανητικούς συνδέσμους πληρωμής και μη χρησιμοποιείς ψεύτικους λογαριασμούς για τεχνητή αύξηση ακολούθων, ψήφων ή αναφορών."
+        ]
+      },
+      {
+        "id": "posts-and-apps",
+        "title": "Σκέψου τους άλλους στις αναρτήσεις, τα παιχνίδια και τα bot",
+        "paragraphs": [
+          "Μη δημοσιεύεις σεξουαλικά ρητό υλικό και μην παραπέμπεις άλλους σε αυτό. Μην κοινοποιείς κακόβουλα αρχεία, μην αντιγράφεις ξένα έργα χωρίς άδεια και μην πιέζεις κάποιον να εγκαταστήσει εφαρμογή ή να συμμετάσχει σε συνομιλία. Ένα χρήσιμο bot απαντά σε όσους επιλέγουν να αλληλεπιδράσουν μαζί του· δεν μετατρέπει τη λίστα μελών μιας ομάδας σε λίστα μαζικής αποστολής."
+        ]
+      },
+      {
+        "id": "reports",
+        "title": "Ανάφερε το πρωτότυπο, όχι αντίγραφο",
+        "paragraphs": [
+          "Άνοιξε το μενού της ανάρτησης, επίλεξε «Αναφορά», διάλεξε λόγο και πρόσθεσε πληροφορίες αν χρειάζεται. Πρέπει να είσαι συνδεδεμένος. Για απειλές ή ιδιωτικά στοιχεία, υπόδειξε το πρωτότυπο αντί να επαναλάβεις το περιεχόμενο. Μπορείς επίσης να αποκλείσεις έναν λογαριασμό χωρίς να περιμένεις συντονιστή· ο αποκλεισμός δεν είναι αναφορά.",
+          "Οι αυτόματοι έλεγχοι εντοπίζουν ορισμένα κείμενα και συνδέσμους, όχι κάθε επιβλαβή εικόνα ή μήνυμα. Οι συντονιστές μπορούν να απορρίψουν μια αναφορά, να περιορίσουν περιεχόμενο, να προειδοποιήσουν κάποιον ή να αναστείλουν έναν λογαριασμό. Αν θεωρείς λανθασμένη μια απόφαση που σε αφορά, συνδέσου και εξήγησε γιατί στη φόρμα ένστασης."
+        ],
+        "links": [
+          {
+            "label": "Άνοιγμα φόρμας ένστασης (απαιτείται σύνδεση)",
+            "href": "/admin"
+          },
+          {
+            "label": "Όροι χρήσης",
+            "href": "/terms"
+          }
+        ]
+      }
+    ]
+  },
+  "hu": {
+    "title": "Közösségi irányelvek",
+    "lead": "Az irányelvek tervezete az incommon.rocks bejegyzéseire, profiljaira, közösségi tereire, csevegéseire és integrációira vonatkozik. Azt is leírja, hogyan használhatod a már elérhető bejelentési és fellebbezési lehetőségeket.",
+    "sections": [
+      {
+        "id": "boundaries",
+        "title": "Tiszteld a másik embert",
+        "paragraphs": [
+          "A véleménnyel vitázz, ne azt támadd, aki megosztotta. Ne fenyegess vagy kövess senkit, ne szervezz zaklatást, és senkit ne támadj azért, aki. Ha valaki letilt vagy elutasít egy meghívást, ne kerüld meg a döntését másik fiókkal, csoporttal, bottal vagy barát segítségével."
+        ]
+      },
+      {
+        "id": "privacy",
+        "title": "Mindenki maga dönthesse el, mit oszt meg",
+        "paragraphs": [
+          "Ne hozd nyilvánosságra más lakcímét, pontos tartózkodási helyét, helyreállítási kódjait vagy más bizalmas adatait. Intim képet csak az összes szereplő beleegyezésével ossz meg, és ne fenyegess a közzétételével. Attól, hogy részt vehetsz egy magánbeszélgetésben, még nincs engedélyed nyilvánosságra hozni a tartalmát."
+        ]
+      },
+      {
+        "id": "young-people",
+        "title": "Óvd a gyerekeket és a fiatalokat",
+        "paragraphs": [
+          "Itt nincs helye a gyerekek szexuális célú behálózásának vagy kizsákmányolásának, sem a kiskorúakat ábrázoló szexuális képek kérésének. Ilyen anyagot figyelmeztetés céljából se készíts, kérj vagy terjessz. Az eredetit jelentsd hivatkozással vagy azonosítóval; ne töltsd le, ne továbbítsd és ne csatolj másolatot. Közvetlen veszély esetén fordulj a helyi segélyszolgálathoz, ne várj a moderátorokra."
+        ]
+      },
+      {
+        "id": "honesty",
+        "title": "Legyen egyértelmű, ki beszél",
+        "paragraphs": [
+          "Az álnév, a rajongói oldal és a paródia is szívesen látott, ha nem téveszt meg senkit azzal kapcsolatban, hogy ki vezeti a fiókot. Jelezd, ha a kapcsolat nem hivatalos. Ne add ki magad ügyfélszolgálati munkatársnak, ne kérj belépési adatokat, ne ossz meg megtévesztő fizetési linkeket, és ne használj hamis fiókokat követők, szavazatok vagy bejelentések gyártására."
+        ]
+      },
+      {
+        "id": "posts-and-apps",
+        "title": "A bejegyzéseknél, játékoknál és botoknál is gondolj másokra",
+        "paragraphs": [
+          "Ne tegyél közzé nyíltan szexuális tartalmat, és ne irányíts oda másokat. Ne ossz meg kártékony fájlokat, ne másold engedély nélkül más munkáját, és ne gyakorolj nyomást senkire, hogy telepítsen egy alkalmazást vagy csatlakozzon egy beszélgetéshez. A hasznos bot annak válaszol, aki kapcsolatba akar lépni vele; nem csinál a csoport taglistájából levelezőlistát."
+        ]
+      },
+      {
+        "id": "reports",
+        "title": "Az eredetit jelentsd, ne a másolatot",
+        "paragraphs": [
+          "Nyisd meg a bejegyzés menüjét, válaszd a „Jelentés” lehetőséget, add meg az okot, és ha segít, írd le a körülményeket. Ehhez be kell jelentkezned. Fenyegetés vagy magánjellegű adat esetén hivatkozz az eredetire, ne ismételd meg a tartalmát. A fiókot moderátor nélkül is letilthatod; a tiltás nem azonos a bejelentéssel.",
+          "Az automatikus ellenőrzés felismer egyes szövegeket és hivatkozásokat, de nem minden káros képet vagy üzenetet. A moderátorok elutasíthatják a bejelentést, korlátozhatnak tartalmat, figyelmeztethetnek valakit vagy felfüggeszthetnek egy fiókot. Ha szerinted téves döntés született rólad, jelentkezz be, és a fellebbezési űrlapon indokold meg, miért."
+        ],
+        "links": [
+          {
+            "label": "Fellebbezési űrlap megnyitása (bejelentkezés szükséges)",
+            "href": "/admin"
+          },
+          {
+            "label": "Felhasználási feltételek",
+            "href": "/terms"
+          }
+        ]
+      }
+    ]
+  },
+  "da": {
+    "title": "Retningslinjer for fællesskabet",
+    "lead": "Dette udkast til retningslinjer gælder for opslag, profiler, rum, chats og integrationer på incommon.rocks. Det forklarer også, hvordan du bruger de eksisterende værktøjer til at anmelde og klage.",
+    "sections": [
+      {
+        "id": "boundaries",
+        "title": "Respekter personen på den anden side",
+        "paragraphs": [
+          "Gå i rette med en idé uden at angribe den, der har udtrykt den. Du må ikke true eller forfølge nogen, organisere chikane eller angribe mennesker på grund af deres identitet. Hvis nogen blokerer dig eller afslår en invitation, så brug ikke en anden konto, en gruppe, en bot eller en ven til fortsat at kontakte dem."
+        ]
+      },
+      {
+        "id": "privacy",
+        "title": "Lad folk selv bestemme, hvad de afslører",
+        "paragraphs": [
+          "Del ikke andres hjemmeadresse, præcise placering, gendannelseskoder eller andre private oplysninger. Del ikke intime billeder uden samtykke fra alle på billedet, og tru ikke med at offentliggøre dem. Adgang til en privat samtale giver ikke tilladelse til at offentliggøre indholdet."
+        ]
+      },
+      {
+        "id": "young-people",
+        "title": "Beskyt børn og unge",
+        "paragraphs": [
+          "Der er ikke plads til grooming, seksuel udnyttelse af børn eller anmodninger om seksuelle billeder af mindreårige. Fremstil, efterspørg eller del ikke sådant materiale, heller ikke for at advare andre. Anmeld originalen med et link eller en identifikator; download den ikke, videresend den ikke, og vedhæft ikke en kopi. Kontakt det lokale alarmberedskab ved akut fare i stedet for at vente på moderation."
+        ]
+      },
+      {
+        "id": "honesty",
+        "title": "Gør det tydeligt, hvem der taler",
+        "paragraphs": [
+          "Pseudonymer, fansider og parodier er velkomne, når de ikke vildleder om, hvem der står bag kontoen. Angiv tydeligt, hvis tilknytningen er uofficiel. Udgiv dig ikke for at være fra supporten, bed ikke om loginoplysninger, del ikke vildledende betalingslinks, og brug ikke falske konti til at oppuste antallet af følgere, stemmer eller anmeldelser."
+        ]
+      },
+      {
+        "id": "posts-and-apps",
+        "title": "Vis hensyn i opslag, spil og bots",
+        "paragraphs": [
+          "Offentliggør ikke seksuelt eksplicit materiale, og henvis ikke andre til det. Del ikke skadelige filer, kopiér ikke andres arbejde uden tilladelse, og pres ikke nogen til at installere en app eller deltage i en chat. En nyttig bot svarer dem, der selv har valgt at bruge den; den gør ikke en gruppes medlemsliste til en udsendelsesliste."
+        ]
+      },
+      {
+        "id": "reports",
+        "title": "Anmeld originalen, ikke en kopi",
+        "paragraphs": [
+          "Åbn opslagets menu, vælg »Anmeld«, vælg en årsag, og tilføj en forklaring, hvis det er nyttigt. Du skal være logget ind. Hvis det drejer sig om en trussel eller private oplysninger, så henvis til originalen i stedet for at gentage indholdet. Du kan også blokere en konto uden at vente på en moderator; en blokering er ikke en anmeldelse.",
+          "Automatiske tjek opdager nogle tekster og links, men ikke alle skadelige billeder eller beskeder. Moderatorer kan afvise en anmeldelse, begrænse indhold, give en advarsel eller suspendere en konto. Mener du, at en afgørelse om dig er forkert, så log ind og forklar hvorfor i klageformularen."
+        ],
+        "links": [
+          {
+            "label": "Åbn klageformularen (kræver login)",
+            "href": "/admin"
+          },
+          {
+            "label": "Brugsvilkår",
+            "href": "/terms"
+          }
+        ]
+      }
+    ]
+  },
+  "fi": {
+    "title": "Yhteisön säännöt",
+    "lead": "Tämä sääntöluonnos koskee incommon.rocks-palvelun julkaisuja, profiileja, tiloja, keskusteluja ja integraatioita. Siinä kerrotaan myös, miten nykyisillä työkaluilla tehdään ilmoitus tai haetaan muutosta päätökseen.",
+    "sections": [
+      {
+        "id": "boundaries",
+        "title": "Kunnioita keskustelukumppaniasi",
+        "paragraphs": [
+          "Arvostele ajatusta hyökkäämättä sen esittäjää vastaan. Älä uhkaile tai vainoa ketään, järjestä häirintää tai hyökkää ihmisten kimppuun heidän identiteettinsä vuoksi. Jos joku estää sinut tai torjuu kutsusi, älä jatka yhteydenottoja toisen tilin, ryhmän, botin tai ystävän kautta."
+        ]
+      },
+      {
+        "id": "privacy",
+        "title": "Anna ihmisten itse päättää, mitä he paljastavat",
+        "paragraphs": [
+          "Älä paljasta toisen kotiosoitetta, tarkkaa sijaintia, palautuskoodeja tai muita yksityisiä tietoja. Älä jaa intiimejä kuvia ilman kaikkien niissä esiintyvien suostumusta äläkä uhkaa julkaista niitä. Pääsy yksityiskeskusteluun ei ole lupa julkistaa sen sisältöä."
+        ]
+      },
+      {
+        "id": "young-people",
+        "title": "Suojele lapsia ja nuoria",
+        "paragraphs": [
+          "Lasten houkuttelu seksuaalisiin tarkoituksiin, lasten seksuaalinen hyväksikäyttö tai alaikäisiä esittävien seksuaalisten kuvien pyytäminen eivät kuulu tänne. Älä luo, pyydä tai levitä tällaista materiaalia edes varoittaaksesi muita. Ilmoita alkuperäisestä sisällöstä linkin tai tunnisteen avulla. Älä lataa tai lähetä sitä eteenpäin äläkä liitä kopiota. Välittömässä vaarassa ota yhteys paikalliseen hätäkeskukseen odottamatta moderaattoreita."
+        ]
+      },
+      {
+        "id": "honesty",
+        "title": "Kerro selvästi, kuka puhuu",
+        "paragraphs": [
+          "Nimimerkit, fanisivut ja parodiat ovat tervetulleita, kun ne eivät johda harhaan tilin ylläpitäjästä. Kerro, jos tili on epävirallinen. Älä esiinny tukihenkilönä, pyydä kirjautumistietoja, julkaise harhaanjohtavia maksulinkkejä tai paisuta seuraajien, äänten tai ilmoitusten määrää valetileillä."
+        ]
+      },
+      {
+        "id": "posts-and-apps",
+        "title": "Huomioi muut julkaisuissa, peleissä ja boteissa",
+        "paragraphs": [
+          "Älä julkaise avoimen seksuaalista materiaalia äläkä ohjaa muita sen pariin. Älä jaa haitallisia tiedostoja, kopioi muiden työtä luvatta tai painosta ketään asentamaan sovellusta tai liittymään keskusteluun. Hyödyllinen botti vastaa niille, jotka itse haluavat käyttää sitä; se ei käytä ryhmän jäsenluetteloa postituslistana."
+        ]
+      },
+      {
+        "id": "reports",
+        "title": "Ilmoita alkuperäisestä sisällöstä, älä kopiosta",
+        "paragraphs": [
+          "Avaa julkaisun valikko, valitse ”Ilmoita”, valitse syy ja kerro tarvittaessa taustasta. Sinun on oltava kirjautuneena. Jos kyseessä on uhkaus tai yksityinen tieto, viittaa alkuperäiseen äläkä toista sisältöä. Voit myös estää tilin odottamatta moderaattoria. Estäminen ei ole sama asia kuin ilmoittaminen.",
+          "Automaattiset tarkistukset tunnistavat osan teksteistä ja linkeistä mutta eivät jokaista haitallista kuvaa tai viestiä. Moderaattorit voivat hylätä ilmoituksen, rajoittaa sisältöä, antaa varoituksen tai jäädyttää tilin. Jos sinua koskeva päätös vaikuttaa väärältä, kirjaudu sisään ja kerro muutoksenhakulomakkeella, miksi."
+        ],
+        "links": [
+          {
+            "label": "Avaa muutoksenhakulomake (edellyttää kirjautumista)",
+            "href": "/admin"
+          },
+          {
+            "label": "Käyttöehdot",
+            "href": "/terms"
+          }
+        ]
+      }
+    ]
+  },
+  "nb": {
+    "title": "Retningslinjer for fellesskapet",
+    "lead": "Dette utkastet til retningslinjer gjelder innlegg, profiler, rom, chatter og integrasjoner på incommon.rocks. Det forklarer også hvordan du bruker dagens verktøy for rapportering og klager.",
+    "sections": [
+      {
+        "id": "boundaries",
+        "title": "Respekter personen på den andre siden",
+        "paragraphs": [
+          "Si deg uenig i en idé uten å angripe personen som delte den. Ikke tru eller forfølg noen, organiser trakassering eller angrip folk på grunn av hvem de er. Hvis noen blokkerer deg eller avslår en invitasjon, må du ikke bruke en annen konto, en gruppe, en bot eller en venn for å fortsette å kontakte dem."
+        ]
+      },
+      {
+        "id": "privacy",
+        "title": "La folk selv bestemme hva de vil dele",
+        "paragraphs": [
+          "Ikke oppgi andres hjemmeadresse, nøyaktige posisjon, gjenopprettingskoder eller andre private opplysninger. Ikke del intime bilder uten samtykke fra alle på bildet, og ikke tru med å publisere dem. At du får delta i en privat samtale, betyr ikke at du kan offentliggjøre innholdet."
+        ]
+      },
+      {
+        "id": "young-people",
+        "title": "Beskytt barn og unge",
+        "paragraphs": [
+          "Seksuell tilnærming til barn, seksuell utnyttelse av barn og forespørsler om seksuelle bilder av mindreårige hører ikke hjemme her. Ikke lag, etterspør eller spre slikt materiale, heller ikke for å advare andre. Rapporter originalen med lenke eller identifikator; ikke last den ned, videresend den eller legg ved en kopi. Kontakt lokale nødetater ved umiddelbar fare i stedet for å vente på moderatorene."
+        ]
+      },
+      {
+        "id": "honesty",
+        "title": "Gjør det tydelig hvem som snakker",
+        "paragraphs": [
+          "Pseudonymer, fansider og parodier er velkomne så lenge de ikke villeder om hvem som driver kontoen. Opplys om det hvis tilknytningen er uoffisiell. Ikke utgi deg for å være fra brukerstøtten, be om innloggingsopplysninger, legge ut villedende betalingslenker eller bruke falske kontoer for å blåse opp antall følgere, stemmer eller rapporter."
+        ]
+      },
+      {
+        "id": "posts-and-apps",
+        "title": "Vis hensyn i innlegg, spill og boter",
+        "paragraphs": [
+          "Ikke publiser seksuelt eksplisitt materiale eller led folk til det. Ikke del skadelige filer, kopier andres arbeid uten tillatelse eller press noen til å installere en app eller bli med i en chat. En nyttig bot svarer dem som selv velger å bruke den; den gjør ikke gruppens medlemsliste til en adresseliste for masseutsendelser."
+        ]
+      },
+      {
+        "id": "reports",
+        "title": "Rapporter originalen, ikke en kopi",
+        "paragraphs": [
+          "Åpne innleggets meny, velg «Rapporter», velg en grunn og legg til sammenheng hvis det er nyttig. Du må være innlogget. Gjelder det en trussel eller private opplysninger, vis til originalen i stedet for å gjenta innholdet. Du kan også blokkere en konto uten å vente på en moderator; blokkering er ikke det samme som rapportering.",
+          "Automatiske kontroller fanger opp enkelte tekster og lenker, men ikke alle skadelige bilder eller meldinger. Moderatorene kan avvise en rapport, begrense innhold, gi en advarsel eller suspendere en konto. Hvis en avgjørelse som gjelder deg virker feil, logg inn og forklar hvorfor i klageskjemaet."
+        ],
+        "links": [
+          {
+            "label": "Åpne klageskjemaet (krever innlogging)",
+            "href": "/admin"
+          },
+          {
+            "label": "Bruksvilkår",
+            "href": "/terms"
+          }
+        ]
+      }
+    ]
+  },
+  "zh-Hans": {
+    "title": "社区准则",
+    "lead": "这份准则草案适用于 incommon.rocks 上的帖子、个人资料、空间、聊天和集成功能，也介绍了如何使用目前已有的举报和申诉工具。",
+    "sections": [
+      {
+        "id": "boundaries",
+        "title": "尊重交流的对象",
+        "paragraphs": [
+          "可以反驳观点，但不要针对提出观点的人。不要威胁或跟踪他人、组织骚扰，或因他人的身份而攻击他们。如果有人屏蔽你或拒绝邀请，请勿换用其他账号，或通过群组、机器人或朋友继续联系对方。"
+        ]
+      },
+      {
+        "id": "privacy",
+        "title": "让每个人自己决定公开哪些信息",
+        "paragraphs": [
+          "不要泄露他人的家庭住址、精确位置、恢复码或其他私人信息。未经画面中所有人同意，不要分享私密影像，也不要以公开此类影像相威胁。获准参与私聊并不意味着获准公开聊天内容。"
+        ]
+      },
+      {
+        "id": "young-people",
+        "title": "保护儿童和青少年",
+        "paragraphs": [
+          "这里不允许以性为目的诱骗儿童、对儿童进行性剥削，或索要涉及未成年人的性影像。不要制作、索取或传播这类材料，即使是为了警示他人。请用链接或标识符举报原始内容，不要下载、转发或附上副本。若有人面临紧迫危险，请联系当地紧急救援部门，不要等待版主处理。"
+        ]
+      },
+      {
+        "id": "honesty",
+        "title": "清楚表明是谁在发言",
+        "paragraphs": [
+          "欢迎使用化名、开设粉丝页或进行戏仿，但不能让人误以为账号由其他人运营。如与相关组织没有正式关系，请明确说明。不要冒充客服、索要登录凭据、发布欺骗性支付链接，或用虚假账号刷粉丝、票数或举报量。"
+        ]
+      },
+      {
+        "id": "posts-and-apps",
+        "title": "发布帖子、制作游戏和机器人时请顾及他人",
+        "paragraphs": [
+          "不要发布露骨的色情材料，也不要引导他人查看。不要分享恶意文件、未经许可复制他人作品，或强迫他人安装应用或加入聊天。有用的机器人会回应主动与它互动的人，不会把群成员名单当作群发通讯录。"
+        ]
+      },
+      {
+        "id": "reports",
+        "title": "举报原始内容，而不是副本",
+        "paragraphs": [
+          "打开帖子菜单，选择“举报”，选取原因，必要时补充背景。举报需要登录。如果涉及威胁或私人信息，请指出原始内容的位置，不要复述。你也可以直接屏蔽账号，无需等待版主处理；屏蔽不等于举报。",
+          "自动检查能发现部分文字和链接，但无法发现每一张有害图片或每一条有害消息。版主可以驳回举报、限制内容、发出警告或暂停账号。如果你认为针对自己的决定有误，请登录后在申诉表中说明理由。"
+        ],
+        "links": [
+          {
+            "label": "打开申诉表（需登录）",
+            "href": "/admin"
+          },
+          {
+            "label": "使用条款",
+            "href": "/terms"
+          }
+        ]
+      }
+    ]
+  },
+  "zh-Hant": {
+    "title": "社群守則",
+    "lead": "這份守則草案適用於 incommon.rocks 上的貼文、個人檔案、空間、聊天及整合功能，也說明如何使用目前提供的檢舉與申訴工具。",
+    "sections": [
+      {
+        "id": "boundaries",
+        "title": "尊重與你交談的人",
+        "paragraphs": [
+          "你可以不同意某個觀點，但不要針對提出觀點的人。不要威脅、跟蹤或號召他人騷擾任何人，也不要因為一個人的身分而攻擊對方。如果對方封鎖你或拒絕邀請，不要換帳號，也不要透過群組、機器人或朋友繼續聯絡對方。"
+        ]
+      },
+      {
+        "id": "privacy",
+        "title": "讓每個人自己決定要透露什麼",
+        "paragraphs": [
+          "請勿洩漏別人的住家地址、精確位置、復原碼或其他私人資訊。未經影像中所有人的同意，不要分享私密影像，也不要威脅要公開影像。獲准參與私人對話並不表示你有權公開內容。"
+        ]
+      },
+      {
+        "id": "young-people",
+        "title": "保護兒童與青少年",
+        "paragraphs": [
+          "這裡不容許出於性目的誘騙兒童、對兒童進行性剝削，或索取涉及未成年人的性影像。即使是為了提醒他人，也不要製作、索取或散布這類資料。請用連結或識別碼檢舉原始內容，不要下載、轉傳或附上副本。如有人面臨立即危險，請聯絡當地緊急救援單位，不要等待管理員處理。"
+        ]
+      },
+      {
+        "id": "honesty",
+        "title": "清楚說明誰在發言",
+        "paragraphs": [
+          "歡迎使用化名、經營粉絲頁或進行戲仿，但不能讓人誤會是誰在經營帳號。若屬非官方帳號，請明確說明。請勿冒充客服、索取登入資料、張貼詐騙付款連結，或使用假帳號灌水追蹤人數、票數或檢舉次數。"
+        ]
+      },
+      {
+        "id": "posts-and-apps",
+        "title": "發文、製作遊戲與機器人時請體諒他人",
+        "paragraphs": [
+          "請勿發布露骨的色情內容，也不要引導他人前往查看。請勿分享惡意檔案、未經許可複製他人作品，或施壓要求他人安裝應用程式或加入聊天。實用的機器人會回應主動與它互動的人，不會把群組成員名單拿來當作群發通訊錄。"
+        ]
+      },
+      {
+        "id": "reports",
+        "title": "檢舉原始內容，而非副本",
+        "paragraphs": [
+          "開啟貼文選單，選擇「檢舉」並選取原因，必要時補充說明。你必須先登入。若涉及威脅或私人資訊，請指出原始內容，不要複述。你也可以直接封鎖帳號，不必等待管理員處理；封鎖並不等於檢舉。",
+          "自動檢查可以發現部分文字與連結，但無法辨識每一張有害圖片或每一則有害訊息。管理員可以駁回檢舉、限制內容、發出警告或暫停帳號。如果你認為針對自己的決定有誤，請登入後在申訴表單中說明理由。"
+        ],
+        "links": [
+          {
+            "label": "開啟申訴表單（需登入）",
+            "href": "/admin"
+          },
+          {
+            "label": "使用條款",
+            "href": "/terms"
+          }
+        ]
+      }
+    ]
   }
 }

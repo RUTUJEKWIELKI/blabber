@@ -3,6 +3,7 @@ import { describe, test } from "node:test";
 
 import { t } from "../index";
 import { monitoringRouter } from "./monitoring";
+import { recordNativeEncryptionRuntime } from "../lib/native-encryption-health";
 
 /**
  * Regression (2026-12-14): monitoring.overview answered 503 repeatedly
@@ -102,6 +103,22 @@ describe("monitoring.overview degradation", () => {
     assert.equal(data.storage.s3.configured, false);
     assert.equal(data.backups.configured, false);
     assert.equal(data.deploys.configured, false);
+    assert.deepEqual(data.encryption, { available: false, warnings: ["unavailable"] });
+  });
+
+  test("staff-only encryption diagnostic is aggregate and warns about a missing route", async () => {
+    recordNativeEncryptionRuntime({ dm: true, group: false, files: false });
+    const db = dbFor("admin");
+    const original = db.$queryRaw;
+    db.$queryRaw = async (strings: TemplateStringsArray) => strings.join(" ").includes("native_mls_private_sending_policy")
+      ? [{ required: true, dmAdmission: true, groupAdmission: true, rooms: 2, awaitingCutover: 2, oversizedGroups: 0,
+        expiredSetup: 0, nearCapacity: 0, terminalCapacity: 0, consentWithoutDevice: 0, ignoredSecret: "must not return" }] as never
+      : original(strings);
+    const api = t.createCallerFactory(monitoringRouter)({ db, session: { user: { username: "fixture_user", id: "admin-1" } } } as never);
+    const data = await withoutOptionalEnv(() => api.overview());
+    assert.equal(data.encryption.available, true);
+    assert.deepEqual(data.encryption.warnings, ["runtime"]);
+    assert.ok(!JSON.stringify(data.encryption).includes("must not return"));
   });
 
   test("non-admin still gets a real FORBIDDEN error", async () => {

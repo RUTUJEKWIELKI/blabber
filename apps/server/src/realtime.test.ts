@@ -5,7 +5,7 @@ import { publish, subscriberCount } from "@blabber/api/lib/realtime";
 import cors from "@fastify/cors";
 import Fastify from "fastify";
 
-import { registerRealtimeRoutes } from "./realtime";
+import { realtimeLeaseMs, registerRealtimeRoutes } from "./realtime";
 
 const origin = "https://app.example.test";
 
@@ -196,4 +196,44 @@ test("an open stream expires and neither route accepts the revoked session on re
     assert.equal(retry.status, 401);
     await retry.arrayBuffer();
   }
+});
+
+
+test("hosted leases leave deadline margin and count elapsed authentication time", () => {
+  assert.equal(realtimeLeaseMs(true), 240_000);
+  assert.equal(realtimeLeaseMs(true, 500_000, 10_000), 230_000);
+  assert.equal(realtimeLeaseMs(false), 300_000);
+  assert.equal(realtimeLeaseMs(true, 125, 25), 100);
+  assert.equal(realtimeLeaseMs(true, 125, 126), 0);
+  assert.equal(realtimeLeaseMs(true, Number.NaN), 240_000);
+});
+
+test("a timed-out session read cannot reserve a late subscription; a later authenticated reconnect works", { timeout: 5000 }, async (t) => {
+  const app = Fastify({ logger: false, forceCloseConnections: true });
+  let release!: (user: string) => void;
+  let stalled = true, reads = 0;
+  const realtime = registerRealtimeRoutes(app, async () => { reads++; return stalled
+    ? new Promise<string>(resolve => { release = resolve; }) : "fresh-session"; }, { perUser: 1, total: 1, authTimeoutMs: 40, pendingAuthLimit: 1 });
+  const base = await app.listen({ host: "127.0.0.1", port: 0 });
+  t.after(async () => { realtime.closeAll(); await app.close(); });
+  const response = await fetch(base + "/api/events", { signal: AbortSignal.timeout(2000) });
+  assert.equal(response.status, 503);
+  assert.equal(response.headers.get("retry-after"), "15");
+  await response.arrayBuffer();
+  // The actual read is still unresolved, so aliases share the cap until it settles.
+  const suppressed = await fetch(base + "/events", { signal: AbortSignal.timeout(2000) });
+  assert.equal(suppressed.status, 503);
+  await suppressed.arrayBuffer();
+  assert.equal(reads, 1);
+  release("late-session");
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(realtime.connectionCount(), 0);
+  assert.equal(subscriberCount("late-session"), 0);
+  stalled = false;
+  const next = await fetch(base + "/api/events", { signal: AbortSignal.timeout(2000) });
+  assert.equal(next.status, 200);
+  assert.equal(reads, 2);
+  await frame(next.body!.getReader(), ":ok");
+  assert.equal(realtime.connectionCount(), 1);
+  assert.equal(subscriberCount("fresh-session"), 1);
 });

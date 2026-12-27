@@ -5,6 +5,6 @@ import { cookieCopy } from "@/lib/i18n/cookie-copy";
 import { getLanguage } from "@/lib/preferences";
 
 export const Route = createFileRoute("/cookies")({
-  component: () => <PublicShell><CookiePreferences /></PublicShell>,
+  component: () => <PublicShell readingRoom><CookiePreferences /></PublicShell>,
   head: () => ({ meta: [{ title: cookieCopy(getLanguage()).title }] }),
 });

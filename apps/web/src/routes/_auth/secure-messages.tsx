@@ -16,6 +16,7 @@ import { nativeDmAccountCopy } from "@/lib/i18n/native-dm-account";
 import { NativeDeviceGate } from "@/components/chat/native-device-gate";
 import { NativeDmGate } from "@/components/chat/native-dm-gate";
 import { SecureInboxGate } from "@/components/chat/secure-inbox-gate";
+import { NativeOfflineNotice } from "@/components/chat/native-connection-status";
 import { NativeProductionDocument } from "@/components/chat/native-production-document";
 
 // The SDK and credential controls belong to a separate document, never a legacy conversation.
@@ -104,6 +105,7 @@ function NativeThreadDocument({ownerId, conversationId}: {ownerId?:string;conver
       <a href="/messages" className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"><ArrowLeft className="size-4 rtl:rotate-180" aria-hidden="true"/>{t("chat.backToList")}</a>
       {nativeProductionDmBuild && <a className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-medium text-primary-text hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring" href={nativeDevicePath}><KeyRound className="size-4 shrink-0" aria-hidden="true"/>{nativeDmAccountCopy(language).manage}</a>}
     </header>
+    <NativeOfflineNotice/>
     <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
       {allowed && conversationId ? <MessageThread key={conversationId} myId={ownerId} conversationId={conversationId} isolatedNative/>
         : <section className="space-y-2 p-4 text-sm text-muted-foreground"><LockKeyhole aria-hidden="true" className="size-5"/><p role="alert">{nativeRequiredCopy(language).unavailable}</p>{ownerId && conversationId && nativeGroupEnabled() && !secureDocumentLoaded() && <a className="inline-flex min-h-11 items-center rounded-lg border border-border px-3 text-primary-text" href={nativeThreadPath(conversationId)}>{nativeSecureDocumentCopy(language).open}</a>}</section>}

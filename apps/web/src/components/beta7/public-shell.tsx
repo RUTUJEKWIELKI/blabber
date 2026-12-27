@@ -7,7 +7,7 @@ import { authClient } from "@/lib/auth-client";
 import { useI18n } from "@/lib/i18n";
 
 /** Public page frame reusing the landing header/footer (changelog, help). */
-export function PublicShell({ children }: { children: ReactNode }) {
+export function PublicShell({ children, readingRoom = false }: { children: ReactNode; readingRoom?: boolean }) {
   const { t, language } = useI18n();
   const { data: session, isPending } = authClient.useSession();
   const access = isPending ? "pending" : session ? "member" : "unknown";
@@ -23,7 +23,7 @@ export function PublicShell({ children }: { children: ReactNode }) {
         {t("nav.skipToContent")}
       </a>
       <LandingHeader access={access} />
-      <main id="tresc" className="mx-auto w-full max-w-3xl px-5 py-12 sm:px-8 sm:py-16">
+      <main id="tresc" className={`mx-auto w-full sm:px-8 ${readingRoom ? "max-w-6xl px-4 py-8 sm:py-14" : "max-w-3xl px-5 py-12 sm:py-16"}`}>
         {children}
         {session && <footer className="mt-6 border-t border-border pt-3"><FeedbackDialog /></footer>}
       </main>

@@ -3,8 +3,8 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import { legalUiCopy } from "@/lib/i18n/legal-ui";
-import { legalHead, safeLegalHref, type LegalDocument } from "@/lib/legal-policy";
-import { SUPPORTED_LANGUAGES } from "@/lib/preferences";
+import { legalHead, resolvePolicyLocale, safeLegalHref, type LegalDocument } from "@/lib/legal-policy";
+import { LANGUAGE_NAMES, SUPPORTED_LANGUAGES } from "@/lib/preferences";
 import { PolicyReader } from "./policy-document";
 
 vi.mock("@/components/beta7/public-shell", () => ({ PublicShell: () => null }));
@@ -16,9 +16,11 @@ const document: LegalDocument = {
 };
 
 describe("policy reader", () => {
-  it("distinguishes a draft review date from an effective date and identifies the current page", () => {
+  it("distinguishes a draft review date from an effective date and identifies the current page", async () => {
+    const user = userEvent.setup();
     const { container } = render(<PolicyReader document={document} language="en" kind="terms" />);
     const navigation = screen.getByRole("navigation", { name: "Policies" });
+    await user.click(within(navigation).getByText("Policies"));
     expect(within(navigation).getByRole("link", { name: "Terms of use" })).toHaveAttribute("aria-current", "page");
     expect(within(navigation).getByRole("link", { name: "Cookies" })).toHaveAttribute("href", "/cookies");
     expect(screen.getByText(legalUiCopy("en").draftNotice)).toBeVisible();
@@ -47,6 +49,27 @@ describe("policy reader", () => {
     expect(screen.getByRole("heading", { level: 1, name: document.pl.title })).toHaveAttribute("lang", "pl");
     expect(localStorage.getItem("incommon:language")).toBe("ja");
     localStorage.removeItem("incommon:language");
+  });
+
+  it("opens directly in the requested script and offers every supported language without changing site settings", async () => {
+    const complete: LegalDocument = { ...document };
+    for (const code of SUPPORTED_LANGUAGES) complete[code] = { ...document.en, title: LANGUAGE_NAMES[code] + " — test" };
+    const user = userEvent.setup();
+    render(<PolicyReader document={complete} language="zh-Hant" kind="terms" />);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveAttribute("lang", "zh-Hant");
+    expect(screen.getByText(legalUiCopy("zh-Hant").translationNotice)).toBeVisible();
+    expect(screen.queryByText(legalUiCopy("zh-Hant").fallback)).toBeNull();
+    await user.click(screen.getByRole("combobox", { name: legalUiCopy("zh-Hant").documentLanguage }));
+    expect(screen.getAllByRole("option")).toHaveLength(SUPPORTED_LANGUAGES.length);
+    await user.click(screen.getByRole("option", { name: LANGUAGE_NAMES.hi }));
+    expect(screen.getByRole("heading", { level: 1 })).toHaveAttribute("lang", "hi");
+    expect(screen.getByRole("article")).toHaveAttribute("lang", "hi");
+  });
+
+  it("identifies missing or damaged language payloads without accepting inherited dictionary entries", () => {
+    expect(resolvePolicyLocale(document, "constructor")).toBe("en");
+    expect(resolvePolicyLocale(document, "zh-Hans")).toBe("en");
+    expect(resolvePolicyLocale({ ...document, de: { ...document.pl, sections: [] } }, "de")).toBe("en");
   });
 
   it("honours Polish by default but a date alone does not publish an effective policy", () => {

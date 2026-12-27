@@ -26,6 +26,7 @@ import {
   type ServiceStatus,
 } from "../lib/monitoring";
 import { subscriberCount } from "../lib/realtime";
+import { nativeEncryptionHealth } from "../lib/native-encryption-health";
 import { getS3Client, isS3Configured, listS3BucketUsage, readS3Config } from "../lib/s3";
 
 /**
@@ -362,7 +363,7 @@ export const monitoringRouter = router({
     // 200, never as a failed overview. Only requireSystemView above
     // (auth/authorization, i.e. a real critical failure) can error.
     const probeDown: ProbeResult = { status: "degraded", latencyMs: null };
-    const [database, redis, storageProbe, smtp, livekit, storage, jobs, errors, migrations, backups, deploys, sessions] =
+    const [database, redis, storageProbe, smtp, livekit, storage, jobs, errors, migrations, backups, deploys, sessions, encryption] =
       await Promise.all([
         degradedSection(probeDatabase(ctx as Ctx), probeDown),
         degradedSection(probeRedis(env), probeDown),
@@ -435,6 +436,7 @@ export const monitoringRouter = router({
           })(),
           { available: false, activeSessions: 0, activeUsers: 0 },
         ),
+        nativeEncryptionHealth(db(ctx as Ctx)),
       ]);
 
     const services: Array<{ id: string; status: ServiceStatus; latencyMs: number | null }> = [
@@ -464,6 +466,7 @@ export const monitoringRouter = router({
         sseConnections: subscriberCount(),
         ...sessions,
       },
+      encryption,
       storage,
       jobs,
       errors,
