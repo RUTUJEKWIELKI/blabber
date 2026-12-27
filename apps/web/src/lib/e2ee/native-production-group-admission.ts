@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { fetchWithAdmissionQuota } from "./native-admission-cooldown";
 import { readAdmissionStatus } from "./native-admission-read";
 import { nativeProductionDmEnabled } from "./native-dm-config";
 
@@ -18,7 +19,9 @@ export class GroupPreferenceError extends Error {
 type Endpoint = "production-group-admission"|"production-group-device-admission"|"production-group-consent"|"production-media-preference";
 async function request(endpoint:Endpoint,owner:string,body:object,signal:AbortSignal,requestFetch:(url:URL,init:RequestInit)=>Promise<Response>=fetch){
   if(location.origin !== "https://www.incommon.rocks" || !globalThis.isSecureContext) throw new GroupPreferenceError("unavailable");
-  const res = await requestFetch(new URL("/api/secure-messages/mls/"+endpoint,location.origin),{method:"POST",cache:"no-store",
+  const quota = endpoint === "production-media-preference" ? "media" : "group";
+  const url = new URL("/api/secure-messages/mls/"+endpoint,location.origin);
+  const res = await fetchWithAdmissionQuota(quota, requestFetch, url, {method:"POST",cache:"no-store",
     credentials:"same-origin",redirect:"error",referrerPolicy:"no-referrer",headers:{"Content-Type":"application/json"},
     signal:AbortSignal.any([AbortSignal.timeout(15_000),signal]),body:JSON.stringify({expectedOwnerId:id.parse(owner),...body})});
   if(!res.ok){

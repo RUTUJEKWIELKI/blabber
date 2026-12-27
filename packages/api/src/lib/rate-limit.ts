@@ -35,7 +35,10 @@ export function rateLimitRedisKey(name: string, key: string): string {
   return `rl:${name}:${digest}`;
 }
 
+export type RateLimitDecision = "allowed" | "limited" | "unavailable";
 export type SharedRateLimiter = {
+  /** Strict callers distinguish a spent quota from an unavailable authority. */
+  decide: (key: string) => Promise<RateLimitDecision>;
   /** True when the hit is allowed (and recorded). Never throws. */
   allow: (key: string) => Promise<boolean>;
   /** Which backend served the most recent decision (diagnostics). */
@@ -57,7 +60,11 @@ export function createSharedRateLimiter(options: {
   breaker?: CircuitBreaker;
 }): SharedRateLimiter {
   const now = options.now ?? Date.now;
-  const timeoutMs = options.timeoutMs ?? 250;
+  // Strict routes are unavailable until a distributed decision arrives. Give
+  // the existing Redis client's 1s command deadline room to settle instead
+  // of open-circuiting on a 250ms cross-region/cold request. Caps and fail-
+  // closed semantics are unchanged. Ordinary callers retain their 250ms fallback.
+  const timeoutMs = options.timeoutMs ?? (options.requireRedis ? 1200 : 250);
   const breaker =
     options.breaker ??
     new CircuitBreaker(`redis-rate-limit:${options.name}`, {
@@ -86,35 +93,29 @@ export function createSharedRateLimiter(options: {
     return true;
   };
 
-  return {
-    backend: () => lastBackend,
-    async allow(key) {
-      const client =
-        options.redis === undefined ? getSharedRedisClient(options.env) : options.redis;
-      if (!client) return options.requireRedis ? false : allowMemory(key);
-      try {
-        const count = await breaker.run(() =>
-          withTimeout(
-            client.eval(
-              INCR_WINDOW_SCRIPT,
-              1,
-              rateLimitRedisKey(options.name, key),
-              options.windowMs,
-            ),
-            timeoutMs,
-            "redis rate limit",
-          ),
-        );
-        lastBackend = "redis";
-        const numeric = Number(count);
-        return (!options.requireRedis || (Number.isSafeInteger(numeric) && numeric >= 1)) && numeric <= options.limit;
-      } catch {
-        // Redis down/slow/circuit open: degrade to the per-instance
-        // window instead of failing (or waving through) the request.
-        return options.requireRedis ? false : allowMemory(key);
-      }
-    },
-  };
+  const fallback = (key: string): RateLimitDecision => options.requireRedis
+    ? "unavailable" : allowMemory(key) ? "allowed" : "limited";
+  async function decide(key: string): Promise<RateLimitDecision> {
+    const client = options.redis === undefined ? getSharedRedisClient(options.env) : options.redis;
+    if (!client) return fallback(key);
+    try {
+      const count = await breaker.run(async () => {
+        const value = await withTimeout(client.eval(INCR_WINDOW_SCRIPT, 1, rateLimitRedisKey(options.name, key), options.windowMs), timeoutMs, "redis rate limit");
+        // Redis returns an integer, possibly serialized by an adapter. Invalid
+        // replies are dependency failures, never evidence of remaining quota.
+        const numeric = typeof value === "number" || typeof value === "string" && /^[1-9]\d*$/.test(value) ? Number(value) : NaN;
+        if (!Number.isSafeInteger(numeric) || numeric < 1) throw new Error("rate_limit_unavailable");
+        return numeric;
+      });
+      lastBackend = "redis";
+      return count <= options.limit ? "allowed" : "limited";
+    } catch {
+      // Strict callers deny until Redis can decide. Ordinary callers keep
+      // their bounded per-instance fallback, with no change to their limits.
+      return fallback(key);
+    }
+  }
+  return { backend: () => lastBackend, decide, allow: async key => await decide(key) === "allowed" };
 }
 
 /* ------------------------------------------------------------------ */

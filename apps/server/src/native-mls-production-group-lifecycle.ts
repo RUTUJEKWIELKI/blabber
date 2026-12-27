@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { FastifyInstance } from "fastify";
 import type { Database } from "@blabber/db";
 import { createSharedRateLimiter } from "@blabber/api/lib/rate-limit";
+import { requireProductionQuota } from "./native-mls-production-quota";
 import { stepUpState } from "@blabber/api/lib/step-up";
 import { nativeMlsProductionRequestHost } from "./native-mls-production";
 import { nativeMlsAdmissionTransaction, NativeMlsFault, requireNativeMls as assertAllowed,
@@ -47,9 +48,9 @@ export function registerNativeMlsProductionGroupLifecycle(app:FastifyInstance,{d
   for(const action of ["admission","consent","device-admission"] as const)app.post("/api/secure-messages/mls/production-group-"+action,{bodyLimit:2048},async(req,reply)=>{
     reply.header("Cache-Control","private, no-store").header("Referrer-Policy","no-referrer").header("X-Content-Type-Options","nosniff");
     try{
-      assertAllowed(await ip.allow(req.ip),429,"rate_limited");
+      await requireProductionQuota(ip,req.ip);
       assertAllowed(req.headers.origin===origin&&nativeMlsProductionRequestHost(req.headers.host)&&!req.headers.authorization&&!req.headers["content-encoding"]&&/^application\/json(?:;|$)/i.test(req.headers["content-type"]??""),403,"forbidden");
-      const actor=await session(req);assertAllowed(actor,401,"session_required");assertAllowed(await owner.allow(actor.userId),429,"rate_limited");
+      const actor=await session(req);assertAllowed(actor,401,"session_required");await requireProductionQuota(owner,actor.userId);
       const parsed=(action==="consent"?consent:action==="admission"?status:device).safeParse(req.body);
       assertAllowed(parsed.success,400,"invalid_request");assertAllowed(parsed.data.expectedOwnerId===actor.userId,403,"forbidden");
       const result=await nativeMlsAdmissionTransaction(db,async tx=>{
@@ -70,6 +71,7 @@ export function registerNativeMlsProductionGroupLifecycle(app:FastifyInstance,{d
     }catch(error){
       const fault=error instanceof NativeMlsFault?error:new NativeMlsFault(503,"unavailable");
       if(fault.status===429)reply.header("Retry-After","60");
+      else if(fault.code==="rate_limit_unavailable")reply.header("Retry-After","30");
       return reply.code(fault.status).send({error:fault.code});
     }
   });

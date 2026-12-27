@@ -1,3 +1,5 @@
+import { useAdmissionWait } from "./use-admission-wait";
+import { nativeAdmissionWait } from "@/lib/i18n/native-admission-wait";
 import { Button } from "@blabber/ui/components/button";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -45,13 +47,14 @@ function Setup({ownerId,placement,optional,onOpenSettings,onOpenDevice,disabled}
     queryFn:({signal})=>readProductionAdmission(ownerId,undefined,signal),
     enabled:required&&placement!=="settings", staleTime:15_000,gcTime:60_000,retry:false,refetchOnWindowFocus:true,
   });
+  const retryAt = useAdmissionWait(!policy.isError && consent.error);
   // Missing policy is never interpreted as optional, and cannot authorize a
   // composer. An unrelated Home screen doesn't need a background error banner.
   if(policy.isError || (required&&placement!=="settings"&&consent.isError)){
     if(placement==="home")return null;
     return <section className="my-3 rounded-xl border border-border p-3" role="alert">
-      <h2 className="text-sm font-semibold">{account.title}</h2><p className="text-sm text-muted-foreground">{t("chat.loadError")}</p>
-      <Button type="button" className="min-h-11" variant="outline" onClick={()=>void (policy.isError?policy.refetch():consent.refetch())}>{t("common.tryAgain")}</Button>
+      <h2 className="text-sm font-semibold">{account.title}</h2><p className="text-sm text-muted-foreground">{retryAt ? nativeAdmissionWait(language,retryAt) : t("chat.loadError")}</p>
+      <Button type="button" className="min-h-11" variant="outline" disabled={!!retryAt} onClick={()=>void (policy.isError?policy.refetch():consent.refetch())}>{t("common.tryAgain")}</Button>
     </section>;
   }
   if(placement!=="home" && ((policy.isPending && policy.fetchStatus==="paused")||(required && placement!=="settings" && consent.isPending && consent.fetchStatus==="paused"))){

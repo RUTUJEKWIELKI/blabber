@@ -1,3 +1,5 @@
+import { useAdmissionWait } from "./use-admission-wait";
+import { nativeAdmissionWait } from "@/lib/i18n/native-admission-wait";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { FileLock2, LockKeyhole, Shield, Users } from "lucide-react";
@@ -35,6 +37,7 @@ function Group({ownerId,conversationId,participants,onLegacyWriterChange,require
   const query=useQuery({...opts,queryKey:key,queryFn:({signal})=>readGroupAdmission(ownerId,conversationId,signal)});
   const [review,setReview]=useState<string|null>(null);
   const [problem,setProblem]=useState<GroupPreferenceError["code"]|null>(null), [busy,setBusy]=useState(false);
+  const retryAt = useAdmissionWait(problem === "unavailable" ? "group" : query.error);
   const task=useRef<AbortController|null>(null),alive=useRef(true);
   useEffect(()=>{alive.current=true;return()=>{alive.current=false;task.current?.abort();};},[]);
   const data=query.isSuccess?query.data:null;
@@ -63,7 +66,7 @@ function Group({ownerId,conversationId,participants,onLegacyWriterChange,require
     finally{if(task.current===ctl)task.current=null;if(alive.current)setBusy(false);}
   }
   if(query.isPending)return <p role="status" className="p-2 text-xs text-muted-foreground">{t("common.loading")}</p>;
-  if(!data)return <div role="alert" className="px-3 text-sm">{t("chat.loadError")} <button className={control} onClick={()=>{setProblem(null);void query.refetch();}}>{t("common.tryAgain")}</button></div>;
+  if(!data)return <div role="alert" className="px-3 text-sm">{retryAt ? nativeAdmissionWait(language,retryAt) : t("chat.loadError")} <button className={control} disabled={!!retryAt} onClick={()=>{setProblem(null);void query.refetch();}}>{t("common.tryAgain")}</button></div>;
   if(!data.eligible && !data.converted)return required?<p role="status" className="flex items-start gap-2 border-b border-border bg-muted/50 px-3 py-2 text-sm"><LockKeyhole aria-hidden="true" className="mt-0.5 size-4 shrink-0"/>{nativeRequiredCopy(language).unavailable}</p>:null;
   const ready=data.eligible && data.ownApproved && (data.mode==="ready"||data.mode==="active");
   const reviewAllowed=data.eligible&&(data.acceptingNew||data.ownApproved);
@@ -91,7 +94,7 @@ function Group({ownerId,conversationId,participants,onLegacyWriterChange,require
       <Button type="button" className="min-h-11 max-w-full whitespace-normal" disabled={busy||!!problem} onClick={()=>void change()}>{data.ownApproved?dm.withdraw:copy.approve}</Button>
     </section>}
     {problem==="step_up_required"?<button type="button" className={control} disabled={busy} onClick={()=>void stepUp()}>{t("stepUp.confirmIdentity")}</button>:
-      problem&&<div role="alert" className="text-sm">{problem==="stale"?copy.rekey:t("chat.loadError")} <button type="button" className={control} onClick={()=>{setProblem(null);setReview(null);void query.refetch();}}>{t("common.tryAgain")}</button></div>}
+      problem&&<div role="alert" className="text-sm">{retryAt?nativeAdmissionWait(language,retryAt):problem==="stale"?copy.rekey:t("chat.loadError")} <button type="button" className={control} disabled={!!retryAt} onClick={()=>{setProblem(null);setReview(null);void query.refetch();}}>{t("common.tryAgain")}</button></div>}
   </section>;
 }
 export function NativeProductionFilePreference({ownerId}:{ownerId:string}){
@@ -103,6 +106,7 @@ function FilePreference({ownerId}:{ownerId:string}){
   const copy=groupReleaseCopy(language),key=["native-production-file-preference",ownerId];
   const query=useQuery({...opts,queryKey:key,queryFn:({signal})=>filePreference(ownerId,signal)});
   const [busy,setBusy]=useState(false), [problem,setProblem]=useState<GroupPreferenceError["code"]|null>(null);
+  const retryAt = useAdmissionWait(problem === "unavailable" ? "media" : query.error);
   const op=useRef<AbortController|null>(null),alive=useRef(true);
   useEffect(()=>{alive.current=true;return()=>{alive.current=false;op.current?.abort();};},[]);
   async function act(){
@@ -125,8 +129,8 @@ function FilePreference({ownerId}:{ownerId:string}){
     <p className="max-w-prose border-s-2 border-border ps-3 text-sm leading-relaxed text-muted-foreground">{groupFileNotice(language).beforeChange}</p>
     {query.isPending?<p role="status">{t("common.loading")}</p>:<>
       {query.isSuccess&&!problem&&<p role="status" className="text-sm">{t(query.data?"common.on":"common.off")}</p>}
-      {(query.isError||problem==="unavailable")&&<p role="alert">{t("chat.loadError")}</p>}
-      <Button type="button" className="min-h-11 max-w-full whitespace-normal" disabled={busy} variant="outline" onClick={()=>void act()}>{problem==="step_up_required"?t("stepUp.confirmIdentity"):query.isError||problem?t("common.tryAgain"):query.data?copy.disableFiles:copy.allowFiles}</Button>
+      {(query.isError||problem==="unavailable")&&<p role="alert">{retryAt ? nativeAdmissionWait(language,retryAt) : t("chat.loadError")}</p>}
+      <Button type="button" className="min-h-11 max-w-full whitespace-normal" disabled={busy || !!retryAt} variant="outline" onClick={()=>void act()}>{problem==="step_up_required"?t("stepUp.confirmIdentity"):query.isError||problem?t("common.tryAgain"):query.data?copy.disableFiles:copy.allowFiles}</Button>
     </>}
   </section>;
 }
