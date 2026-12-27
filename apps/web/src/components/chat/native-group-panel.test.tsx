@@ -725,9 +725,10 @@ it("never suggests a directory fingerprint as independent proof in a production 
   });
   render(<NativeGroupPanel ownerId={owner} conversationId={conversation} />);
   fireEvent.click(screen.getByRole("button", { name: "Check device and refresh" }));
+  fireEvent.click(await screen.findByText("Your device fingerprint", {selector:"summary"}));
   expect(await screen.findByRole("button", { name: "Copy fingerprint" })).toBeVisible();
   expect(screen.getByLabelText("Your device fingerprint")).toHaveValue(base.fingerprint);
-  expect(screen.getByRole("textbox", { name: conversationGuide("en").code + ": " + peer.deviceId })).toHaveValue("");
+  expect(screen.getByRole("textbox", { name: conversationGuide("en").code + ": Member 2" })).toHaveValue("");
   expect(screen.queryByDisplayValue(fp)).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: conversationGuide("en").approve })).toBeDisabled();
   expect(mock.nativeGroup.mock.calls.every(([, , a]) => a.kind === "refresh")).toBe(true);
@@ -739,14 +740,17 @@ it("discloses asynchronous setup deadlines only for a new eligible request or a 
   mock.nativeGroup.mockResolvedValueOnce({ ...base, status: { ...base.status, asyncSetupAvailable: true } });
   const {unmount} = render(<NativeGroupPanel ownerId={owner} conversationId={conversation} />);
   fireEvent.click(screen.getByRole("button", { name: "Check device and refresh" }));
-  expect(await screen.findByText(/up to 7 days.*up to 24 hours/)).toBeVisible();
+  const deadline = await screen.findByText(/up to 7 days.*up to 24 hours/);
+  expect(deadline).not.toBeVisible();
+  fireEvent.click(deadline.closest("details")!.querySelector("summary")!);
+  expect(deadline).toBeVisible();
   expect(screen.queryByText(/signed approval to close ordinary sending/)).toBeNull();
   unmount();
   const older = snapshot("pending");
   mock.nativeGroup.mockResolvedValueOnce({ ...older, status: { ...older.status, asyncSetupAvailable: true } });
   render(<NativeGroupPanel ownerId={owner} conversationId={conversation} />);
   fireEvent.click(screen.getByRole("button", { name: "Check device and refresh" }));
-  await screen.findByRole("button", { name: "Copy fingerprint" });
+  await screen.findByText("Your device fingerprint", {selector:"summary"});
   expect(screen.queryByText(/up to 7 days/)).toBeNull();
 });
 
@@ -853,7 +857,7 @@ describe("account-wide encryption setup", () => {
     accountConfigured();
     mock.nativeGroup.mockResolvedValue(pair("unrequested", false));
     render(<NativeGroupPanel ownerId={owner} conversationId={conversation}/>);
-    expect(await screen.findByRole("textbox",{name:conversationGuide("en").code+": "+peer.deviceId})).toHaveValue("");
+    expect(await screen.findByRole("textbox",{name:conversationGuide("en").code+": Member 2"})).toHaveValue("");
     expect(screen.queryByRole("checkbox")).toBeNull();
     expect(mock.nativeGroup.mock.calls.every(([, , a])=>a.kind==="poll")).toBe(true);
   });
@@ -869,6 +873,27 @@ describe("account-wide encryption setup", () => {
       kind:"consent", fingerprints:{}, expectedHead:head
     }));
     expect(mock.nativeGroup.mock.calls.some(([, , a])=>a.kind==="approveCutover")).toBe(false);
+  });
+  it("starts a mandatory first conversation after explicit local first-use onboarding, without a public-code field", async () => {
+    mock.productionDm.mockReturnValue(true);
+    const base=pair("unrequested", false);
+    const fresh = {...base, tofuEnabled: true, trustedDeviceIds: [], firstUseDeviceIds: [peer.deviceId],
+      status:{...base.status, nativeRequiredLegacy:true, plaintextWritesClosed:true}};
+    mock.nativeGroup.mockResolvedValue(fresh);
+    render(<NativeGroupPanel ownerId={owner} conversationId={conversation} closedNative requiredLegacy/>);
+    await waitFor(()=>expect(mock.nativeGroup).toHaveBeenCalledWith(owner,conversation,{
+      kind:"request",selectedDeviceIds:[self.deviceId,peer.deviceId], fingerprints:{}, firstUseDeviceIds:[peer.deviceId], expectedHead:null, requireNativeRequiredLegacy:true
+    }));
+    expect(screen.queryByRole("textbox",{name:conversationGuide("en").code+": Member 2"})).toBeNull();
+    expect(screen.getByText("First-contact trust")).toBeVisible();
+  });
+  it("warns and never automatically accepts a changed contact key", async () => {
+    accountConfigured();
+    mock.nativeGroup.mockResolvedValue({...pair("unrequested", false), tofuEnabled:true, firstUseDeviceIds:[], changedDeviceIds:[peer.deviceId]});
+    render(<NativeGroupPanel ownerId={owner} conversationId={conversation}/>);
+    expect(await screen.findByText("Contact key changed")).toBeVisible();
+    expect(screen.getByRole("textbox",{name:conversationGuide("en").code+": Member 2"})).toHaveValue("");
+    expect(mock.nativeGroup.mock.calls.every(([, , a])=>a.kind==="poll")).toBe(true);
   });
   it("keeps irreversible cutover explicit but avoids redundant per-room acknowledgement checkbox for the new account preference", async () => {
     accountConfigured();
@@ -892,7 +917,7 @@ describe("account-wide encryption setup", () => {
     fireEvent.click(screen.getByRole("button",{name:"Check device and refresh"}));
     await waitFor(()=>expect(mock.nativeGroup).toHaveBeenCalled());
     expect(mock.nativeGroup.mock.calls.every(([, , a])=>a.kind==="refresh")).toBe(true);
-    expect(screen.queryByRole("textbox",{name:conversationGuide("en").code+": "+peer.deviceId})).toBeNull();
+    expect(screen.queryByRole("textbox",{name:conversationGuide("en").code+": Member 2"})).toBeNull();
   });
 });
 
@@ -947,10 +972,12 @@ it("uses exact local peer verification for a private group without DM autostart 
  const request=await screen.findByRole("button",{name:conversationGuide("en").start});
  expect(mock.accountAdmission).not.toHaveBeenCalled();
  expect(request).toBeDisabled();
- expect(screen.queryByLabelText(conversationGuide("en").code+": Same ("+peer.expectedOwnerId+")")).toBeNull();
- fireEvent.change(screen.getByLabelText(conversationGuide("en").code+": Same ("+third.expectedOwnerId+")"),{target:{value:fp}});
+ expect(screen.queryByLabelText(conversationGuide("en").code+": Same · Member 2")).toBeNull();
+ fireEvent.change(screen.getByLabelText(conversationGuide("en").code+": Same · Member 3"),{target:{value:fp}});
  expect(request).toBeEnabled();
- expect(screen.getByText("("+third.expectedOwnerId+")")).toBeVisible();
+ expect(screen.getByText(third.expectedOwnerId)).not.toBeVisible();
+ fireEvent.click(screen.getByText(third.expectedOwnerId).closest("details")!.querySelector("summary")!);
+ expect(screen.getByText(third.expectedOwnerId)).toBeVisible();
  fireEvent.click(request);
  await waitFor(()=>expect(mock.nativeGroup).toHaveBeenCalledWith(owner,conversation,expect.objectContaining({kind:"request",selectedDeviceIds:list.map(d=>d.deviceId).sort(),fingerprints:{[third.deviceId]:fp}})));
 });
@@ -964,4 +991,81 @@ it("guides setup from verified local state rather than a server approval alone",
  await waitFor(()=>expect(screen.getByText("Check devices",{selector:"li"})).toHaveAttribute("aria-current","step"));
  expect(screen.queryByRole("heading",{name:"Encrypted-only conversation"})).toBeNull();
  expect(screen.queryByRole("textbox",{name:"Write a message…"})).toBeNull();
+});
+
+describe("compact production contact setup", () => {
+  const alternate = record(peer.expectedOwnerId,"f"), code2 = "G".repeat(42) + "A";
+  function mount({pins = [], peerDevices = [peer, alternate], duplicate = false}: {pins?:string[];peerDevices?:typeof peer[];duplicate?:boolean}={}) {
+    mock.productionDm.mockReturnValue(true);
+    const base = snapshot();
+    mock.nativeGroup.mockResolvedValue({...base,pinnedDeviceIds:pins,
+      status:{...base.status,eligibleMembers:[
+        {ownerId:owner,devices:[self,secondSelf]}, {ownerId:peer.expectedOwnerId,devices:peerDevices}
+      ]}, restartCandidates: [{record:peer,fingerprint:fp},{record:alternate,fingerprint:duplicate?fp:code2}],
+    });
+    render(<NativeGroupPanel ownerId={owner} conversationId={conversation} participants={[
+      {id:owner,name:"Alex",username:"alex"},{id:peer.expectedOwnerId,name:"Rina",username:"rina"}
+    ]}/>);
+    fireEvent.click(screen.getByRole("button",{name:"Check device and refresh"}));
+  }
+  it("uses a single contact field and selects only the exact independently supplied code for that account",async()=>{
+    mount();
+    const input=await screen.findByRole("textbox",{name:"Public device code: Rina (@rina)"});
+    expect(input).toHaveValue("");
+    expect(screen.getByText(peer.deviceId)).not.toBeVisible();
+    expect(screen.getByText(peer.expectedOwnerId)).not.toBeVisible();
+    const start=screen.getByRole("button",{name:"Start verification"});
+    expect(start).toBeDisabled();
+    fireEvent.change(input,{target:{value:"A".repeat(43)}});
+    expect(input).toHaveAttribute("aria-invalid","true");
+    expect(start).toBeDisabled();
+    fireEvent.change(input,{target:{value:code2}});
+    expect(start).toBeEnabled();
+    expect(screen.getByRole("textbox",{name:"Public device code: Rina (@rina) · Device 2"})).toHaveValue(code2);
+    fireEvent.click(start);
+    await waitFor(()=>expect(mock.nativeGroup).toHaveBeenLastCalledWith(owner,conversation,{
+      kind:"request",selectedDeviceIds:[self.deviceId,alternate.deviceId], fingerprints:{[alternate.deviceId]:code2},expectedHead:null,
+    }));
+  });
+  it("does not accept an ambiguous public code or a recovery file as proof",async()=>{
+    mount({duplicate:true});
+    const input=await screen.findByRole("textbox",{name:"Public device code: Rina (@rina)"});
+    fireEvent.change(input,{target:{value:fp}});
+    expect(input).toHaveAttribute("aria-invalid","true");
+    fireEvent.change(input,{target:{value:"X".repeat(60)}});
+    expect(input).toHaveValue("");
+    expect(screen.getByRole("button",{name:"Start verification"})).toBeDisabled();
+    expect(mock.nativeGroup.mock.calls.every(([, , a])=>a.kind==="refresh")).toBe(true);
+  });
+  it("reuses just the one exact pin; other registered devices require a deliberate selection and new proof",async()=>{
+    mount({pins:[peer.deviceId]});
+    const start=await screen.findByRole("button",{name:"Start verification"});
+    expect(start).toBeEnabled();
+    fireEvent.click(screen.getByText("Choose devices manually"));
+    expect(screen.getByRole("checkbox",{name:new RegExp(peer.deviceId)})).toBeChecked();
+    const extra=screen.getByRole("checkbox",{name:new RegExp(alternate.deviceId)});
+    expect(extra).not.toBeChecked();
+    fireEvent.click(extra);
+    expect(start).toBeDisabled();
+    expect(screen.getByRole("textbox",{name:"Public device code: Rina (@rina) · Device 2"})).toHaveValue("");
+    fireEvent.click(extra);
+    fireEvent.click(start);
+    await waitFor(()=>expect(mock.nativeGroup).toHaveBeenLastCalledWith(owner,conversation,{
+      kind:"request",selectedDeviceIds:[self.deviceId,peer.deviceId],fingerprints:{},expectedHead:null,
+    }));
+  });
+  it("tells the sender whose setup is missing without requesting or enabling plaintext",async()=>{
+    mount({peerDevices:[]});
+    expect(await screen.findByText(/Ask this person to set up their key/)).toHaveTextContent("Rina (@rina)");
+    expect(screen.getByRole("button",{name:"Start verification"})).toBeDisabled();
+    expect(screen.queryByRole("button",{name:"Send"})).toBeNull();
+    expect(mock.nativeGroup.mock.calls.every(([, , a])=>a.kind==="refresh")).toBe(true);
+  });
+  it("does not duplicate the standalone document's key management link",async()=>{
+    window.history.replaceState(null,"","/secure-messages?conversation=example&native=true&thread=true");
+    try {
+      mount(); await screen.findByText("Choose devices manually");
+      expect(screen.queryByRole("link",{name:"Manage my key"})).toBeNull();
+    } finally { window.history.replaceState(null,"","/"); }
+  });
 });

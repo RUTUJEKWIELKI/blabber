@@ -132,6 +132,7 @@ model User {
 
 model Session {
   nativeMlsChallenges NativeMlsDeviceChallenge[]
+  nativeMlsRecoveryResetChallenges NativeMlsRecoveryResetChallenge[]
   nativeMlsOperationChallenges NativeMlsOperationChallenge[]
   nativeMlsDmV2Challenges NativeMlsDmV2Challenge[]
   nativeMlsV3Challenges NativeMlsV3Challenge[]

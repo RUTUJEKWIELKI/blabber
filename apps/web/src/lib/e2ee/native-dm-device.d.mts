@@ -26,6 +26,8 @@ export interface DeviceHandle {
   engine: CoreCrypto;
   credential: CredentialRef;
   assertPinned(peer: DeviceRecord): Promise<void>;
+  inspectRosterPins(peers: DeviceRecord[]): Promise<import("./native-peer-pin-history").RosterPinSummary & { tofuEnabled?: boolean; tofuDeviceIds?: string[] }>;
+  confirmRosterPins(peers: DeviceRecord[], fingerprints: Record<string, string>, firstUseDeviceIds?: string[]): Promise<void>;
   pinPeer(peer: DeviceRecord, comparedFingerprint: string): Promise<void>;
   signOperation(
     offer: unknown,
@@ -61,6 +63,8 @@ export function assertNativeSender(
 export function withNativeDevice<T>(
   options: {
     mode: "enroll" | "check";
+    recovery?: import("./native-account-recovery").NativeAccountRecoveryCredential;
+    trustProfile?: "tofu-v1";
     ownerId: string;
     challenge(body: object): Promise<unknown>;
     complete(body: object): Promise<unknown>;
@@ -80,7 +84,7 @@ export function withNativeGroupDevice<T>(
   action: (device: DeviceHandle, initialStatus: unknown) => Promise<T>,
 ): Promise<T>;
 
-export type NativeLocalDevice = { deviceId: string; state: "pending" | "ready" };
+export type NativeLocalDevice = { deviceId: string; state: "pending" | "ready"; trustProfile?: "tofu-v1" };
 export function readNativeLocalDevice(ownerId: string): Promise<NativeLocalDevice | null>;
 export function forgetRetiredNativeLocalDevice(
   ownerId: string,

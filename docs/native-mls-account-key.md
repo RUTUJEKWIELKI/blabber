@@ -1,0 +1,15 @@
+# Portable account key and first-contact trust
+
+This release proposes a simpler private messaging setup. An account recovery credential authorizes a new browser to enroll its own distinct device. It is not a shared conversation encryption key, a cloned MLS device, or a mechanism to decrypt earlier history. Wire MLS still maintains per-device and per-conversation cryptographic state.
+
+- Generate the key locally, save the downloaded text file, and acknowledge the first-contact trust disclosure. On another browser, paste the private key or select that file. Never send it to a contact, an administrator, or a support agent. The API receives public key material and narrowly scoped signatures, not the private key.
+- Existing devices are not silently replaced; an existing account without a recovery credential must enable it on an already registered browser. An incorrect import cannot reset or silently change the account. Simultaneous first enrollment is serialized by the server.
+- First-contact trust (TOFU) is explicitly acknowledged on each browser. It accepts one selected identity per previously unknown owner without independent verification. This does **not** prevent a malicious directory from substituting a key at first contact. The browser retains the exact identity, including owner and device keys. A changed or additional device for a known owner requires an independently compared public code. The same device identifier with different key material is rejected. Strict independently verified pins remain distinct and are never silently overwritten.
+- Contacts must have enrolled eligible devices before a conversation can be set up. Offline setup and delivery continue to use signed scoped MLS packages and actual cryptographic verification. First-contact trust does not bypass membership, device proof, generation or plaintext fences. No server-generated secret key, fallback to plaintext, or automatic re-enrollment after a reset.
+- If the account key is lost, the separate start-fresh flow requires fresh account authentication, a new credential, explicit confirmation and a newly saved file. It revokes all old devices, permanently retires the previous root public key, and invalidates their current encrypted generations. This does not erase old server ciphertext or the recipient's copies, and it does not restore old history.
+
+## Rollout
+
+Apply migrations `20261227020000_native_mls_account_recovery` and `20261227021000_native_mls_recovery_reset` before deploying the frontend/API that query them. The `account-recovery-v1` requirement defaults to OFF. Rehearse on an isolated database and authenticated preview; enable the durable policy only after the deployment and existing-device migration path have been verified and the operator has explicitly approved it. Never silently replace a user's account key or delete their local device state.
+
+Current server membership, device, history and generation limits remain. Existing plaintext history, public channels, bots, calls, and arbitrary historical message recovery are not covered by this change. Local or CI success is not an independent security audit or production proof.

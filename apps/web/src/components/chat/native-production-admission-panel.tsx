@@ -9,6 +9,7 @@ import { useI18n } from "@/lib/i18n";
 import { nativeProductionAdmissionCopy } from "@/lib/i18n/native-production-admission";
 import { groupReleaseCopy } from "@/lib/i18n/native-group-release";
 import { productionFilePreferenceEnabled } from "@/lib/e2ee/native-production-group-admission";
+import { nativeAccountKeyCopy } from "@/lib/i18n/native-account-key";
 import { privateSetupCopy } from "@/lib/i18n/private-messaging-setup";
 import { NativeOfflineNotice, useNativeOnline } from "./native-connection-status";
 import { nativeConnectionCopy } from "@/lib/i18n/native-connection";
@@ -26,7 +27,7 @@ import { requestStepUp } from "@/lib/step-up";
 import { cachedViewer, subscribeViewer } from "@/lib/viewer-cache";
 
 const defaultChanged="incommon:dm-defaults-changed";
-type Props = {ownerId: string; required?: boolean; registeredDevice?: boolean; conversationId?: string; onLegacyWriterChange?:(allowed:boolean)=>void};
+type Props = {ownerId: string; required?: boolean; registeredDevice?: boolean; portableKey?: boolean; conversationId?: string; onLegacyWriterChange?:(allowed:boolean)=>void};
 const control = "inline-flex min-h-11 max-w-full items-center justify-center rounded-lg px-2.5 py-1 text-start text-sm font-medium leading-tight text-primary-text [overflow-wrap:anywhere] hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring";
 // Connectivity can change during an awaited server read.
 const connected = () => navigator.onLine !== false;
@@ -40,7 +41,7 @@ export function NativeProductionAdmissionPanel(props: Props) {
   return viewer === props.ownerId ? <Panel key={JSON.stringify([props.ownerId,props.conversationId])} {...props}/> : null;
 }
 
-function Panel({ownerId, conversationId, onLegacyWriterChange,required=false,registeredDevice=false}: Props) {
+function Panel({ownerId, conversationId, onLegacyWriterChange,required=false,registeredDevice=false,portableKey=false}: Props) {
   const cache = useQueryClient();
   const {language,t} = useI18n();
   const copy = nativeProductionAdmissionCopy(language), labels = nativeDmAccountCopy(language);
@@ -200,8 +201,9 @@ function Panel({ownerId, conversationId, onLegacyWriterChange,required=false,reg
     deviceAllowed?<a href={nativeDevicePath} className={control}>{required&&!registeredDevice?labels.setup:required?guide.check:labels.manage}</a>:null;
   // The server reports whether this account has *a* registered device.
   // It cannot prove this browser owns a key, or that a chat is active.
-  const setupSteps=[guide.account,guide.browser,guide.compare];
-  const scopeText=required?nativePolicyIntroCopy(language).scope+" "+nativePolicyIntroCopy(language).backupUnavailable:labels.scope;
+  const keyCopy = nativeAccountKeyCopy(language);
+  const setupSteps=portableKey?[guide.account,keyCopy.purpose,keyCopy.contactTrust]:[guide.account,guide.browser,guide.compare];
+  const scopeText=portableKey?guide.blocked:required?nativePolicyIntroCopy(language).scope+" "+nativePolicyIntroCopy(language).backupUnavailable:labels.scope;
   const accountSetup=required&&!conversationId;
   const Icon=conversationId?(active?ShieldCheck:LockKeyholeOpen):KeyRound;
   return <section data-private-setup={accountSetup?"settings":undefined} aria-label={accountSetup?guide.title:labels.title} className={conversationId?"min-w-0 shrink-0 border-b border-border bg-card px-3":"min-w-0 rounded-2xl border border-border bg-card p-4 shadow-(--shadow-card) sm:p-5"} aria-busy={busy}>
@@ -233,8 +235,8 @@ function Panel({ownerId, conversationId, onLegacyWriterChange,required=false,reg
     {problem==="pending_legacy_writes"&&<p role="alert" className="pb-2 text-sm text-muted-foreground">{labels.pendingWrites}</p>}
     {online && problem==="unavailable"&&<p role="alert" className="pb-2 text-sm text-muted-foreground">{retryAt ? nativeAdmissionWait(language,retryAt) : nativeConnectionCopy(language,"unavailable")}</p>}
     <div id={detailsId} hidden={!expanded} className="space-y-2 border-t border-border py-3 text-sm text-muted-foreground">
-      <p>{filePreference?labels.scope:copy.description}</p>{filePreference&&<a className="inline-flex min-h-11 items-center text-primary-text underline" href="/settings?section=account#settings-account-encrypted-files">{filePreference.allowFiles}</a>}<p>{nativePolicyIntroCopy(language).backupUnavailable}</p><p>{copy.pilotLimits}</p>
-      <p>{nativeDmOfflineCopy(language).delivery}</p>
+      <p>{portableKey ? guide.blocked : filePreference?labels.scope:copy.description}</p>{filePreference&&<a className="inline-flex min-h-11 items-center text-primary-text underline" href="/settings?section=account#settings-account-encrypted-files">{filePreference.allowFiles}</a>}<p>{nativePolicyIntroCopy(language).backupUnavailable}</p><p>{copy.pilotLimits}</p>
+      {!portableKey && <p>{nativeDmOfflineCopy(language).delivery}</p>}
       {canWithdraw&&!confirmWithdrawal&&<Button type="button" variant="outline" className="min-h-11" disabled={busy || !online || !!problem} onClick={()=>setConfirmWithdrawal(true)}>{copy.withdraw}</Button>}
       {canWithdraw&&confirmWithdrawal&&<div className="space-y-2">
         <p>{conversationId?copy.withdrawRoomWarning:(copy.withdrawAccountWarning+" "+copy.pendingWithdrawal)}</p>
