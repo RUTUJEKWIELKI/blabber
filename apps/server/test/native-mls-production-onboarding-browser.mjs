@@ -25,7 +25,7 @@ assert.ok(["localhost","127.0.0.1"].includes(target.hostname));assert.equal(targ
 assert.ok(process.execArgv.some(x=>x.endsWith("/db/test/local-postgres.mjs")));
 const root=fileURLToPath(new URL("../../../",import.meta.url));
 const dir=await mkdtemp("/tmp/incommon-required-onboarding-"),dist=join(dir,"dist"),origin="https://www.incommon.rocks";
-const devicePath="/secure-messages?native=true&devices=true";
+const devicePath="/settings/encryption", legacyDevicePath="/secure-messages?native=true&devices=true";
 const db=createPrismaClient({DATABASE_URL:target.href}),apps=[],outside=[],errors=[];
 const stamp=new Date(),expiry=new Date(Date.now()+3600000);
 const actors=["Alice","Ben"].map(name=>{const userId=randomUUID();return {user:{id:userId,name,username:"synthetic_"+name.toLowerCase(),email:userId+"@example.test",emailVerified:true,createdAt:stamp,updatedAt:stamp},session:{id:randomUUID(),userId,token:randomUUID(),createdAt:stamp,updatedAt:stamp,expiresAt:expiry}};});
@@ -36,14 +36,21 @@ let contendForSettings=false, observedContendedDenial=false, observedRecoveredAd
 let checkExpiredBen=false, persistentDenials=0;
 // The generated synthetic recovery secret may only exist in the downloaded
 // file and test memory. Never print it in assertions, screenshots or logs.
-let contractRecoveryKey;
+let contractRecoveryKey, dropImportedEnrollmentResponse=false, droppedEnrollmentResponse=false;
 const recoveryPosts=[];
 const redactSecrets=value=>String(value).replace(/incommon-recovery-v1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g,"[redacted recovery key]");
 
 try{
   assert.equal(await db.user.count(),0,"Use a fresh disposable database");assert.equal(await db.conversation.count(),0);
-  const csp=JSON.parse(await readFile(join(root,"vercel.json"))).headers.find(h=>h.source==="/(secure-messages/?)").headers.find(h=>h.key==="Content-Security-Policy").value;
-  assert.ok(csp.includes("'wasm-unsafe-eval'"));
+  const vercel=JSON.parse(await readFile(join(root,"vercel.json")));
+  const headersFor=(source)=>Object.fromEntries(vercel.headers.find(h=>h.source===source).headers.map(h=>[h.key.toLowerCase(),h.value]));
+  const threadHeaders=headersFor("/(secure-messages/?)"),settingsHeaders=headersFor("/settings/(encryption/?)"),ordinaryHeaders=headersFor("/index.html");
+  assert.ok(threadHeaders["content-security-policy"].includes("'wasm-unsafe-eval'"));
+  assert.ok(settingsHeaders["content-security-policy"].includes("'wasm-unsafe-eval'"));
+  assert.ok(settingsHeaders["content-security-policy"].split(";").some(d=>d.trim()==="connect-src 'self'"));
+  assert.equal(settingsHeaders["cache-control"],"no-store");assert.equal(settingsHeaders["referrer-policy"],"no-referrer");
+  assert.equal(settingsHeaders["x-frame-options"],"DENY");assert.ok(!ordinaryHeaders["content-security-policy"].includes("'wasm-unsafe-eval'"));
+
   const vite=join(root,"apps/web/node_modules/vite/bin/vite.js");
   execFileSync(process.execPath,[vite,"build","--outDir",dist,"--emptyOutDir"],{cwd:join(root,"apps/web"),stdio:"pipe",timeout:180000,env:{
     PATH:process.env.PATH,HOME:dir,CI:"true",NODE_ENV:"production",VERCEL:"1",VERCEL_ENV:"production",VERCEL_TARGET_ENV:"production",
@@ -67,12 +74,20 @@ try{
     registerNativeMlsDevicePilot(api,opts);registerNativeMlsProductionLifecycle(api,opts);registerNativeMlsProductionGroupLifecycle(api,opts);
     registerNativeMlsProductionMedia(api,{...opts,storage:createProductionNativeMediaStore(db)});await api.ready();p.api=api;
   }
+  async function checkKeyDocument(p){
+    await p.waitForURL(u=>u.pathname===devicePath && !u.search);
+    await p.locator("[data-encryption-settings]").waitFor();
+    assert.equal(await p.evaluate(()=>new URL(performance.getEntriesByType("navigation")[0].name).pathname),devicePath,"real settings document required");
+    assert.equal(await p.evaluate(()=>navigator.serviceWorker.controller),null);
+  }
   async function checkLayout(p){assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),true,"horizontal overflow");}
   async function snap(p,name){
     if(!process.env.NATIVE_MLS_SCREENSHOT_DIR)return;
     const dest=process.env.NATIVE_MLS_SCREENSHOT_DIR;await mkdir(dest,{recursive:true});
     const section=name.endsWith("account-setup") || name.endsWith("account-onboarding")?p.locator("[data-private-setup]").first():null;
-    await (section??p).screenshot({path:join(dest,name+".png"),animations:"disabled",mask:[p.locator("code, input, textarea")]});
+    const options={path:join(dest,name+".png"),animations:"disabled",mask:[p.locator("code, input, textarea")]};
+    if(section)await section.screenshot(options);
+    else await p.screenshot({...options,fullPage:name.endsWith("loss-help")});
   }
   async function open(who,locale,width,{downloads=false}={}){
     const ctx=await browser.newContext({locale,viewport:{width,height:width<500?844:900},colorScheme:width<500?"dark":"light",acceptDownloads:downloads,serviceWorkers:"block"});
@@ -108,7 +123,7 @@ try{
           // (SKIP LOCKED). The client must re-read after release; it cannot
           // interpret a temporary denial as consent or render an enabled CTA.
           const settingsAccountAdmission=u.pathname.endsWith("/production-admission") &&
-            page===tab && new URL(tab.url()).pathname==="/settings" &&
+            page===tab && new URL(tab.url()).pathname===devicePath &&
             !req.postDataJSON()?.conversationId;
           let r;
           if(contendForSettings && settingsAccountAdmission && p===alice){
@@ -136,10 +151,16 @@ try{
               persistentDenials++;
             }
           }
+          // Simulate an interrupted response only after the real backend accepted
+          // this disposable second browser. Do not retry the enrollment mutation.
+          if(dropImportedEnrollmentResponse && r.statusCode>=200 && r.statusCode<300 &&
+             u.pathname==="/api/secure-messages/mls/device/complete" && req.postDataJSON()?.recovery && req.postDataJSON()?.mlsPublicKey){
+            dropImportedEnrollmentResponse=false;droppedEnrollmentResponse=true;return route.abort("connectionreset");
+          }
           return route.fulfill({status:r.statusCode,headers:Object.fromEntries(Object.entries(r.headers).filter(([,v])=>typeof v==="string")),body:r.rawPayload});
         }
         if(u.pathname.startsWith("/api/"))return route.fulfill({status:404,json:{error:"unmounted_fixture_route"}});
-        if(req.isNavigationRequest())return route.fulfill({contentType:"text/html",headers:{"cache-control":"no-store",...(u.pathname==="/secure-messages"?{"content-security-policy":csp}:{})},body:await readFile(join(dist,"index.html"))});
+        if(req.isNavigationRequest())return route.fulfill({contentType:"text/html",headers:u.pathname===devicePath?settingsHeaders:u.pathname==="/secure-messages"?threadHeaders:ordinaryHeaders,body:await readFile(join(dist,"index.html"))});
         const path=resolve(dist,"."+decodeURIComponent(u.pathname));assert.ok(!relative(dist,path).startsWith(".."));
         return route.fulfill({contentType:types[extname(path)]??"application/octet-stream",body:await readFile(path)});
       }catch(e){if(e.code==="ENOENT")return route.fulfill({status:404,body:"not found"});errors.push(redactSecrets(e).slice(0,200));return route.abort();}
@@ -160,7 +181,19 @@ try{
   await checkLayout(page);
   await page.goto(origin+"/messages");const inbox=page.locator('[data-private-setup="inbox"]');
   await inbox.getByRole("link").waitFor();await checkLayout(page);
-  contendForSettings=true;await inbox.getByRole("link").click();
+  assert.equal(await inbox.getByRole("link").getAttribute("href"),devicePath);
+  await page.goto(origin+"/settings?section=account");
+  const accountKeyEntry=page.locator("a[data-settings-key-link]:visible").first();
+  await accountKeyEntry.waitFor();assert.equal(await accountKeyEntry.getAttribute("href"),devicePath);
+  assert.equal(await page.locator("input[type=file][accept*=txt],textarea[autocomplete=off][spellcheck=false]").count(),0);
+  await page.evaluate(()=>{window.__ordinarySettingsDocument=true;});
+  contendForSettings=true;await accountKeyEntry.click();
+  await checkKeyDocument(page);assert.equal(await page.evaluate(()=>window.__ordinarySettingsDocument),undefined,"key settings must not retain the ordinary shell");
+  await page.getByText("What if I lose my key file?",{exact:true}).click();
+  await page.getByText("I can still use my usual browser",{exact:true}).waitFor();
+  await page.getByText("I have no copy and no working browser",{exact:true}).waitFor();await checkLayout(page);
+  await snap(page,"en-key-settings-loss-help");
+  await page.getByText("What if I lose my key file?",{exact:true}).click();
   const settings=page.locator('[data-private-setup="settings"]');
   await settings.getByRole("button",{name:"Enable for private chats"}).waitFor();
   assert.equal(observedContendedDenial,true,"exercise the real database contention denial");
@@ -168,22 +201,21 @@ try{
   assert.equal(await settings.locator("ol > li").count(),3);await checkLayout(page);await snap(page,"en-account-setup");
   assert.equal(await db.nativeMlsDevice.count(),0,"reading setup cannot enroll a device");
   await settings.getByRole("button",{name:"Enable for private chats"}).click();
-  await settings.locator('a[href^="/secure-messages"]').first().click();
   await page.locator("button[aria-describedby=secure-browser-prepare-explanation]").click();
   const setup=page.getByRole("button",{name:"Set up my key",exact:true});
   await setup.waitFor();assert.equal(await db.nativeMlsDevice.count(),0);await checkLayout(page);await snap(page,"en-device-setup");
   await setup.click();
   await page.getByText("Browser key checked",{exact:true}).waitFor();await snap(page,"en-device-checked");assert.equal(await db.nativeMlsDevice.count({where:{ownerId:alice.user.id,revokedAt:null}}),1);
-  await page.goto(origin+"/messages");await inbox.locator('a[href^="/secure-messages"]').waitFor();await page.goto(origin+"/home");
-  await page.locator('aside[data-private-setup="home"] a[href^="/secure-messages"]').waitFor();
+  await page.goto(origin+"/messages");await inbox.locator('a[href="/settings/encryption"]').waitFor();await page.goto(origin+"/home");
+  await page.locator('aside[data-private-setup="home"] a[href="/settings/encryption"]').waitFor();
   const legacy=await db.nativeMlsDevice.findFirstOrThrow({where:{ownerId:alice.user.id,revokedAt:null}});
   // Test the production policy transition on an already enrolled browser.
   // Merely visiting/creating a file must not grant a recovery root or clone
   // the existing private MLS identity.
   await db.$executeRaw`UPDATE native_mls_account_recovery_policy SET enabled=true WHERE id='account-recovery-v1'`;
   await page.goto(origin+"/messages");
-  await inbox.locator("a[href^='/secure-messages']").waitFor();
-  await page.goto(origin+devicePath);
+  await inbox.locator("a[href='/settings/encryption']").waitFor();
+  await page.goto(origin+legacyDevicePath);await checkKeyDocument(page);
   const generate=page.getByRole("button",{name:"Create recovery key",exact:true});
   await generate.waitFor();
   await generate.click();
@@ -213,19 +245,32 @@ try{
   // A genuinely separate browser profile must consume this same file,
   // rather than inheriting IndexedDB, OPFS, cookies or ratchet state.
   const second=await open(alice,"en",390);page=second.tab;
-  await page.goto(origin+devicePath);
+  await page.goto(origin+devicePath);await checkKeyDocument(page);
   await page.locator("button[aria-describedby=secure-browser-prepare-explanation]").click();
   const add=page.getByRole("button",{name:"Connect as a new device",exact:true});
   await add.waitFor();assert.equal(await add.isEnabled(),false);
   assert.equal(await page.getByRole("button",{name:"Create recovery key",exact:true}).count(),0,"configured accounts import a key");
   const paste=page.getByLabel("Paste recovery key",{exact:true});
+  // A file that was selected but never submitted must be forgotten when
+  // leaving the protected settings document, including a history return.
+  await paste.fill("unsaved-test-entry");
+  await page.evaluate(()=>{window.__protectedKeySettingsDocument=true;});
+  await page.locator("[data-encryption-settings] nav a[href='/settings']").click();
+  await page.waitForURL(u=>u.pathname==="/settings");
+  assert.equal(await page.evaluate(()=>window.__protectedKeySettingsDocument),undefined);
+  assert.equal(await paste.count(),0);await page.goBack();await checkKeyDocument(page);
+  await paste.waitFor();assert.equal(await paste.inputValue(),"");
   await paste.fill("unsupported-test-key");await page.getByRole("checkbox",{name:"Use first-contact trust",exact:true}).check();
   await add.click();await page.getByText("The key does not match. Check it and try again.",{exact:true}).waitFor();
   assert.equal(await db.nativeMlsDevice.count({where:{ownerId:alice.user.id,revokedAt:null}}),1,"malformed file never enrolls");
   await page.locator("input[type=file]").setInputFiles(backupFile);
   const secondTrust=page.getByRole("checkbox",{name:"Use first-contact trust",exact:true});
   if(!(await secondTrust.isChecked()))await secondTrust.check();
-  await add.click();
+  dropImportedEnrollmentResponse=true;await add.click();
+  await page.getByText("Setup incomplete",{exact:true}).waitFor();assert.equal(droppedEnrollmentResponse,true);
+  assert.equal(await db.nativeMlsDevice.count({where:{ownerId:alice.user.id,revokedAt:null}}),2);
+  await page.getByRole("button",{name:"Show my devices",exact:true}).click();
+  await page.getByRole("button",{name:"Check device and refresh",exact:true}).click();
   await page.getByText("Browser key checked",{exact:true}).waitFor();
   assert.equal(await page.getByLabel("Paste recovery key",{exact:true}).count(),0,"import form closes after proof");
   const leaves=await db.nativeMlsDevice.findMany({where:{ownerId:alice.user.id,revokedAt:null}});
@@ -245,10 +290,23 @@ try{
   page=desktop.tab;
   desktop.identity.current=ben;await page.goto(origin+"/messages");await inbox.locator('a[href^="/settings"]').waitFor();
   assert.equal(await db.nativeMlsDevice.count({where:{ownerId:ben.user.id,revokedAt:null}}),0);
+  // Same browser, different account: never inherit Alice's registered key.
+  // This now reflects the current required-key policy (not the legacy stage).
+  await inbox.getByRole("link").click();await checkKeyDocument(page);
+  await page.getByRole("button",{name:"Enable for private chats",exact:true}).waitFor();
+  assert.equal(await page.getByText("Browser key checked",{exact:true}).count(),0);
+  await page.getByText("What if I lose my key file?",{exact:true}).click();
+  await page.getByText("I can still use my usual browser",{exact:true}).waitFor();
+  await checkLayout(page);await snap(page,"en-required-account-loss-help");
   const mobile=await open(ben,"pl",320);page=mobile.tab;
-  await page.goto(origin+devicePath);
-  await page.getByRole("heading",{name:"Twój klucz do wiadomości",exact:true}).waitFor();
-  await page.locator('a[href*="settings-account-e2ee"]').last().waitFor();await checkLayout(page);await snap(page,"pl-device-unconfigured");
+  await page.goto(origin+"/settings");
+  const mobileKeyEntry=page.locator("a[data-settings-key-link]:visible").first();await mobileKeyEntry.click();
+  await checkKeyDocument(page);
+  await page.getByRole("heading",{name:"Twój klucz do wiadomości",level:1,exact:true}).waitFor();
+  await checkLayout(page);await snap(page,"pl-device-unconfigured");
+  await page.getByText("Co zrobić, jeśli zgubię plik z kluczem?",{exact:true}).click();
+  await page.getByText("Moja dotychczasowa przeglądarka nadal działa",{exact:true}).waitFor();await checkLayout(page);
+  await snap(page,"pl-key-settings-loss-help");
   await page.goto(origin+"/messages");await page.locator('[data-private-setup="inbox"] a').click();
   const mobSet=page.locator('[data-private-setup="settings"]');await mobSet.locator("ol > li").first().waitFor();
   await mobSet.getByRole("button",{name:"Włącz dla prywatnych rozmów",exact:true}).waitFor();
@@ -262,12 +320,12 @@ try{
   checkExpiredBen=true;
   await db.session.update({where:{id:ben.session.id},data:{expiresAt:new Date(Date.now()-1000)}});
   await page.reload();
-  await mobSet.getByRole("button",{name:"Spróbuj ponownie",exact:true}).waitFor();
+  await page.locator("[data-encryption-settings]").getByRole("button",{name:"Spróbuj ponownie",exact:true}).waitFor();
   assert.equal(persistentDenials,4,"permanent denial is retried finitely");
   assert.equal(await mobSet.getByRole("button",{name:"Włącz dla prywatnych rozmów",exact:true}).count(),0);
   assert.equal(await db.nativeMlsDevice.count({where:{ownerId:ben.user.id}}),0);
   assert.deepEqual(outside,[]);assert.deepEqual(errors,[]);
-  console.log("PASS: legacy recovery root migration, portable file download/import, independent browser devices, no recovery secret in HTTP, no accidental enrollment; built SPA, required inbox → account consent → clean secure document → real browser key → checked account; owner switch and 320px Polish device/settings; real owner lock recovery and persistent expired-session denial. Real PostgreSQL, fixture session/rate-limit, no hosted traffic.");
+  console.log("PASS: hard navigation from ordinary account settings and mobile index into strict protected key settings, legacy redirect, lost-key guidance, legacy recovery root migration, portable file download/import, preserved the exact original enrollment after a dropped response, independent browser devices, no recovery secret in HTTP, no accidental enrollment; built SPA, required inbox → account consent → clean secure document → real browser key → checked account; owner switch and 320px Polish device/settings; real owner lock recovery and persistent expired-session denial. Real PostgreSQL, fixture session/rate-limit, no hosted traffic.");
 }catch(e){
   if(page)console.error("Setup state at failure:",redactSecrets((await page.locator("[data-private-setup]").allInnerTexts().catch(()=>[])).join(" ")).slice(0,2000));
   if(page)console.error("Page at failure:",page.url().split("?")[0],redactSecrets(await page.locator("body").innerText().catch(()=>"")).slice(0,2800));

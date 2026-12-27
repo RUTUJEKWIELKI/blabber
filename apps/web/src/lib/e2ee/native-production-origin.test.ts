@@ -76,6 +76,16 @@ describe("exact production origin and document",()=>{
   ])("rejects noncanonical production origin %s",value=>{
     expect(exactNativeProductionOrigin(value)).toBeNull();
   });
+  it("allows only a fresh exact account settings document, never a rewritten thread or query alias", () => {
+    const path = "/settings/encryption";
+    expect(freshNativeProductionDocument(origin,path,origin+path)).toBe(true);
+    expect(freshNativeProductionDocument(origin,path,origin+path+"#native-history-archive")).toBe(true);
+    for (const notCanonical of ["/settings", "/settings/encryption/", "/settings/encryption?unexpected=1",
+      "/settings/encryption/child", "/settings/%65ncryption", "/secure-messages"]) {
+      expect(freshNativeProductionDocument(origin,path,origin+notCanonical)).toBe(false);
+      expect(freshNativeProductionDocument(origin,notCanonical,origin+path)).toBe(false);
+    }
+  });
   it("rejects SPA rewrites, alias paths, and initial documents on another host",()=>{
     expect(exactNativeProductionOrigin(origin)).toBe(origin);
     const path = "/secure-messages";

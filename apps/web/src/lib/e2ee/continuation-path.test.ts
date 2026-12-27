@@ -31,7 +31,10 @@ describe("secure inbox login continuation", () => {
 
 describe("native secure management and group return paths", () => {
   it("retains only the exact explicit device or group target through sign-in", () => {
-    expect(secureReturnPath("?native=true&devices=true")).toBe("/secure-messages?native=true&devices=true");
+    expect(secureReturnPath("?native=true&devices=true", false)).toBe("/secure-messages?native=true&devices=true");
+    expect(secureReturnPath("?devices=true&native=true", true)).toBe("/settings/encryption");
+    for (const extra of ["&extra=1","&devices=true","&group=true","&conversation=a","&native=true"])
+      expect(secureReturnPath("?native=true&devices=true"+extra, true)).toBe("/secure-messages?native=invalid");
     expect(secureReturnPath("?native=true&group=true&conversation=private_123")).toBe("/secure-messages?conversation=private_123&native=true&group=true");
   });
   it("never falls back to another transport on malformed or conflicting native targets", () => {

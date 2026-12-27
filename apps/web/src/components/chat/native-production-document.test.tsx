@@ -8,14 +8,14 @@ vi.mock("@/lib/e2ee/native-production-group-admission",()=>({productionGroupEnab
 const admission=vi.hoisted(()=>vi.fn());
 const env=vi.hoisted(()=>({enabled:true,scoped:true}));
 vi.mock("@/lib/e2ee/native-production-admission",()=>({readProductionAdmission:admission}));
-vi.mock("@/lib/e2ee/native-dm-config",()=>({nativeProductionDmEnabled:()=>env.enabled}));
+vi.mock("@/lib/e2ee/native-dm-config",()=>({nativeProductionDmEnabled:()=>env.enabled,nativeDevicePath:"/settings/encryption"}));
 vi.mock("@/lib/e2ee/document-boundary",()=>({secureDocumentLoaded:()=>env.scoped,secureDocumentPath:()=>env.scoped}));
 vi.mock("./native-browser-preparation",()=>({NativeBrowserPreparation:({children}:{children:React.ReactNode})=><div data-testid="browser-preparation">{children}</div>}));
 vi.mock("@/lib/i18n",()=>({useI18n:()=>({language:"en",t:(key:string)=>key})}));
 const base={eligible:true,mode:"ready",accountApproved:true,ownApproved:true,peerApproved:true,acceptingNew:true};
-function mount(conversationId?:string){
+function mount(conversationId?:string, accountSetup?:React.ReactNode){
   const cache=new QueryClient({defaultOptions:{queries:{retry:false}}});
-  return render(<QueryClientProvider client={cache}><NativeProductionDocument ownerId="member" conversationId={conversationId}><p>Candidate panel</p></NativeProductionDocument></QueryClientProvider>);
+  return render(<QueryClientProvider client={cache}><NativeProductionDocument ownerId="member" conversationId={conversationId} accountSetup={accountSetup}><p>Candidate panel</p></NativeProductionDocument></QueryClientProvider>);
 }
 beforeEach(()=>{vi.clearAllMocks();group.enabled=false;env.enabled=true;env.scoped=true;});
 describe("ordinary-DM secure route admission before browser preparation",()=>{
@@ -61,7 +61,7 @@ it("a first-time device deep link explains the account step without enrolling or
   group.enabled=true;group.device.mockResolvedValue(false);
   mount();
   expect(await screen.findByText(/Start in your account settings/)).toBeVisible();
-  expect(screen.getByRole("link",{name:"nav.settings"})).toHaveAttribute("href","/settings?section=account#settings-account-e2ee");
+  expect(screen.getByRole("link",{name:"nav.settings"})).toHaveAttribute("href","/settings/encryption");
   expect(screen.queryByTestId("browser-preparation")).toBeNull();
 });
 
@@ -122,4 +122,22 @@ it("shows a timed read-only pause instead of a retry loop or crypto controls", a
   expect(screen.getByRole("button",{name:"common.tryAgain"})).toBeDisabled();
   expect(screen.queryByTestId("browser-preparation")).toBeNull();
   expect(admission).toHaveBeenCalledOnce();
+});
+
+it("shows inline explicit account consent before setup, without mounting key controls",async()=>{
+ admission.mockResolvedValue({...base,mode:"opt-in",accountApproved:false,acceptingNew:true});
+ mount(undefined,<p>Explicit account consent form</p>);
+ expect(await screen.findByText("Explicit account consent form")).toBeVisible();
+ expect(screen.queryByTestId("browser-preparation")).toBeNull();
+ expect(screen.queryByText("Candidate panel")).toBeNull();
+});
+it("permits a manual read after a redacted Settings denial, with no consent or key controls before acceptance",async()=>{
+ admission.mockResolvedValueOnce({...base,mode:"off",eligible:false,accountApproved:false}).mockResolvedValue(base);
+ mount(undefined,<p>Explicit account consent form</p>);
+ expect(await screen.findByRole("alert")).toBeVisible();
+ expect(screen.queryByText("Explicit account consent form")).toBeNull();
+ expect(screen.queryByText("Candidate panel")).toBeNull();
+ await act(async()=>screen.getByRole("button",{name:"common.tryAgain"}).click());
+ expect(await screen.findByText("Candidate panel")).toBeVisible();
+ expect(admission).toHaveBeenCalledTimes(2);
 });

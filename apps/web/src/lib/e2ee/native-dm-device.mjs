@@ -359,10 +359,15 @@ export function withNativeDevice(options, use) {
   return withNativeDeviceInternal(options, use);
 }
 async function withNativeDeviceInternal(
-  { mode, ownerId, conversationId, challenge, complete, recovery, trustProfile, transport = historyDisabled },
+  { mode, ownerId, conversationId, challenge, complete, recovery, trustProfile, resumePendingDeviceId, transport = historyDisabled },
   use,
 ) {
   validateOwner(ownerId);
+  if (resumePendingDeviceId !== undefined) requireThat(
+    mode === "check" && !recovery && !trustProfile && nativeProductionDmBuild &&
+      nativeHostedDocumentAllowed() && typeof resumePendingDeviceId === "string" && hexDevice.test(resumePendingDeviceId),
+    "Pending device recovery unavailable",
+  );
   if (recovery !== undefined) assertAccountRecoveryCredential(recovery);
   if (trustProfile !== undefined) requireThat(
     trustProfile === "tofu-v1" && mode !== "scoped-v3" && nativeProductionDmBuild && nativeHostedDocumentAllowed(),
@@ -455,8 +460,12 @@ async function withNativeDeviceInternal(
           record.state = "ready";
           await vaultOp(vault, "devices", "put", ownerId, record);
         } else {
+          // A lost completion response can leave the exact, already registered
+          // device marked pending locally. Only an explicit repair of that ID
+          // may check its possession; a normal check or scoped send never can.
+          const resuming = resumePendingDeviceId !== undefined;
           requireThat(
-            record?.state === "ready",
+            resuming ? record?.state === "pending" && record.deviceId === resumePendingDeviceId : record?.state === "ready",
             "Local device missing or incomplete; explicit recovery required",
           );
           validateBinding(record);
@@ -510,6 +519,14 @@ async function withNativeDeviceInternal(
             completionMatches(response, record);
           }
           handle = await openEngine(record, false, noHistoryTransport);
+          if (resuming) {
+            // The server accepted a fresh check of the binding key and exact
+            // MLS public key; the existing local engine also proved it has the
+            // same credential. Never create a key, replay enrollment or copy
+            // first-contact trust as part of this local acknowledgment.
+            requireThat(nativeHostedDocumentAllowed(), "Native hosted document unavailable");
+            await vaultOp(vault, "devices", "put", ownerId, { ...record, state: "ready" });
+          }
         }
         // This records a policy choice, NOT a verified contact. Bind it only
         // to the proven local device; a response, refresh or import cannot opt in.

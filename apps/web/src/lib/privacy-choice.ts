@@ -1,3 +1,5 @@
+import { securePathClass } from "./e2ee/secure-paths";
+
 /** A per-origin, per-collector preference. No account ID or visitor identifier. */
 export const CHOICE_KEY = "incommon:privacy-choice:v1";
 export const CHOICE_LIFETIME = 180 * 24 * 60 * 60 * 1000;
@@ -17,7 +19,7 @@ export function measurementEndpoint(input?: string): URL | null {
 export function restrictedMeasurementRoute(path: string) {
   // Do not report performance measurements for private conversation workspaces,
   // even with prior consent. The normal inbox can host secure continuation too.
-  return /^\/(?:api|auth|oauth|identity|login|register|neon-signup|reset-password|forgot-password|verify-email|cookies|messages|secure-messages)(?:\/|$)/i.test(path);
+  return securePathClass(path) !== "ordinary" || /^\/(?:api|auth|oauth|identity|login|register|neon-signup|reset-password|forgot-password|verify-email|cookies|messages|secure-messages)(?:\/|$)/i.test(path);
 }
 type Choice = { allowed: boolean; savedAt: number };
 

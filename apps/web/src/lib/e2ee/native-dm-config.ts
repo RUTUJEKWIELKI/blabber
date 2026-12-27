@@ -1,4 +1,5 @@
 import { exactNativePreviewOrigin, freshNativePreviewDocument, exactNativeProductionOrigin, freshNativeProductionDocument } from "./native-preview-origin";
+import { ENCRYPTION_SETTINGS_PATH, LEGACY_DEVICE_PATH } from "./secure-paths";
 import { nativeWorkerDocumentUncontrolled } from "./native-worker-document";
 import { nativeProductionBrowserDocumentAllowed } from "./native-production-browser";
 
@@ -33,6 +34,7 @@ export const nativeProductionDmEnabled = () => nativeProductionDmBuild && native
  * from Home or ordinary Messages, can enter hosted native crypto. */
 export function nativeHostedDocumentAllowed() {
   if (!nativeHostedBuild || !nativeDmEnabled()) return false;
+  if (location.pathname === ENCRYPTION_SETTINGS_PATH && (!nativeProductionDmBuild || location.search !== "" || (location.hash && location.hash !== "#native-history-archive"))) return false;
   try {
     if (!nativeWorkerDocumentUncontrolled() || (nativeProductionDmBuild && !nativeProductionBrowserDocumentAllowed())) return false;
     const navigation = performance.getEntriesByType("navigation");
@@ -51,6 +53,7 @@ export function nativePreviewDocumentAllowed() {
 export function nativeApiOrigin(raw: string, capability: "group" | "device" | "legacy"): string | null {
   if (!nativeDmEnabled()) return null;
   if (nativeHostedBuild) {
+    if (capability !== "device" && location.pathname === ENCRYPTION_SETTINGS_PATH) return null;
     return capability !== "legacy" && nativeHostedDocumentAllowed() && raw === location.origin ? location.origin : null;
   }
   try {
@@ -82,7 +85,7 @@ export function nativeGroupEnabled() {
   );
 }
 
-export const nativeDevicePath = "/secure-messages?native=true&devices=true";
+export const nativeDevicePath = nativeProductionDmBuild ? ENCRYPTION_SETTINGS_PATH : LEGACY_DEVICE_PATH;
 export function nativeGroupPath(conversationId: string) {
   return (
     "/secure-messages?" +

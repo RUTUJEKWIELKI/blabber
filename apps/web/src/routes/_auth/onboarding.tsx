@@ -140,8 +140,7 @@ function OnboardingPage() {
     setOnboardingState(user.id, { status, step });
     if (status === "done") toast.success(t("design.onboardingSaved"));
     // A real navigation is required for the scoped crypto/WASM CSP.
-    if (secure === "production-account" && nativeProductionDmEnabled()) void navigate({to:"/settings", search:{section:"account"}, hash:"settings-account-e2ee"});
-    else if (secure === "production-device" && nativeProductionDmEnabled()) window.location.assign(nativeDevicePath);
+    if ((secure === "production-account" || secure === "production-device") && nativeProductionDmEnabled()) window.location.assign(nativeDevicePath);
     else if (secure === "native" && !nativeProductionBuild && nativeDmEnabled()) window.location.assign(nativeDevicePath);
     else if (secure === true && managedSecurePilot && pilotHomeserver()) window.location.assign(SECURE_INBOX_PATH);
     else void navigate({ to: "/home" });

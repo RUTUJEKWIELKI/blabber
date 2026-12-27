@@ -1,7 +1,6 @@
 import { useAdmissionWait } from "./use-admission-wait";
 import { nativeAdmissionWait } from "@/lib/i18n/native-admission-wait";
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
-import { Link } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, KeyRound, LockKeyholeOpen, ShieldCheck } from "lucide-react";
 import { Button } from "@blabber/ui/components/button";
@@ -161,6 +160,9 @@ function Panel({ownerId, conversationId, onLegacyWriterChange,required=false,reg
         setSnapshot(updated);setConfirmWithdrawal(false);
         if(!conversationId){
           void cache.invalidateQueries({queryKey:["private-setup-account",ownerId]});
+          // Consent was explicit. Re-read authoritative admission in the same
+          // Settings document, never infer authority from a button or event.
+          void cache.invalidateQueries({queryKey:["native-production-document-admission",ownerId,undefined],exact:true});
           window.dispatchEvent(new Event(defaultChanged));
           try{localStorage.setItem(defaultChanged,crypto.randomUUID());}catch{/* metadata invalidation only */}
         } else if(!updated.eligible || updated.accountWideDm)onLegacyWriterChange?.(false);
@@ -189,7 +191,7 @@ function Panel({ownerId, conversationId, onLegacyWriterChange,required=false,reg
   const actionable=snapshot?.eligible && !problem;
   const status=problem==="unavailable"?t("common.tryAgain"):denied?copy.ineligible:paused?copy.paused:
     active?nativeCutoverCopy(language).closed:waitingForPeer?copy.waiting:null;
-  const settingsLink=<Link to="/settings" search={{section:"account"}} hash="settings-account-e2ee" className={control}>{labels.setup}</Link>;
+  const settingsLink=<a href={nativeDevicePath} className={control}>{labels.setup}</a>;
   const primary=problem==="step_up_required"?<Button type="button" className="min-h-11" disabled={busy || !online} onClick={()=>void stepUp()}>{t("stepUp.confirmIdentity")}</Button>:
     problem==="manual_prepare" ? <Button type="button" className="min-h-11" variant="outline" disabled={busy || !online} onClick={()=>refresh()}>{copy.setup}</Button>:
     problem==="unavailable" || problem==="pending_legacy_writes" || denied ? <Button type="button" variant="ghost" className="min-h-11" disabled={busy || !online || !!retryAt} onClick={()=>refresh(true)}>{t("common.tryAgain")}</Button>:
@@ -223,7 +225,7 @@ function Panel({ownerId, conversationId, onLegacyWriterChange,required=false,reg
         {required&&conversationId&&snapshot&&!active&&<p role="status" className="mt-1 text-sm font-medium">{guide.blocked}</p>}
         {status&&problem!=="unavailable"&&<p role="status" className="mt-1 text-xs text-muted-foreground">{status}</p>}
       </div>
-      {!conversationId&&canEnable&&<p id={disclosureId} className="w-full pb-1 text-sm leading-relaxed text-muted-foreground">{scopeText}{filePreference&&<> <a href="#settings-account-encrypted-files" className="text-primary-text underline">{filePreference.files}</a></>}</p>}
+      {!conversationId&&canEnable&&<p id={disclosureId} className="w-full pb-1 text-sm leading-relaxed text-muted-foreground">{scopeText}{filePreference&&<> <a href="/settings?section=account#settings-account-encrypted-files" className="text-primary-text underline">{filePreference.files}</a></>}</p>}
       {primary}
       <button type="button" aria-expanded={expanded} aria-controls={detailsId} aria-label={labels.details} title={labels.details}
         onClick={()=>{setExpanded(!expanded);setConfirmWithdrawal(false);}}

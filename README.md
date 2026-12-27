@@ -246,6 +246,7 @@ inviting real users.
 - [Changelog](https://www.incommon.rocks/changelog) · [JSON feed](https://www.incommon.rocks/changelog.json) · [source file](apps/web/public/changelog.json)
 - [Hosted documentation](https://www.incommon.rocks/docs) — user guide, self-hosting, API and operator guides
 - [Using incommon](https://www.incommon.rocks/docs/using-incommon) — Home, profiles, posting, messages and settings
+- [Encrypted private messages](https://www.incommon.rocks/docs/encrypted-messaging) — manage your account key in Settings, enroll a browser and understand key loss
 - [API reference](https://www.incommon.rocks/docs/api) — read the API overview and follow links to procedure and endpoint references
 - [Getting started](https://www.incommon.rocks/docs/quickstart) — local setup and first sign-in
 
@@ -264,6 +265,7 @@ and the repository runbooks below.
 - [Admin panel](docs/admin.md) — roles, permissions, moderation
 - [Deployment](docs/deployment.md) — production Compose and HTTPS
 - [E2EE plan](docs/e2ee-plan.md) — threat model and historical rollout stages
+- [Portable account key](docs/native-mls-account-key.md) — settings entry, new devices, first-contact trust and key-loss limitations
 - [Private group and attachment encryption](docs/native-mls-production-groups-media.md) — supported scope, consent, limits and operator configuration
 - [Experimental secure inbox](docs/e2ee-self-host.md) — isolated account-bound private text, group, file and recovery pilot
 

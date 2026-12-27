@@ -1,3 +1,5 @@
+import { ENCRYPTION_SETTINGS_PATH, LEGACY_DEVICE_PATH, isLegacyDeviceSelector } from "./secure-paths";
+
 export const conversationIdPattern = /^[A-Za-z0-9_-]{1,255}$/;
 export function nativeThreadPath(conversationId: string): string {
   if (!conversationIdPattern.test(conversationId)) return "/secure-messages?native=invalid";
@@ -12,7 +14,7 @@ export function readNativeThreadSelector(search: string): string | null | undefi
   return threads.length===1 && threads[0]==="true" && native.length===1 && native[0]==="true" &&
     ids.length===1 && conversationIdPattern.test(ids[0]!) && !params.has("devices") && !params.has("group") ? ids[0]! : null;
 }
-export function secureReturnPath(search: string): string {
+export function secureReturnPath(search: string, accountSettings = import.meta.env.VITE_E2EE_NATIVE_MLS_PRODUCTION_DM_PILOT === "true"): string {
   const thread=readNativeThreadSelector(search);
   if (thread !== undefined) return thread === null ? "/secure-messages?native=invalid" : nativeThreadPath(thread);
   const params = new URLSearchParams(search);
@@ -25,7 +27,7 @@ export function secureReturnPath(search: string): string {
   const nativeValid = native.length === 1 && native[0] === "true";
   if (devices.length || groups.length) {
     if (nativeValid && devices.length === 1 && devices[0] === "true" && groups.length === 0 && values.length === 0)
-      return "/secure-messages?native=true&devices=true";
+      return accountSettings ? (isLegacyDeviceSelector(search) ? ENCRYPTION_SETTINGS_PATH : "/secure-messages?native=invalid") : LEGACY_DEVICE_PATH;
     if (nativeValid && groups.length === 1 && groups[0] === "true" && devices.length === 0 && validConversation)
       return "/secure-messages?" + new URLSearchParams({ conversation: values[0]!, native: "true", group: "true" });
     return "/secure-messages?native=invalid";

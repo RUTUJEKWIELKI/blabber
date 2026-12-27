@@ -48,7 +48,7 @@ it("allows hard refreshes on every app route, with or without a trailing slash",
   const paths = Object.values(routes).flatMap((source) => {
     const id = source.match(/createFileRoute\(["']([^"']+)["']\)/)?.[1];
     if (!id || id === "/" || id === "/_auth") return [];
-    return [id.replace(/^\/_auth/, "").replace(/\/$/, "").replace(/\$\w+/g, "example.id")];
+    return [id.replace(/^\/_auth/, "").replace(/_(?=\/)/g, "").replace(/\/$/, "").replace(/\$\w+/g, "example.id")];
   });
   expect(paths).toContain("/developers");
   for (const path of paths) {
@@ -95,13 +95,13 @@ it("contains WASM execution in the secure Messages document and never permits Ja
   const csp = (path: string) => vercel.headers
     .filter(rule => compileSource(rule.source).test(path))
     .flatMap(rule => rule.headers.filter(header => header.key === "Content-Security-Policy").map(header => header.value));
-  for (const path of ["/secure-messages", "/secure-messages/"]) {
+  for (const path of ["/secure-messages", "/secure-messages/", "/settings/encryption", "/settings/encryption/"]) {
     const policies = csp(path);
     expect(policies).toHaveLength(1);
     expect(policies[0]).toContain("script-src 'self' 'wasm-unsafe-eval'");
     expect(policies[0]).not.toContain("'unsafe-eval'");
     expect(policies[0]).toContain("frame-ancestors 'none'");
-    const rule = vercel.headers.find(entry => entry.source === "/(secure-messages/?)");
+    const rule = vercel.headers.find(entry => compileSource(entry.source).test(path) && entry.headers.some(header => header.key === "Content-Security-Policy"));
     expect(rule?.headers).toEqual(expect.arrayContaining([
       { key: "Cache-Control", value: "no-store" },
       { key: "Referrer-Policy", value: "no-referrer" },
@@ -109,7 +109,7 @@ it("contains WASM execution in the secure Messages document and never permits Ja
       { key: "X-Frame-Options", value: "DENY" },
     ]));
   }
-  for (const path of ["/", "/index.html", "/home", "/messages", "/messages/fixture", "/settings", "/profile/fixture", "/login", "/identity/login", "/secure-messages/fixture", "/secure-messages-example"]) {
+  for (const path of ["/", "/index.html", "/home", "/messages", "/messages/fixture", "/settings", "/profile/fixture", "/login", "/identity/login", "/secure-messages/fixture", "/secure-messages-example", "/settings/encryption/child", "/settings/encryption-example"]) {
     expect(csp(path).some(policy => policy.includes("wasm-unsafe-eval") || policy.includes("'unsafe-eval'")), path).toBe(false);
   }
 });

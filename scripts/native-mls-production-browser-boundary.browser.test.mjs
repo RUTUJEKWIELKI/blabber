@@ -19,7 +19,7 @@ const html=`<!doctype html><meta charset="utf-8"><title>Disposable browser prepa
 <output id="result">pending</output><output id="register-result">pending</output><script type="module" src="/probe.js"></script>`;
 const probe=`import {registerOrdinaryNativePwa,ordinaryBrowserPwaAllowed,confirmNativeProductionBrowserDocument,nativeProductionBrowserDocumentAllowed,prepareNativeProductionBrowser} from '/policy.js';
 let ready=false;function measure(){document.querySelector('#result').value=[ordinaryBrowserPwaAllowed()?'ordinary':'prepared',navigator.serviceWorker.controller?'controlled':'uncontrolled',ready&&nativeProductionBrowserDocumentAllowed()?'admitted':'blocked'].join('/');}
-async function fresh(){if(location.pathname==='/secure-messages')ready=await confirmNativeProductionBrowserDocument();measure();}
+async function fresh(){if(['/secure-messages','/settings/encryption'].includes(location.pathname))ready=await confirmNativeProductionBrowserDocument();measure();}
 navigator.serviceWorker.addEventListener('controllerchange',measure);window.addEventListener('storage',measure);
 document.querySelector('#register').onclick=async()=>{await registerOrdinaryNativePwa();document.querySelector('#register-result').value=(await navigator.serviceWorker.getRegistration())?'registered':'not registered';measure();};
 document.querySelector('#prepare').onclick=async()=>{if(await prepareNativeProductionBrowser())location.reload();else document.querySelector('#result').value='preparation failed';};
@@ -42,20 +42,20 @@ test("explicit per-browser transition preserves ordinary PWA; no-claim worker ca
     const dmWorker=productionDmWorkerSource(legacyWorker.toString("utf8"),["/assets/native-group-fixture.js"]);
     let workerVersion="legacy",ordinaryAssetVersion=1;
     const source=await readFile(join(root,"apps/web/src/lib/e2ee/native-production-browser.ts"),"utf8");
-    const policy=javascript(source);const workerGuard=javascript(await readFile(join(root,"apps/web/src/lib/e2ee/native-worker-document.ts"),"utf8"));
+    const policy=javascript(source);const securePaths=javascript(await readFile(join(root,"apps/web/src/lib/e2ee/secure-paths.ts"),"utf8"));const workerGuard=javascript(await readFile(join(root,"apps/web/src/lib/e2ee/native-worker-document.ts"),"utf8"));
     let origin;
     server=createServer({key,cert},(req,res)=>{
       const path=new URL(req.url,"http://fixture").pathname;
       if(req.method!=="GET"){res.writeHead(405).end();return;}
-      if(["/","/index.html","/home","/secure-messages"].includes(path)){
+      if(["/","/index.html","/home","/secure-messages","/settings/encryption"].includes(path)){
         const headers={"Content-Type":"text/html","Cache-Control":"no-store"};const policy=csp(path);if(policy)headers["Content-Security-Policy"]=policy;
         res.writeHead(200,headers).end(html);return;
       }
-      if(path==="/probe.js"||path==="/policy.js"||path==="/native-worker-document"||path==="/native-preview-origin"||path==="/other/worker.js"){
+      if(path==="/secure-paths"||path==="/probe.js"||path==="/policy.js"||path==="/native-worker-document"||path==="/native-preview-origin"||path==="/other/worker.js"){
         // Fixture-only exact origin replacement. The production origin pin is
         // separately unit tested and absent from this browser network entirely.
-        const fixtureValidator=`const origin=${JSON.stringify(origin)};export const exactNativeProductionOrigin=value=>value===origin?origin:null;export function freshNativeProductionDocument(o,p,initial){try{const u=new URL(initial);return o===origin&&p==='/secure-messages'&&u.origin===origin&&u.pathname===p;}catch{return false;}}`;
-        const body=path==="/probe.js"?probe:path==="/policy.js"?policy:path==="/native-worker-document"?workerGuard:path==="/native-preview-origin"?fixtureValidator:"/* unrelated scope */";
+        const fixtureValidator=`const origin=${JSON.stringify(origin)};export const exactNativeProductionOrigin=value=>value===origin?origin:null;export function freshNativeProductionDocument(o,p,initial){try{const u=new URL(initial);return o===origin&&['/secure-messages','/settings/encryption'].includes(p)&&u.origin===origin&&u.pathname===p;}catch{return false;}}`;
+        const body=path==="/secure-paths"?securePaths:path==="/probe.js"?probe:path==="/policy.js"?policy:path==="/native-worker-document"?workerGuard:path==="/native-preview-origin"?fixtureValidator:"/* unrelated scope */";
         res.writeHead(200,{"Content-Type":"text/javascript","Cache-Control":"no-store"}).end(body);return;
       }
       if(path==="/sw.js"){res.writeHead(200,{"Content-Type":"text/javascript","Cache-Control":"no-store"}).end(workerVersion==="legacy"?legacyWorker:dmWorker);return;}
@@ -78,7 +78,7 @@ test("explicit per-browser transition preserves ordinary PWA; no-claim worker ca
     }
     await a.evaluate(async()=>{localStorage.setItem("fixture-key","keep");await caches.open("unrelated-fixture-cache");
       const old=await caches.open("incommon-shell-v4");await old.put("/assets/native-group-fixture.js",new Response("stale"));
-      await old.put("/secure-messages",new Response("stale"));
+      await old.put("/secure-messages",new Response("stale"));await old.put("/settings/encryption",new Response("stale"));
       await navigator.serviceWorker.register("/other/worker.js",{scope:"/other/"});});
     await a.getByText("Secure workspace").click();await a.waitForFunction(()=>document.querySelector("#result").value==="ordinary/controlled/blocked");
     await Promise.all([a.waitForNavigation(),a.click("#prepare")]);
@@ -95,7 +95,7 @@ test("explicit per-browser transition preserves ordinary PWA; no-claim worker ca
     await another.evaluate(async()=>{await navigator.serviceWorker.register("/sw.js");await navigator.serviceWorker.ready;});
     assert.equal(await a.locator("#result").textContent(),"prepared/uncontrolled/admitted");
     assert.equal(await a.evaluate(()=>navigator.serviceWorker.controller),null);
-    await a.waitForFunction(async()=>{const cache=await caches.open("incommon-shell-v4");return !await cache.match("/assets/native-group-fixture.js")&&!await cache.match("/secure-messages");});
+    await a.waitForFunction(async()=>{const cache=await caches.open("incommon-shell-v4");return !await cache.match("/assets/native-group-fixture.js")&&!await cache.match("/secure-messages")&&!await cache.match("/settings/encryption");});
     assert.equal(await a.evaluate(()=>caches.has("unrelated-fixture-cache")),true);
 
     // A genuinely new ordinary user still receives app-shell offline support
@@ -124,6 +124,7 @@ test("explicit per-browser transition preserves ordinary PWA; no-claim worker ca
     assert.equal(await c.evaluate(async()=>{const cache=await caches.open("incommon-shell-v4");return (await cache.match("/assets/ordinary-fixture.js")).text();}),"ordinary-1");
     await variantOrdinary.setOffline(true);
     await assert.rejects(c.goto(origin+"/secure-messages?offline=1"),/net::ERR_/);
+    await assert.rejects(c.goto(origin+"/settings/encryption"),/net::ERR_/);
     await variantOrdinary.setOffline(false);
     await variantOrdinary.close();
 

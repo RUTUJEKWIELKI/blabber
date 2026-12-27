@@ -298,7 +298,9 @@ those rooms. No member is automatically enrolled or sent an invitation.
 ## Messages, groups and calls
 
 Private human conversations can use [end-to-end encryption](./encrypted-messaging.mdx).
-On hosts that require setup, complete it to send new private messages.
+On hosts that require setup, open **Settings → Account → Your message key** (on the hosted
+account-key rollout) or follow the Messages prompt to set up your key before
+sending new private messages. Keep the saved recovery file somewhere safe.
 Ordinary chats and older unencrypted history remain readable by the server;
 a disappearing-message timer does not prevent someone from saving a copy.
 
@@ -484,7 +486,7 @@ Account unmounts sensitive account tools.
 | **Appearance** (`?section=appearance`) | Preview and change theme, accent, wallpaper, feed density, language, contrast, text size, post time format, motion and sound on this device. Open **Personalize** for account-synced options. |
 | **Discovery** (`?section=discovery`) | Update interests, region and music status. Set **Quiet Mode**, question permissions and interest visibility. |
 | **Safety & privacy** (`?section=safety`) | Accept or reject follow requests, save comma-separated muted words, unmute people or unblock accounts. To mute or block someone, start on their profile. |
-| **Account** (`?section=account`) | Change your password; manage passkeys, two-factor authentication, devices, privacy, group invitations, bot access, data export and trash. Sessions and exports have one home. Bulk sign-out, passkey removal and deactivation require explicit confirmation. |
+| **Account** (`?section=account`) | Change your password; manage passkeys, two-factor authentication, devices, privacy, group invitations, bot access, data export and trash. Sessions and exports have one home. Bulk sign-out, passkey removal and deactivation require explicit confirmation. On the hosted account-key rollout, **Your message key** (`/settings/encryption`) manages the recovery key and enrolled browsers, and links directly from the mobile settings directory. Learn [what to do if you lose your key](./encrypted-messaging.mdx#if-you-lose-your-key). |
 | **Activity** (`?section=activity`) | Compare posts written, likes received and new followers by day. Expand History for the daily figures; an empty or unavailable result is not shown as fabricated activity. |
 
 ### Developer settings

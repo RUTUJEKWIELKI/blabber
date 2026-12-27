@@ -2,6 +2,194 @@
   "schemaVersion": 1,
   "entries": [
     {
+      "id": "2026-12-27",
+      "date": "2026-12-27",
+      "translations": {
+        "pl": {
+          "title": "Klucz wiadomości w ustawieniach",
+          "items": [
+            "Kluczem do wiadomości i urządzeniami zarządzasz w ustawieniach konta. Stare odnośniki do zarządzania kluczem nadal działają.",
+            "Zapisz jeden plik odzyskiwania, który pozwala dodać nową przeglądarkę, ale nie przywraca historii. Jeśli utracisz klucz, możesz świadomie rozpocząć od nowa."
+          ]
+        },
+        "en": {
+          "title": "Message key in Settings",
+          "items": [
+            "Manage your message key and enrolled devices in account settings. Old links to key management still work.",
+            "Keep one recovery file to authorize a new browser, not to recover past chat history. If the key is lost, you can explicitly start fresh."
+          ]
+        },
+        "de": {
+          "title": "Nachrichtenschlüssel in den Einstellungen",
+          "items": [
+            "Verwalte deinen Nachrichtenschlüssel und registrierte Geräte in den Kontoeinstellungen. Alte Links zur Schlüsselverwaltung funktionieren weiterhin.",
+            "Bewahre eine Wiederherstellungsdatei auf, um einen neuen Browser zu autorisieren, nicht um alte Chatverläufe wiederherzustellen. Bei Schlüsselverlust kannst du bewusst neu beginnen."
+          ]
+        },
+        "es": {
+          "title": "Clave de mensajes en Ajustes",
+          "items": [
+            "Gestiona tu clave de mensajes y los dispositivos registrados desde los ajustes de la cuenta. Los antiguos enlaces a la gestión de claves siguen funcionando.",
+            "Guarda un archivo de recuperación para autorizar un nuevo navegador, no para recuperar el historial anterior. Si pierdes la clave, puedes elegir empezar de nuevo."
+          ]
+        },
+        "fr": {
+          "title": "Clé de messagerie dans les paramètres",
+          "items": [
+            "Gérez votre clé de messagerie et vos appareils enregistrés dans les paramètres du compte. Les anciens liens de gestion de la clé restent valides.",
+            "Conservez un fichier de récupération pour autoriser un nouveau navigateur, et non pour restaurer les anciennes discussions. En cas de perte de la clé, vous pouvez choisir de repartir de zéro."
+          ]
+        },
+        "uk": {
+          "title": "Ключ повідомлень у налаштуваннях",
+          "items": [
+            "Керуйте ключем повідомлень і зареєстрованими пристроями в налаштуваннях облікового запису. Старі посилання на керування ключем і далі працюють.",
+            "Збережіть один файл відновлення, щоб авторизувати новий браузер, а не відновлювати попередню історію розмов. Якщо втратите ключ, можете свідомо почати знову."
+          ]
+        },
+        "it": {
+          "title": "Chiave dei messaggi nelle impostazioni",
+          "items": [
+            "Gestisci la chiave dei messaggi e i dispositivi registrati nelle impostazioni dell’account. I vecchi collegamenti alla gestione della chiave restano validi.",
+            "Conserva un file di recupero per autorizzare un nuovo browser, non per recuperare la cronologia precedente. Se perdi la chiave, puoi scegliere di ricominciare."
+          ]
+        },
+        "pt-BR": {
+          "title": "Chave de mensagens nas configurações",
+          "items": [
+            "Gerencie a chave de mensagens e os dispositivos cadastrados nas configurações da conta. Os links antigos de gerenciamento da chave continuam funcionando.",
+            "Guarde um arquivo de recuperação para autorizar um novo navegador, não para recuperar o histórico anterior das conversas. Se perder a chave, você pode optar por recomeçar."
+          ]
+        },
+        "nl": {
+          "title": "Berichtensleutel in Instellingen",
+          "items": [
+            "Beheer je berichtensleutel en geregistreerde apparaten in de accountinstellingen. Oude links naar sleutelbeheer blijven werken.",
+            "Bewaar één herstelbestand om een nieuwe browser te autoriseren, niet om eerdere chatgeschiedenis te herstellen. Als je de sleutel kwijtraakt, kun je er bewust voor kiezen opnieuw te beginnen."
+          ]
+        },
+        "cs": {
+          "title": "Klíč zpráv v nastavení",
+          "items": [
+            "Klíč zpráv a registrovaná zařízení spravujete v nastavení účtu. Staré odkazy na správu klíče nadále fungují.",
+            "Uchovejte jeden soubor pro obnovení, který umožňuje autorizovat nový prohlížeč, nikoli obnovit dřívější historii konverzací. Při ztrátě klíče můžete vědomě začít znovu."
+          ]
+        },
+        "sv": {
+          "title": "Meddelandenyckeln i inställningarna",
+          "items": [
+            "Hantera din meddelandenyckel och registrerade enheter i kontoinställningarna. Gamla länkar till nyckelhanteringen fortsätter att fungera.",
+            "Spara en återställningsfil för att auktorisera en ny webbläsare, inte för att återställa tidigare chatthistorik. Om du tappar nyckeln kan du aktivt välja att börja om."
+          ]
+        },
+        "tr": {
+          "title": "Mesaj anahtarı Ayarlar’da",
+          "items": [
+            "Mesaj anahtarınızı ve kayıtlı cihazlarınızı hesap ayarlarından yönetin. Anahtar yönetimine giden eski bağlantılar çalışmaya devam eder.",
+            "Yeni bir tarayıcıya yetki vermek için bir kurtarma dosyası saklayın; bu dosya eski sohbet geçmişini geri getirmez. Anahtarı kaybederseniz bilinçli olarak yeniden başlamayı seçebilirsiniz."
+          ]
+        },
+        "ja": {
+          "title": "設定でメッセージキーを管理",
+          "items": [
+            "アカウント設定でメッセージキーと登録済みのデバイスを管理できます。従来のキー管理へのリンクも引き続き使えます。",
+            "復旧ファイルを保存して、新しいブラウザーを承認できます。ただし過去のチャット履歴は復元できません。キーを紛失した場合は、自分で選択して最初から設定し直せます。"
+          ]
+        },
+        "ko": {
+          "title": "설정에서 메시지 키 관리",
+          "items": [
+            "계정 설정에서 메시지 키와 등록된 기기를 관리하세요. 기존 키 관리 링크도 계속 사용할 수 있습니다.",
+            "새 브라우저를 승인할 복구 파일 하나를 보관하세요. 이 파일로 이전 대화 기록을 복구할 수는 없습니다. 키를 분실했다면 직접 선택해 새로 시작할 수 있습니다."
+          ]
+        },
+        "id": {
+          "title": "Kunci pesan di Pengaturan",
+          "items": [
+            "Kelola kunci pesan dan perangkat yang terdaftar di pengaturan akun. Tautan lama ke pengelolaan kunci tetap berfungsi.",
+            "Simpan satu berkas pemulihan untuk mengotorisasi peramban baru, bukan untuk memulihkan riwayat obrolan sebelumnya. Jika kunci hilang, Anda dapat memilih untuk memulai dari awal."
+          ]
+        },
+        "vi": {
+          "title": "Khóa tin nhắn trong Cài đặt",
+          "items": [
+            "Quản lý khóa tin nhắn và các thiết bị đã đăng ký trong phần cài đặt tài khoản. Các liên kết quản lý khóa cũ vẫn hoạt động.",
+            "Giữ một tệp khôi phục để cho phép trình duyệt mới truy cập, không phải để khôi phục lịch sử trò chuyện trước đây. Nếu mất khóa, bạn có thể chủ động chọn bắt đầu lại."
+          ]
+        },
+        "th": {
+          "title": "กุญแจข้อความในการตั้งค่า",
+          "items": [
+            "จัดการกุญแจข้อความและอุปกรณ์ที่ลงทะเบียนไว้ในการตั้งค่าบัญชี ลิงก์เดิมสำหรับจัดการกุญแจยังใช้งานได้",
+            "เก็บไฟล์กู้คืนหนึ่งไฟล์ไว้เพื่ออนุญาตเบราว์เซอร์ใหม่ ไม่ใช่เพื่อกู้คืนประวัติการสนทนาเดิม หากทำกุญแจหาย คุณสามารถเลือกเริ่มต้นใหม่ด้วยตนเองได้"
+          ]
+        },
+        "hi": {
+          "title": "सेटिंग्स में संदेशों की कुंजी",
+          "items": [
+            "खाता सेटिंग्स में अपनी संदेश कुंजी और पंजीकृत डिवाइस प्रबंधित करें। कुंजी प्रबंधन के पुराने लिंक भी काम करते रहेंगे।",
+            "नए ब्राउज़र को अधिकृत करने के लिए एक रिकवरी फ़ाइल सुरक्षित रखें; इससे पिछली चैट का इतिहास वापस नहीं आता। कुंजी खोने पर आप स्वयं नए सिरे से शुरू करने का विकल्प चुन सकते हैं।"
+          ]
+        },
+        "ro": {
+          "title": "Cheia mesajelor în Setări",
+          "items": [
+            "Gestionează cheia mesajelor și dispozitivele înregistrate din setările contului. Linkurile vechi pentru gestionarea cheii rămân valabile.",
+            "Păstrează un fișier de recuperare pentru a autoriza un browser nou, nu pentru a recupera istoricul conversațiilor anterioare. Dacă pierzi cheia, poți alege explicit să o iei de la capăt."
+          ]
+        },
+        "el": {
+          "title": "Κλειδί μηνυμάτων στις ρυθμίσεις",
+          "items": [
+            "Διαχειριστείτε το κλειδί μηνυμάτων και τις καταχωρισμένες συσκευές στις ρυθμίσεις λογαριασμού. Οι παλιοί σύνδεσμοι διαχείρισης κλειδιού συνεχίζουν να λειτουργούν.",
+            "Φυλάξτε ένα αρχείο ανάκτησης για να εξουσιοδοτήσετε ένα νέο πρόγραμμα περιήγησης, όχι για να επαναφέρετε το παλιό ιστορικό συνομιλιών. Αν χάσετε το κλειδί, μπορείτε να επιλέξετε να ξεκινήσετε από την αρχή."
+          ]
+        },
+        "hu": {
+          "title": "Üzenetkulcs a beállításokban",
+          "items": [
+            "Kezeld az üzenetkulcsodat és a regisztrált eszközeidet a fiókbeállításokban. A kulcskezelés régi hivatkozásai továbbra is működnek.",
+            "Őrizz meg egy helyreállítási fájlt az új böngésző engedélyezéséhez, nem a korábbi csevegések előzményeinek visszaállításához. Ha elveszíted a kulcsot, tudatosan dönthetsz az újrakezdés mellett."
+          ]
+        },
+        "da": {
+          "title": "Beskednøgle i indstillingerne",
+          "items": [
+            "Administrer din beskednøgle og registrerede enheder i kontoindstillingerne. Gamle links til nøgleadministration virker fortsat.",
+            "Gem én gendannelsesfil til at godkende en ny browser, ikke til at gendanne tidligere samtalehistorik. Hvis du mister nøglen, kan du udtrykkeligt vælge at starte forfra."
+          ]
+        },
+        "fi": {
+          "title": "Viestiavain asetuksissa",
+          "items": [
+            "Hallinnoi viestiavainta ja rekisteröityjä laitteita tilin asetuksissa. Vanhat avainten hallintaan johtavat linkit toimivat edelleen.",
+            "Säilytä yksi palautustiedosto uuden selaimen valtuuttamista varten, ei aiemman keskusteluhistorian palauttamiseen. Jos kadotat avaimen, voit erikseen valita aloittaa alusta."
+          ]
+        },
+        "nb": {
+          "title": "Meldingsnøkkel i innstillingene",
+          "items": [
+            "Administrer meldingsnøkkelen og registrerte enheter i kontoinnstillingene. Gamle lenker til nøkkeladministrasjon fungerer fortsatt.",
+            "Ta vare på én gjenopprettingsfil for å autorisere en ny nettleser, ikke for å gjenopprette tidligere samtalelogg. Hvis du mister nøkkelen, kan du velge å starte på nytt."
+          ]
+        },
+        "zh-Hans": {
+          "title": "在设置中管理消息密钥",
+          "items": [
+            "在账户设置中管理你的消息密钥和已注册的设备。原有的密钥管理链接仍可使用。",
+            "保存一份恢复文件，以授权新的浏览器，但不能用它恢复以往的聊天记录。如果丢失密钥，你可以主动选择重新开始。"
+          ]
+        },
+        "zh-Hant": {
+          "title": "在設定中管理訊息金鑰",
+          "items": [
+            "在帳戶設定中管理你的訊息金鑰和已註冊的裝置。原有的金鑰管理連結仍可使用。",
+            "儲存一份復原檔案，供新瀏覽器取得授權，但無法用它還原先前的聊天記錄。如果遺失金鑰，你可以主動選擇重新開始。"
+          ]
+        }
+      }
+    },
+    {
       "id": "2026-12-22",
       "date": "2026-12-22",
       "pullRequests": [

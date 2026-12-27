@@ -20,3 +20,12 @@ describe("private message telemetry boundary", () => {
     }
   });
 });
+
+
+it("quietly isolates encryption settings and path aliases, even with native flags off",()=>{
+  for(const path of ["/settings/encryption","/settings/encryption/","/settings/%65ncryption"]){
+    expect(isCriticalFlowPath(path)).toBe(true);
+    expect(shouldCaptureClientErrors(path,false)).toBe(false);
+  }
+  expect(isCriticalFlowPath("/settings")).toBe(false);
+});

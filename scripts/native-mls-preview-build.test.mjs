@@ -149,6 +149,8 @@ test("actual limited production and ordinary-DM builds preserve their separate V
       assert.ok(protectedAssets.includes("/assets/"+asset),"Missing protected native WASM from worker asset exclusion: "+asset);
     const securePage=ordinaryChunks.find(key=>/\/secure-messages\.tsx\?tsr-split=component$/.test(key));
     assert.ok(securePage&&protectedAssets.includes("/"+ordinaryManifest[securePage].file),"Dedicated lazy secure page component must bypass worker cache");
+    const keySettings=ordinaryChunks.find(key=>/\/settings_\.encryption\.tsx\?tsr-split=component$/.test(key));
+    assert.ok(keySettings&&protectedAssets.includes("/"+ordinaryManifest[keySettings].file),"Dedicated account settings component must bypass worker cache");
     // All native crypto implementation entrypoints must remain lazy. A
     // regular Home or Messages boot must not preload a crypto engine.
     const eager=new Set();function visit(key){if(eager.has(key)||!ordinaryManifest[key])return;eager.add(key);for(const dep of ordinaryManifest[key].imports||[])visit(dep);}

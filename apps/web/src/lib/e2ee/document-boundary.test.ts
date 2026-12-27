@@ -35,6 +35,20 @@ describe("secure document navigation",()=>{
     expect(secureDocumentRedirect(path,"/home","/home")).toBe("/home");
     expect(secureDocumentRedirect(path,"/secure-messages","/secure-messages?native=true&devices=true")).toBe("/secure-messages?native=true&devices=true");
   });
+  it("separates the settings panel, ordinary settings, and encrypted threads with real document requests",()=>{
+    const k="/settings/encryption", t="/secure-messages";
+    for (const [from,to] of [["/settings",k],[k,"/settings"],[k,t],[t,k]] as const) {
+      expect(secureDocumentRedirect(from,to,to)).toBe(to);
+      expect(isolateWorkspaceForDocument(to,from)).toBe(true);
+    }
+    expect(secureDocumentRedirect(k,k,k)).toBeNull();
+    expect(secureDocumentPath(k)).toBe(true);
+    for(const alias of [k+"/",k+"/x","/SETTINGS/encryption","/settings/%65ncryption","/settings%252Fencryption","/settings//encryption"]) {
+      expect(secureDocumentPath(alias)).toBe(false);
+      expect(isolateWorkspaceForDocument(alias,"/settings")).toBe(true);
+      expect(secureDocumentRedirect(alias,k,k)).toBe(k);
+    }
+  });
   it("generates an exact, bounded native thread path",()=>{
     expect(nativeThreadPath("thread_1")).toBe("/secure-messages?conversation=thread_1&native=true&thread=true");
     expect(readNativeThreadSelector("?conversation=thread_1&native=true&thread=true")).toBe("thread_1");

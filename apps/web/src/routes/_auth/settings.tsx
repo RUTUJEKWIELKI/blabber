@@ -10,7 +10,7 @@ import { Textarea } from "@blabber/ui/components/textarea";
 import { useForm } from "@tanstack/react-form";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useLocation, useNavigate, useRouter } from "@tanstack/react-router";
-import { ArrowLeft, ArrowUpRight, ChevronDown, ChevronRight, ChartNoAxesColumn, CircleAlert, Compass, Palette, Search, ShieldCheck, UserRound, Settings2, X } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, ChevronDown, ChevronRight, ChartNoAxesColumn, CircleAlert, Compass, KeyRound, Palette, Search, ShieldCheck, UserRound, Settings2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import z from "zod";
@@ -35,6 +35,9 @@ import { pageScroller } from "@/lib/page-scroll";
 import { getLanguage } from "@/lib/preferences";
 import { trpc } from "@/utils/trpc";
 import { SETTINGS_SECTIONS, SETTINGS_SECTION_LABELS, type SettingsSection, searchSettings, isSettingsAnchor } from "@/lib/settings-directory";
+import { nativeDevicePath, nativeProductionDmEnabled } from "@/lib/e2ee/native-dm-config";
+import { nativeDmAccountCopy } from "@/lib/i18n/native-dm-account";
+import { nativeDeviceWorkspaceCopy } from "@/lib/i18n/native-device-workspace";
 import { settingsWorkspaceCopy } from "@/lib/i18n/settings-workspace";
 import "./settings-workspace.css";
 
@@ -47,6 +50,15 @@ const SETTINGS_GROUPS = [
   ["beta5.navPersonalize", ["profile", "appearance", "discovery"]],
   ["nav.groupAccount", ["safety", "account", "activity"]],
 ] as const satisfies readonly (readonly [MessageKey, readonly SettingsSection[]])[];
+
+function KeySettingsLink() {
+  const {language} = useI18n();
+  return <a href={nativeDevicePath} data-settings-key-link className="flex min-h-11 items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
+    <KeyRound aria-hidden="true" className="size-5 shrink-0 text-primary-text"/>
+    <span className="min-w-0 flex-1"><strong className="block text-sm">{nativeDeviceWorkspaceCopy(language).title}</strong><small className="block text-muted-foreground">{nativeDmAccountCopy(language).title}</small></span>
+    <ChevronRight aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180 text-muted-foreground"/>
+  </a>;
+}
 
 const ACCOUNT_DESTINATIONS = [
   ["settings-account-security", "account.title"],
@@ -439,6 +451,7 @@ function SettingsPage() {
         {(!phone || !section) && <section className="settings-search-workbench col-span-full" aria-label={copy.search}>
           <form className="settings-search-field" role="search" onSubmit={event=>{
             event.preventDefault();const result=matches[0];if(!result)return;
+            if(result.documentHref){window.location.assign(result.documentHref);return;}
             if(phone && !section)directoryHistoryIndex.current=router.state.location.state.__TSR_index;
             setSettingsSearch("");
             if(section===result.section && hash===(result.anchor??"")){
@@ -455,7 +468,7 @@ function SettingsPage() {
           {settingsSearch.trim() && <section aria-label={copy.results} className="settings-search-results">
             <p className="settings-search-caption" role="status">{matches.length ? `${copy.results} · ${formatNumber(matches.length)}` : copy.empty}</p>
             {matches.length>0 && <ul aria-label={copy.results}>
-              {matches.map(result=>{const Icon=SETTINGS_ICONS[result.section];return <li key={`${result.section}:${result.anchor??""}:${result.label}`}>
+              {matches.map(result=>{const Icon=SETTINGS_ICONS[result.section];if(result.documentHref)return <li key={result.documentHref}><a href={result.documentHref} className="settings-search-result"><KeyRound className="size-4 shrink-0 text-primary-text" aria-hidden="true"/><strong>{result.label}</strong><ChevronRight aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180"/></a></li>;return <li key={`${result.section}:${result.anchor??""}:${result.label}`}>
                 <Link to="/settings" search={{section:result.section}} hash={result.anchor??""} replace={!phone} className="settings-search-result" onClick={event=>{
                   if(event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
                   if(phone && !section)directoryHistoryIndex.current=router.state.location.state.__TSR_index;
@@ -498,6 +511,7 @@ function SettingsPage() {
                   );
                 })}
                 </div>
+                {ids[0] === "safety" && nativeProductionDmEnabled() && <KeySettingsLink/>}
               </section>
             ))}
           </nav>
@@ -772,6 +786,7 @@ function SettingsPage() {
         >
           {section === "account" && (
             <>
+              {nativeProductionDmEnabled() && <KeySettingsLink/>}
               <details className="settings-directory">
                 <summary>
                   <span>{t("settingsPage.sectionsLabel")}</span>

@@ -24,7 +24,7 @@ function nativeDmNormalizedPath(raw) {
   path=path.replace(/\\\\/g,"/").replace(/\\/{2,}/g,"/");
   try{return new URL(path,self.location.origin).pathname;}catch{return path;}
 }
-function nativeDmSecurePath(raw){return /^\\/secure-messages(?:\\/|$)/i.test(nativeDmNormalizedPath(raw));}
+function nativeDmSecurePath(raw){return /^\\/(?:secure-messages|settings\\/encryption)(?:\\/|$)/i.test(nativeDmNormalizedPath(raw));}
 function nativeDmProtectedPath(raw){
   const path=nativeDmNormalizedPath(raw);
   return nativeDmSecurePath(path)||NATIVE_DM_PRIVATE_ASSETS.has(path)||/^\\/assets\\/.*\\.wasm$/i.test(path);
@@ -68,14 +68,14 @@ export function isProductionDmProtectedModule(id:string):boolean {
   // name as the lazy secure page. The declaration is just shared routing
   // schema/link metadata, not an encrypted workspace implementation. Keeping
   // it cacheable preserves offline startup of unrelated ordinary routes.
-  if(/\/src\/routes\/_auth\/secure-messages\.tsx\?/.test(moduleId)&&/(?:[?&])tsr-split=component(?:&|$)/.test(moduleId))return true;
+  if(/\/src\/routes\/_auth\/(?:secure-messages|settings_\.encryption)\.tsx\?/.test(moduleId)&&/(?:[?&])tsr-split=component(?:&|$)/.test(moduleId))return true;
   const normalized=moduleId.split("?")[0]!;
   if(/(?:\/@wireapp\/core-crypto\/|\/age-encryption\/|\/@matrix-org\/matrix-sdk-crypto-wasm\/|\/matrix-js-sdk\/)/.test(normalized))return true;
   if(/\/src\/components\/chat\/(?:native-(?:device|group|dm|history-archive)-panel|secure-inbox-panel)\.tsx?$/.test(normalized))return true;
   const match=normalized.match(/\/src\/lib\/e2ee\/([^/]+)\.[mc]?[jt]sx?$/);
   if(!match)return false;
   return new Set([
-    "native-attachments","native-cutover-ledger","native-device-management","native-dm-device",
+    "native-account-recovery","native-attachments","native-cutover-ledger","native-device-management","native-dm-device",
     "native-dm-generation","native-dm-journal","native-dm-media","native-dm","native-group-generation",
     "native-group","native-history-archive-api","native-history-archive","attachments","matrix","recovery","verification",
   ]).has(match[1]!);

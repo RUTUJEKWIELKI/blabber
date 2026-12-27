@@ -1,3 +1,4 @@
+import { securePathClass } from "./e2ee/secure-paths";
 import type { MessageKey } from "@/lib/i18n";
 import { normalizePathname } from "@/lib/navigation";
 
@@ -81,6 +82,6 @@ export function isPathTransition(fromPathname: string, toPathname: string): bool
 export function authPageMode(pathname: string, authenticated: boolean) {
   if (!authenticated) return "isolated";
   const segment = normalizePathname(pathname).split("/")[1];
-  if (segment === "onboarding" || segment === "secure-messages") return "isolated";
+  if (segment === "onboarding" || securePathClass(pathname) !== "ordinary") return "isolated";
   return segment === "admin" ? "admin" : "workspace";
 }

@@ -1,6 +1,6 @@
 ---
 title: Encrypted private messages
-description: Set up your browser, verify the people you message, and understand when messages and files are protected.
+description: Manage your account recovery key in Settings, set up a new browser and understand what happens if you lose the key.
 ---
 
 End-to-end encryption (E2EE) keeps the content of new, activated private
@@ -15,30 +15,51 @@ no button that sends such a message without encryption. You can still
 read posts, use your profile, manage your account and use community
 features that are not private encrypted chats.
 
-## Set up your browser
+## Set up your encryption key
 
-1. Open **Messages** and follow the encryption setup prompt, or open
-   **Settings → Account → Private message encryption**.
-2. Review why the private messaging protection is needed and explicitly
-   enable it for your account. This is your choice to use private
-   messaging; it does not approve any other person's device.
-3. Open the protected device workspace and set up this browser. The
-   browser creates its own cryptographic identity. Other browsers and
-   devices must be enrolled separately. You do not need to type a new
-   secret key for every conversation.
-4. Keep this browser's site data. A public fingerprint is an identifier
-   for comparison, **not** a recovery key. Signing back in after deleting
-   site data does not restore lost private encryption keys.
+On the hosted account-key rollout, open **Settings → Account → Your message key**
+(`/settings/encryption`), or follow the setup prompt in **Messages**.
+Older or self-hosted builds may still offer an experimental device
+workspace instead. If you already bookmarked the old account-device link,
+the hosted account-key rollout opens the new settings panel instead.
 
-## Verify the other person
+1. If your account has no key, generate it in this browser. Download the
+   recovery key as a `.txt` file (or copy it into secure storage) and confirm
+   that you saved it. Keep a second copy somewhere only you can access.
+   Never send the key to another user, support or an administrator.
+2. Review and accept the first-contact trust explanation. Your account
+   makes an explicit choice to enable private messaging; it does not
+   approve somebody else's device. Complete any remaining setup prompts.
+3. On another browser or after losing site data, sign in and open the same
+   settings. Paste your saved key or select the `.txt` file to authorize
+   the new browser. An incorrect key cannot silently replace the existing
+   key. A browser that is already set up does not need the file again to
+   send messages.
 
-Open the conversation and follow its setup steps. The recipient also
-needs to set up their browser. Compare the public verification
-fingerprints through a trusted channel independent of the conversation
-being verified, for example in person or over an established contact
-method. Compare the entire fingerprint; only confirm a match you have
-actually checked. If a key has changed unexpectedly, stop and check it
-with the person before approving.
+You manage one recovery key for the account, not one code per chat. Each
+browser still has its own cryptographic identity, and each eligible
+conversation has separate encryption state. **The recovery file authorizes
+new devices; it is not a backup of your messages or a way to restore past
+chat history.** A public verification code is different from the private
+recovery key; only public codes may be shared for verification.
+
+## Check the other person's identity
+
+With first-contact trust enabled, the browser may automatically accept one
+eligible device identity for a previously unknown contact. That does not
+mean it has independently verified the person. A compromised key directory
+could substitute an identity at first contact. The browser remembers the
+identity it accepted; if the contact's key later changes or another device
+needs verification, sending is blocked until you deliberately check it.
+Compare the full public code through a trusted channel independent of the
+conversation being verified, for example in person, or an established
+contact method. Do not approve a change just to get past the warning.
+
+Contact trust is stored in this browser. Pasting your account key on a new
+browser does not transfer your previously verified contacts. Compare public
+codes independently again if you need to establish continuity. Some
+conversations, especially groups or ambiguous device selections, still
+need additional setup or membership approval.
 
 Once the required approvals and signed activation finish, the private
 conversation uses its own encrypted traffic keys. The same verified
@@ -74,23 +95,41 @@ delivery; re-enabling it may restore downloads only if the same
 generation is still valid. Previously downloaded copies cannot be
 recalled.
 
-## If you lose your keys or cannot send
+## If you lose your key
 
-- Check your signed-in account and open the device workspace on the
-  canonical website, not a Preview URL or embedded frame.
+| Situation | What to do |
+| --- | --- |
+| The `.txt` file is lost but your browser still works | Keep using that browser and preserve its site data. Losing the file alone does not revoke the device. Look for another saved copy; the private key is not available for download again from the server. |
+| You have the recovery file but this is a new or cleared browser | Sign in, open **Settings → Account → Your message key** and paste or import the key. It authorizes a new device but does not restore old message history. |
+| You have neither a surviving device nor a copy of the key | Choose the separate lost-key / start-fresh action. Read the warning, reauthenticate, save a newly generated file and explicitly confirm the reset as prompted. Then enroll the new browser with that key. Do not reset merely because importing one file failed. |
+
+**A reset is destructive to encryption access.** It retires the previous
+account key, revokes old devices and invalidates their current encrypted
+conversation generations. It cannot restore messages or files from those
+old generations. It does not recall messages or files somebody else has
+already received, and it does not erase every stored ciphertext or backup.
+Your contacts may need to confirm your new identity before sending again.
+Never clear a surviving browser's data just to make the reset option appear.
+
+An account password reset is separate: knowing the password does not give
+you or the service the missing private recovery key or old traffic keys.
+
+## If you cannot send
+
+- Check your signed-in account on the canonical website, not a Preview URL
+  or embedded frame. Open the encryption settings to check the browser's
+  status. If setup was interrupted, check the existing device and refresh
+  rather than starting over or revoking anything automatically.
 - If the browser is waiting for someone else's setup or verification,
-  return later. Never approve a different person's fingerprint just to
-  clear the step.
-- A lost browser key or cleared device storage can mean that earlier
-  encrypted history is unrecoverable. Do not treat the currently
-  supported browser history or encrypted file delivery as an archive
-  or a backup service.
+  return later. A person who has never enrolled an eligible device cannot
+  receive their first encrypted message merely because your key is ready.
 - Older messages sent before encryption was activated are not
   retroactively end-to-end encrypted. They may be read separately as
   legacy history, subject to access rules.
 - The current service has finite device, conversation, generation,
-  message and file limits. If sending stops, do not move sensitive
-  content into a public channel or an ordinary bot conversation.
+  message and file limits. Do not treat browser history or encrypted file
+  delivery as an archive or a backup service. If sending stops, do not move
+  sensitive content into a public channel or an ordinary bot conversation.
 
 The feature uses a maintained MLS implementation but is not a guarantee
 against compromised devices, malicious recipients, screenshots, or all

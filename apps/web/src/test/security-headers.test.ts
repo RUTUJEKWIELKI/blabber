@@ -29,7 +29,7 @@ function cspDirectives(policy: string) {
   );
 }
 
-function expectSpaPolicy(policy: string, label: string, securePilot = false) {
+function expectSpaPolicy(policy: string, label: string, securePilot = false, accountKey = false) {
   const directives = cspDirectives(policy);
   expect(directives.get("default-src"), label).toEqual(["'self'"]);
   expect(directives.get("script-src"), label).toEqual(securePilot ? ["'self'", "'wasm-unsafe-eval'"] : ["'self'"]);
@@ -41,7 +41,10 @@ function expectSpaPolicy(policy: string, label: string, securePilot = false) {
   // React/Astryx inline styles are the one deliberate exception.
   expect(directives.get("style-src"), label).toContain("'unsafe-inline'");
   // User media, Tenor/Giphy and link previews are https: images/media.
-  expect(directives.get("img-src"), label).toContain("https:");
+  if (accountKey) {
+    expect(directives.get("img-src"), label).toEqual(["'self'", "data:", "blob:"]);
+    expect(directives.get("media-src"), label).toEqual(["'self'", "data:", "blob:"]);
+  } else expect(directives.get("img-src"), label).toContain("https:");
   expect(directives.get("media-src"), label).toContain("blob:");
   expect(directives.get("worker-src"), label).toContain("'self'");
   for (const [name, values] of directives) {
@@ -103,7 +106,7 @@ it("nginx serves the generic policy in both locations", () => {
     (m) => m[1]!,
   );
   // Server level and /assets/ remain strict; only the dedicated document has WASM.
-  expect(policies).toHaveLength(3);
+  expect(policies).toHaveLength(4);
   for (const policy of policies.slice(0, 2)) {
     const directives = expectSpaPolicy(policy, "nginx");
     expect(directives.get("connect-src")).toEqual(["'self'", "https:", "wss:"]);
@@ -111,9 +114,12 @@ it("nginx serves the generic policy in both locations", () => {
   const pilot = expectSpaPolicy(policies[2]!, "nginx secure pilot", true);
   expect(pilot.get("connect-src")).toEqual(["'self'", "https:"]);
   expect(nginx).toContain("location ~ ^/secure-messages/?$");
+  expect(nginx).toContain("location ~ ^/settings/encryption/?$");
+  const key = expectSpaPolicy(policies[3]!, "nginx account keys", true, true);
+  expect(key.get("connect-src")).toEqual(["'self'"]);
   expect(nginx).toContain('add_header Cache-Control "no-store" always;');
   const permissions = [...nginx.matchAll(/add_header Permissions-Policy "([^"]+)"/g)];
-  expect(permissions).toHaveLength(3);
+  expect(permissions).toHaveLength(4);
   expectPermissionsPolicy(permissions[0]![1]!, "nginx");
   expect(nginx).toContain('add_header X-Frame-Options "DENY" always;');
   expect(nginx).toContain("Strict-Transport-Security");
@@ -139,9 +145,10 @@ it("Vercel applies the SPA policy to documents, not docs/embed/API", () => {
     const policy = entry.headers.find(
       (header) => header.key === "Content-Security-Policy",
     )!.value;
-    const secure = entry.source === "/(secure-messages/?)";
-    const directives = expectSpaPolicy(policy, `vercel ${entry.source}`, secure);
-    expect(directives.get("connect-src")).toEqual(secure ? ["'self'", "https:"] : ["'self'", "https:", "wss:"]);
+    const accountKey = entry.source === "/settings/(encryption/?)";
+    const secure = accountKey || entry.source === "/(secure-messages/?)";
+    const directives = expectSpaPolicy(policy, `vercel ${entry.source}`, secure, accountKey);
+    expect(directives.get("connect-src")).toEqual(accountKey ? ["'self'"] : secure ? ["'self'", "https:"] : ["'self'", "https:", "wss:"]);
     if (secure) {
       expect(entry.headers.find(h => h.key === "Cache-Control")?.value).toBe("no-store");
       expect(entry.headers.find(h => h.key === "Referrer-Policy")?.value).toBe("no-referrer");

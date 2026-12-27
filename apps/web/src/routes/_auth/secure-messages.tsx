@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { createFileRoute, useLocation } from "@tanstack/react-router";
+import { createFileRoute, redirect, useLocation } from "@tanstack/react-router";
 import { getLanguage } from "@/lib/preferences";
 import { pilotHomeserver } from "@/lib/e2ee/pilot-config";
 import { secureInboxCopy } from "@/lib/i18n/secure-inbox";
@@ -8,6 +8,7 @@ import { nativeRequiredCopy } from "@/lib/i18n/native-required";
 import { nativeDevicePath, nativeGroupEnabled, nativeProductionBuild, nativeProductionDmBuild } from "@/lib/e2ee/native-dm-config";
 import { readNativeThreadSelector, nativeThreadPath } from "@/lib/e2ee/continuation-path";
 import { nativeSecureDocumentCopy } from "@/lib/i18n/native-secure-document";
+import { ENCRYPTION_SETTINGS_PATH, isLegacyDeviceSelector } from "@/lib/e2ee/secure-paths";
 import { secureDocumentLoaded } from "@/lib/e2ee/document-boundary";
 import { MessageThread } from "@/components/chat/message-thread";
 import { ArrowLeft, KeyRound, LockKeyhole } from "lucide-react";
@@ -23,6 +24,12 @@ import { NativeProductionDocument } from "@/components/chat/native-production-do
 export const Route = createFileRoute("/_auth/secure-messages")({
   component: SecureMessagesPage,
   caseSensitive: true,
+  beforeLoad: ({ location }) => {
+    // Migrate only the unambiguous old production bookmark. Never forward a
+    // raw query/fragment into account settings or reinterpret a thread/group.
+    if (nativeProductionDmBuild && location.pathname === "/secure-messages" && isLegacyDeviceSelector(location.searchStr))
+      throw redirect({ href: ENCRYPTION_SETTINGS_PATH, reloadDocument: true, replace: true });
+  },
   validateSearch: z.object({
     native: z
       .unknown()
@@ -62,8 +69,6 @@ function SecureMessagesPage() {
     // pilot selector, Matrix inbox, ordinary thread alias or plaintext fallback.
     const ownerId=session.data?.user.id;
     if (canonicalThread) return <NativeProductionDocument ownerId={ownerId} conversationId={canonicalThread}><NativeThreadDocument ownerId={ownerId} conversationId={canonicalThread}/></NativeProductionDocument>;
-    if (native===true&&devices===true&&group===undefined&&thread===undefined&&conversation===undefined)
-      return <NativeProductionDocument ownerId={ownerId}><NativeDeviceGate ownerId={ownerId}/></NativeProductionDocument>;
     return <NativeDmGate ownerId={ownerId} conversationId={null}/>;
   }
   if (canonicalThread !== undefined || thread !== undefined) {

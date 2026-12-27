@@ -1,25 +1,13 @@
 import { redirect } from "@tanstack/react-router";
+import { ENCRYPTION_SETTINGS_PATH, SECURE_THREAD_DOCUMENT_PATH, securePathClass as documentClass } from "./secure-paths";
 
 /** This is a document boundary, not a path-based authorization decision.
  * CSP and service-worker control belong to the loaded document and cannot be
  * changed by the SPA rewriting its URL. Keep the original pathname immutable. */
-export const secureDocumentPath = (pathname: string) => pathname === "/secure-messages";
+export const secureDocumentPath = (pathname: string) => pathname === SECURE_THREAD_DOCUMENT_PATH || pathname === ENCRYPTION_SETTINGS_PATH;
 const originalDocumentPath = typeof window === "undefined" ? "" : window.location.pathname;
 export const secureDocumentLoaded = () => secureDocumentPath(originalDocumentPath);
 
-// A server can normalize an encoded name, trailing slash or case variant
-// before matching CSP headers. Never assume that such a document is ordinary.
-// Aliases are intentionally NOT eligible for the exact native entry path.
-function documentClass(pathname: string): "secure" | "secure-alias" | "ordinary" {
-  if (secureDocumentPath(pathname)) return "secure";
-  let normalized = pathname;
-  for (let i=0;i<3;i++) {
-    try {const decoded=decodeURIComponent(normalized);if(decoded===normalized)break;normalized=decoded;} catch {break;}
-  }
-  normalized=normalized.toLowerCase().replace(/\\/g,"/").replace(/\/{2,}/g,"/");
-  try {normalized=new URL(normalized,"https://document-boundary.invalid").pathname;} catch {/* classify original normalized path */}
-  return /^\/secure-messages(?:\/|$)/.test(normalized) ? "secure-alias" : "ordinary";
-}
 /** A persistent shell belongs only to ordinary documents. While a document
  * hand-off is pending, neither the leaving nor entering secure page may host
  * ordinary chat drafts, notifications, or active call overlays. */

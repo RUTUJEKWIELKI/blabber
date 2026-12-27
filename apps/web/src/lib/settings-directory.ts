@@ -2,9 +2,12 @@ import { translate, type MessageKey } from "@/lib/i18n";
 import { warningLabels } from "@/lib/i18n/content-warnings";
 import { groupInvitePreferenceLabels } from "@/lib/i18n/group-invite-preference";
 import { settingsWorkspaceCopy } from "@/lib/i18n/settings-workspace";
-import { nativeProductionDmEnabled } from "@/lib/e2ee/native-dm-config";
+import { nativeDevicePath, nativeProductionDmEnabled } from "@/lib/e2ee/native-dm-config";
 import { productionFilePreferenceEnabled } from "@/lib/e2ee/native-production-group-admission";
 import { groupReleaseCopy } from "@/lib/i18n/native-group-release";
+import { secureRecoveryCopy } from "@/lib/i18n/secure-recovery";
+import { nativeRequiredCopy } from "@/lib/i18n/native-required";
+import { nativeDeviceWorkspaceCopy } from "@/lib/i18n/native-device-workspace";
 import { privateSetupCopy } from "@/lib/i18n/private-messaging-setup";
 import { nativeDmAccountCopy } from "@/lib/i18n/native-dm-account";
 import type { LanguagePreference } from "@/lib/preferences";
@@ -52,7 +55,7 @@ const destinations = [
   ["activity","settings-stats-history","post.history"],
 ] as const satisfies readonly (readonly [SettingsSection,string,MessageKey])[];
 
-export type SettingsDestination = {section:SettingsSection;anchor?:string;label:string;terms:string};
+export type SettingsDestination = {section:SettingsSection;anchor?:string;documentHref?:string;label:string;terms:string};
 function fold(value:string){
   return value.normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase().replaceAll("ł","l").replaceAll("ß","ss").replace(/[^\p{L}\p{N}]+/gu," ").trim();
 }
@@ -61,7 +64,7 @@ export function settingsDestinations(language:LanguagePreference):SettingsDestin
   const category=SETTINGS_SECTIONS.map(section=>({section,label:translate(language,SETTINGS_SECTION_LABELS[section]),terms:[description[section],settingsWorkspaceCopy("en").description[section],translate("en",SETTINGS_SECTION_LABELS[section])].join(" ")}));
   const aliases:Record<string,readonly string[]>={"settings-security-two-factor":["2FA","MFA","TOTP"], "settings-account-passkeys":["WebAuthn"], "settings-account-developers":["OAuth","API","SDK"], "theme-title":["light","dark","system","mode"], "appearance-language":["locale","i18n"], "settings-account-export":["download","data","JSON"], "settings-account-sessions":["devices","sessions"]};
   const controls=destinations.map(([section,anchor,key])=>({section,anchor,label:translate(language,key),terms:[translate("en",key),...(aliases[anchor]??[])].join(" ")}));
-  const encryption=nativeProductionDmEnabled()?[{section:"account" as const,anchor:"settings-account-e2ee",label:nativeDmAccountCopy(language).title,terms:["E2EE",nativeDmAccountCopy("en").title,nativeDmAccountCopy("en").setup,nativeDmAccountCopy(language).manage,privateSetupCopy(language).title,privateSetupCopy(language).check].join(" ")}]:[];
+  const encryption=nativeProductionDmEnabled()?[{section:"account" as const,anchor:"settings-account-e2ee",documentHref:nativeDevicePath,label:nativeDeviceWorkspaceCopy(language).title,terms:["E2EE",secureRecoveryCopy(language).title,secureRecoveryCopy("en").title,nativeRequiredCopy(language).deviceTitle,nativeRequiredCopy("en").deviceTitle,nativeDmAccountCopy(language).title,nativeDmAccountCopy("en").title,nativeDmAccountCopy("en").setup,nativeDmAccountCopy(language).manage,privateSetupCopy(language).title,privateSetupCopy(language).check].join(" ")}]:[];
   const encryptedFiles=productionFilePreferenceEnabled()?[{section:"account" as const,anchor:"settings-account-encrypted-files",label:groupReleaseCopy(language).files,terms:["E2EE",groupReleaseCopy("en").files,groupReleaseCopy(language).allowFiles].join(" ")}]:[];
   return [...category,...controls,...encryption,...encryptedFiles,{section:"safety",anchor:"settings-safety-content",label:warningLabels(language).title,terms:warningLabels("en").title+" NSFW"},
     {section:"account",anchor:"settings-group-invite-preference",label:groupInvitePreferenceLabels(language).title,terms:groupInvitePreferenceLabels("en").title}];

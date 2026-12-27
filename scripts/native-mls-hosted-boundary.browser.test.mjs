@@ -79,7 +79,7 @@ test("exact CSP and already-controlling service worker are distinct native MLS r
       ["sw.js","text/javascript"], ["offline.html","text/html"], ["offline.css","text/css"], ["offline.js","text/javascript"],
       ["manifest.webmanifest","application/manifest+json"], ["favicon.svg","image/svg+xml"], ["icon.svg","image/svg+xml"], ["icon-maskable.svg","image/svg+xml"],
     ]) assets.set("/" + file, [mime, await readFile(join(root, "apps/web/public", file))]);
-    const documents = new Set(["/","/index.html","/home","/messages/synthetic-thread","/secure-messages"]);
+    const documents = new Set(["/","/index.html","/home","/messages/synthetic-thread","/secure-messages","/settings","/settings/encryption"]);
     let documentRequests = 0;
     server = createServer({ cert, key }, (req,res) => {
       // Only fixed routes and no cross-origin resource, proxy or network API.
@@ -129,6 +129,10 @@ test("exact CSP and already-controlling service worker are distinct native MLS r
     await page.goto(origin+"/messages/synthetic-thread");
     await page.waitForFunction(()=>document.querySelector("#result").value==="secure/denied/uncontrolled");
     await page.goto(origin+"/secure-messages");
+    await page.waitForFunction(()=>document.querySelector("#result").value==="secure/allowed/uncontrolled");
+    await page.goto(origin+"/settings");
+    await page.waitForFunction(()=>document.querySelector("#result").value==="secure/denied/uncontrolled");
+    await page.goto(origin+"/settings/encryption");
     await page.waitForFunction(()=>document.querySelector("#result").value==="secure/allowed/uncontrolled");
     await fresh.close();
 
