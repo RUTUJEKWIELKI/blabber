@@ -24,7 +24,8 @@ test("ordinary private group consent binds the live revision; cutover and roster
   const actors=owners.map(userId=>({userId,sessionId:randomUUID()}));
   const apps=actors.map(()=>Fastify());
   const policy=(v:boolean)=>db.$executeRaw`UPDATE native_mls_production_group_policy SET "acceptingNew"=${v} WHERE id='ordinary-group-v1'`;
-  t.after(async()=>{await Promise.all(apps.map(app=>app.close()));await policy(false);
+  const requireRecovery=(v:boolean)=>db.$executeRaw`UPDATE native_mls_account_recovery_policy SET enabled=${v} WHERE id='account-recovery-v1'`;
+  t.after(async()=>{await Promise.all(apps.map(app=>app.close()));await requireRecovery(false);await policy(false);
     await db.conversation.deleteMany({where:{id:chosen}});await db.user.deleteMany({where:{id:{in:owners}}});await db.$disconnect();});
   await db.user.createMany({data:owners.map(id=>({id,name:"Synthetic group member",email:id+"@example.test"}))});
   await db.session.createMany({data:actors.map(({userId,sessionId})=>({id:sessionId,userId,token:randomUUID(),createdAt:new Date(),expiresAt:new Date(Date.now()+3600_000)}))});
@@ -102,6 +103,15 @@ test("ordinary private group consent binds the live revision; cutover and roster
   await policy(true);assert.equal((await op(charlie,"approveCutover",approval())).plaintextWritesClosed,true);
   await policy(false);const encrypted=opaque();await op(alice,"send",{...first.scope,bytes:encrypted,receipt:randomUUID()});
   assert.ok((await op(bob,"read",{...first.scope,after:1})).events.some((e:{bytes:string})=>e.bytes===encrypted));
+  const pendingCipher={...first.scope,bytes:opaque(),receipt:randomUUID()};
+  const prePolicy=await signed(alice,"send",pendingCipher);
+  const before=await db.nativeMlsV3Envelope.count({where:{conversationId:chosen}});
+  await requireRecovery(true);
+  assert.equal(checked(await api(a,"conversation-v3/challenge",input(alice,"send",pendingCipher)),409).error,"recovery_required");
+  assert.equal(checked(await api(a,"conversation-v3/execute",prePolicy),409).error,"recovery_required");
+  assert.equal(await db.nativeMlsV3Envelope.count({where:{conversationId:chosen}}),before);
+  assert.ok((await op(charlie,"read",{...first.scope,after:1})).events.some((e:{bytes:string})=>e.bytes===encrypted));
+  await requireRecovery(false);
   await assert.rejects(db.message.create({data:{senderId:a,conversationId:chosen,content:"fence must remain"}}));
   await db.conversationParticipant.update({where:member(c),data:{status:"removed"}});
   await denied(charlie,"read",first.scope);await denied(alice,"send",first.scope);

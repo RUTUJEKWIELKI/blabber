@@ -1,5 +1,7 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { Check, Fingerprint, LockKeyhole, Paperclip, RefreshCw, Send, ShieldCheck } from "lucide-react";
+import { contactDeviceCopy } from "@/lib/i18n/native-contact-devices";
+import { nativeFirstContactCopy } from "@/lib/i18n/native-first-contact";
 import { conversationGuide } from "@/lib/i18n/native-conversation-guide";
 import { groupFileNotice } from "@/lib/i18n/group-file-notice";
 import { useQueryClient } from "@tanstack/react-query";
@@ -17,6 +19,9 @@ import { requestStepUp } from "@/lib/step-up";
 import { NativeOwnFingerprint } from "./native-own-fingerprint";
 import { NativeDmSetupProgress } from "./native-dm-setup-progress";
 import { nativeDmOfflineCopy } from "@/lib/i18n/native-dm-offline";
+import { nativeAccountKeyCopy } from "@/lib/i18n/native-account-key";
+import { privateSetupCopy } from "@/lib/i18n/private-messaging-setup";
+import { inspectNativeLocalDevice, readNativeRecoveryStatus } from "@/lib/e2ee/native-device-management";
 import { nativeDmAccountCopy } from "@/lib/i18n/native-dm-account";
 import { readProductionAdmission } from "@/lib/e2ee/native-production-admission";
 import { groupReleaseCopy } from "@/lib/i18n/native-group-release";
@@ -65,9 +70,54 @@ type NativeGroupPanelProps = {
 export function NativeGroupPanel(props: NativeGroupPanelProps) {
   const cache = useQueryClient();
   const viewer = useSyncExternalStore(subscribeViewer, () => cachedViewer(cache));
-  return viewer === props.ownerId
-    ? <ScopedNativeGroupPanel key={JSON.stringify([props.ownerId, props.conversationId])} {...props}/>
-    : null;
+  if (viewer !== props.ownerId) return null;
+  const key = JSON.stringify([props.ownerId, props.conversationId]);
+  return nativeProductionDmEnabled() ? <AccountRecoveryEntrance key={key} {...props}/> : <ScopedNativeGroupPanel key={key} {...props}/>;
+}
+
+// The thread must not create device state, run MLS setup, or start polling
+// while the account recovery policy or this browser's setup is unconfirmed.
+function AccountRecoveryEntrance(props: NativeGroupPanelProps) {
+  const { ownerId } = props;
+  const { language, t } = useI18n(), cache = useQueryClient();
+  const copy = privateSetupCopy(language);
+  const [stage, setStage] = useState<"checking" | "ready" | "needsKey" | "unavailable">("checking");
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    const current = () => !controller.signal.aborted && cachedViewer(cache) === ownerId;
+    void (async () => {
+      try {
+        const status = await readNativeRecoveryStatus(ownerId, controller.signal);
+        if (!current()) return;
+        // A ready legacy browser cannot bypass the newly required account key.
+        if (status.required && !status.configured) { setStage("needsKey"); return; }
+        if (status.required || status.configured) {
+          const local = await inspectNativeLocalDevice(ownerId);
+          if (!current()) return;
+          if (local?.state !== "ready") { setStage("needsKey"); return; }
+        }
+        setStage("ready");
+      } catch {
+        if (current()) setStage("unavailable");
+      }
+    })();
+    return () => controller.abort();
+  }, [ownerId, attempt, cache]);
+  if (stage === "ready") return <ScopedNativeGroupPanel {...props} onRecoveryRequired={() => setStage("needsKey")}/>;
+  return <section className="min-w-0 space-y-3 rounded-2xl border border-border bg-card p-3 sm:p-5" aria-busy={stage === "checking"}>
+    <h2 className="flex items-center gap-2 text-lg font-semibold"><LockKeyhole className="size-5 shrink-0 text-primary-text" aria-hidden="true"/>{copy.title}</h2>
+    {stage === "checking" ? <p role="status" className="text-sm text-muted-foreground">{secureInboxCopy(language).checking}</p> :
+      stage === "unavailable" ? <><p role="alert" className="text-sm text-muted-foreground">{secureInboxCopy(language).failed}</p>
+        <a href={nativeDevicePath} className="inline-flex min-h-11 max-w-full items-center rounded-xl border border-border px-4 py-2 text-center text-sm font-semibold text-primary-text focus-visible:outline-2 focus-visible:outline-ring">{nativeDmAccountCopy(language).manage}</a></> :
+        <><p className="text-sm text-muted-foreground">{copy.why}</p>
+          <p className="text-sm leading-relaxed text-muted-foreground">{nativeAccountKeyCopy(language).purpose}</p>
+          <a href={nativeDevicePath} className="inline-flex min-h-11 max-w-full items-center rounded-xl bg-primary px-4 py-2 text-center text-sm font-semibold text-primary-foreground focus-visible:outline-2 focus-visible:outline-ring">{nativeDmAccountCopy(language).setup}</a>
+        </>}
+    {stage !== "checking" && <div>
+      <Button type="button" className="min-h-11" variant="outline" onClick={() => {setStage("checking"); setAttempt(n => n+1);}}>{t("common.tryAgain")}</Button>
+    </div>}
+  </section>;
 }
 function ScopedNativeGroupPanel({
   ownerId,
@@ -76,8 +126,8 @@ function ScopedNativeGroupPanel({
   requiredPending = false,
   requiredLegacy = false,
   onNativeClosed,
-  onCutoverChanged,
-}: NativeGroupPanelProps) {
+  onCutoverChanged, onRecoveryRequired,
+}: NativeGroupPanelProps & {onRecoveryRequired?: () => void}) {
   const cache = useQueryClient();
   const currentOwner = () => cachedViewer(cache) === ownerId;
   const approvalWindowId = useId();
@@ -89,6 +139,8 @@ function ScopedNativeGroupPanel({
     inbox = secureInboxCopy(language);
   const productionDm = nativeProductionDmEnabled();
   const guide = conversationGuide(language);
+  const contact = contactDeviceCopy(language);
+  const tofu = nativeFirstContactCopy(language);
   const offlineCopy = nativeDmOfflineCopy(language);
   const accountCopy = nativeDmAccountCopy(language);
   const mediaBuild = nativeGroupMediaEnabled(),
@@ -102,18 +154,14 @@ function ScopedNativeGroupPanel({
   const leases = useRef(new Set<{ revoke: () => void }>());
   const [snapshot, setSnapshot] = useState<NativeGroupSnapshot | null>(null);
   const mediaEnabled=mediaBuild && !!snapshot?.locallyVerified && (!productionDm || nativeGroupMediaStatusAllowed(snapshot.status));
-  const memberLabel=(id:string)=>{
-    const user=participants.find(person=>person.id===id);
-    // Display a familiar name, but keep same-name or missing-handle accounts
-    // distinguishable when deciding exactly whose device to trust.
-    return user?.name ? <><bdi>{user.name}</bdi> <small dir="ltr">({user.username?"@"+user.username:id})</small></> : <><bdi>{group.member}</bdi> <small dir="ltr" className="break-all">({id})</small></>;
-  };
   const [busy, setBusy] = useState(false),
     [failed, setFailed] = useState(false);
   const [policyWaiting, setPolicyWaiting] = useState(false);
+  const recoveryBlocked = useRef(false);
   const [fileChoice,setFileChoice]=useState<{file:File;head:GenerationHead}|null>(null);
   const [badSize,setBadSize]=useState(false);
-  const [selected, setSelected] = useState<string[]>([]);
+  // null = eligible defaults; [] = a deliberate empty selection.
+  const [selected, setSelected] = useState<string[] | null>(null);
   const [fingerprints, setFingerprints] = useState<Record<string, string>>({});
   const [restartOpen, setRestartOpen] = useState(false),
     [text, setText] = useState("");
@@ -136,7 +184,7 @@ function ScopedNativeGroupPanel({
     };
   }, [ownerId, conversationId]);
   async function run(action: NativeGroupAction) {
-    if (working.current || !currentOwner()) return;
+    if (working.current || recoveryBlocked.current || !currentOwner()) return;
     working.current = true;
     lastAttempt.current = Date.now();
     const controller = new AbortController();
@@ -257,7 +305,7 @@ function ScopedNativeGroupPanel({
       if (next.recoveredPending || action.kind === "send" || changed)
         setText("");
       if (changed || action.kind === "request") {
-        setSelected([]);
+        setSelected(null);
         setRestartOpen(false);
         setHistoryLimit(NATIVE_HISTORY_PAGE);
         setCutoverAcknowledged(false);
@@ -266,6 +314,14 @@ function ScopedNativeGroupPanel({
         setFingerprints({});
     } catch (error) {
       if (alive.current && !controller.signal.aborted && currentOwner()) {
+        // Policy may turn ON after the initial read. Drop the panel before
+        // another interval or automatic setup can run; never replay a write.
+        if (onRecoveryRequired && error instanceof Error && ["NATIVE_ACCOUNT_RECOVERY_REQUIRED","NATIVE_RECOVERY_REQUIRED"].includes(error.message)) {
+          recoveryBlocked.current = true;
+          setSnapshot(null); setText("");
+          onRecoveryRequired();
+          return;
+        }
         setFailed(true);
         pollFailures.current = Math.min(2, pollFailures.current + 1);
         if (
@@ -286,7 +342,7 @@ function ScopedNativeGroupPanel({
               : previous,
           );
           setRestartOpen(false);
-          setSelected([]);
+          setSelected(null);
           setFingerprints({});
           setText("");
           setCutoverAcknowledged(false);
@@ -398,7 +454,7 @@ function ScopedNativeGroupPanel({
     };
   }, [hasSnapshot, ownerId, conversationId]);
   async function stepUpForApproval() {
-    if (working.current || !currentOwner()) return;
+    if (working.current || recoveryBlocked.current || !currentOwner()) return;
     working.current = true;
     setBusy(true);
     setFailed(false);
@@ -437,30 +493,68 @@ function ScopedNativeGroupPanel({
     allCandidates.some(record => record.deviceId === self)
     ? allCandidates.find(record => record.deviceId !== self)?.deviceId : undefined;
   const singleGroupRoster=productionGroup && eligible.length>=2 && eligible.length<=4 && eligible.every(m=>m.devices.length===1) && allCandidates.some(d=>d.deviceId===self);
-  const pinned = new Set(productionDm ? snapshot?.pinnedDeviceIds ?? [] : []);
-  // Use account names for the common single-device flow; if device names
-  // aren't known, identify the exact device, never another person's key.
-  const accessibleCodeLabel=(id:string)=>{
-    if(!productionDm)return group.verify+": "+id;
-    const record=allCandidates.find(r=>r.deviceId===id) ?? status?.roster.find(r=>r.deviceId===id);
-    const person=participants.find(p=>p.id===record?.expectedOwnerId);
-    if(!person?.name)return guide.code+": "+id;
-    const label=person.name+" ("+(person.username?"@"+person.username:person.id)+")";
-    const multiple=(eligible.find(m=>m.ownerId===person.id)?.devices.length??0)>1;
-    return guide.code+": "+label+(multiple?" · "+id:"");
+  const firstContactEnabled = productionDm && snapshot?.tofuEnabled === true;
+  const trusted = new Set(productionDm ? snapshot?.trustedDeviceIds ?? snapshot?.pinnedDeviceIds ?? [] : []);
+  const firstUse = new Set(firstContactEnabled ? snapshot?.firstUseDeviceIds ?? [] : []);
+  const changed = new Set(productionDm ? snapshot?.changedDeviceIds ?? [] : []);
+  const tofuPins = new Set(firstContactEnabled ? snapshot?.tofuDeviceIds ?? [] : []);
+  // The standalone thread already links to key management in its header.
+  const threadHasKeyLink = productionDm && typeof window !== "undefined" &&
+    window.location.pathname === "/secure-messages" && new URLSearchParams(window.location.search).get("thread") === "true";
+  const number = new Intl.NumberFormat(language);
+  const owners = Array.from(new Set([...eligible.map(m => m.ownerId), ...(status?.roster ?? []).map(r => r.expectedOwnerId)]));
+  const personName = (id: string) => {
+    const person = participants.find(p => p.id === id);
+    const member = group.member + " " + number.format(owners.indexOf(id) + 1);
+    if (!person?.name) return person?.username ? "@" + person.username : owners.includes(id) ? member : group.member;
+    if (person.username) return person.name + " (@" + person.username + ")";
+    return participants.some(p => p.id !== id && p.name === person.name) ? person.name + " · " + member : person.name;
   };
-  const selectedIds = allCandidates
-    .filter(
-      (record) =>
-        record.deviceId === self || record.deviceId === singlePeer || singleGroupRoster || selected.includes(record.deviceId),
-    )
-    .map((record) => record.deviceId)
-    .sort();
+  const memberLabel = (id:string) => <bdi>{personName(id)}</bdi>;
+  const records = [...allCandidates, ...(status?.roster ?? [])];
+  const ownerOf = (id:string) => records.find(r => r.deviceId === id)?.expectedOwnerId;
+  const deviceLabel = (id:string) => {
+    if (id === self) return device.thisBrowser;
+    const siblings = [...new Set(records.filter(r => r.expectedOwnerId === ownerOf(id)).map(r => r.deviceId))].sort();
+    return contact.device + " " + number.format(siblings.indexOf(id) + 1);
+  };
+  const peerLabel = (id:string) => {
+    const owner = ownerOf(id);
+    return owner ? personName(owner) + (new Set(records.filter(r => r.expectedOwnerId === owner).map(r => r.deviceId)).size > 1 ? " · " + deviceLabel(id) : "") : group.member;
+  };
+  const accessibleCodeLabel = (id:string) => productionDm ? guide.code + ": " + peerLabel(id) : group.verify + ": " + id;
+  // Choose only one candidate per other owner by default: their sole device
+  // (still requires independent proof), or a single exact local pin. Leave
+  // ambiguous lists unselected; never include extra local devices implicitly.
+  const defaults = productionDm ? eligible.flatMap(member => {
+    if (member.ownerId === ownerId) return [];
+    const candidates = member.devices.length === 1 ? member.devices : member.devices.filter(r => trusted.has(r.deviceId));
+    if (candidates.length === 1) return [candidates[0]!.deviceId];
+    if (firstContactEnabled && candidates.length === 0) {
+      const first = member.devices.filter(r => firstUse.has(r.deviceId));
+      if (first.length === 1) return [first[0]!.deviceId];
+    }
+    return [];
+  }) : [];
+  const selectedIds = allCandidates.filter(r =>
+    r.deviceId === self || r.deviceId === singlePeer || singleGroupRoster || (selected ?? defaults).includes(r.deviceId),
+  ).map(r => r.deviceId).sort();
   const selectedForApproval = request
     ? selectedIds
     : (status?.roster.map((record) => record.deviceId).sort() ?? []);
   const otherIds = selectedForApproval.filter((id) => id !== self);
-  const unverifiedIds = otherIds.filter(id => !pinned.has(id));
+  // A first-use candidate is available only under this browser's explicitly
+  // selected profile, never on a previously pinned or changed account. If
+  // another device of that account is selected, require independent proof.
+  const automaticFirstIds = otherIds.filter(id => firstUse.has(id) &&
+    !fingerprintPattern.test(fingerprints[id]?.trim() ?? "") &&
+    otherIds.filter(other => ownerOf(other) === ownerOf(id)).length === 1);
+  const unverifiedIds = otherIds.filter(id => !trusted.has(id) && !automaticFirstIds.includes(id));
+  const changedSelected = otherIds.some(id => changed.has(id)) || (request && eligible.some(member =>
+    member.ownerId !== ownerId && member.devices.length > 0 &&
+    !member.devices.some(record => trusted.has(record.deviceId)) &&
+    member.devices.some(record => changed.has(record.deviceId))));
+  const firstContactShown = automaticFirstIds.length > 0 || otherIds.some(id => tofuPins.has(id));
   const validateFingerprints =
     otherIds.length > 0 &&
     unverifiedIds.every((id) =>
@@ -519,6 +613,16 @@ function ScopedNativeGroupPanel({
   // browser File only in memory, and never read or upload it on selection.
   const fileReady=mediaEnabled && !uploadDraining && !!snapshot?.canSend && !!head && !blocked && !restartOpen;
   const selectedFile=fileReady && fileChoice && sameGeneration(head,fileChoice.head)?fileChoice:null;
+  const showDeadline = productionDm && !failed && !blocked && !snapshot?.locallyBlocked && (
+    (status?.state === "unrequested" && status.asyncSetupAvailable) ||
+    ((status?.state === "pending" || status?.state === "quarantined") && status.asyncSetup === "async-v1" && !restartOpen) ||
+    (restartOpen && status?.asyncSetupAvailable)
+  );
+  const showRosterIds = productionDm && !failed && !blocked && !snapshot?.locallyBlocked &&
+    (request || needsConsent) && (!request || singlePeer || singleGroupRoster) && otherIds.length > 0;
+  const needsDeviceChoice = productionDm && request && eligible.some(member =>
+    member.ownerId !== ownerId && member.devices.length > 1 && !member.devices.some(record => selectedIds.includes(record.deviceId)));
+
   useEffect(()=>{
     if(!fileReady || !head || (fileChoice && !sameGeneration(head,fileChoice.head)))setFileChoice(null);
   },[fileReady,head?.generation,head?.groupId,head?.rosterHash,fileChoice]);
@@ -531,12 +635,58 @@ function ScopedNativeGroupPanel({
     !pending &&
     !blocked &&
     !approvalPending;
+  function renderDeviceChoices() {
+    return eligible.map((member, index) => (
+      <fieldset
+        key={member.ownerId}
+        className="min-w-0 space-y-2 rounded-lg border border-border p-3"
+        disabled={busy}
+      >
+        <legend className="max-w-full px-1 text-sm font-medium">
+          {productionDm ? memberLabel(member.ownerId) : <>{group.member} {index + 1}</>}
+        </legend>
+        <code className="block break-all text-xs text-muted-foreground">
+          {member.ownerId}
+        </code>
+        {member.devices.length === 0 && (
+          <p className="text-sm text-muted-foreground">
+            {device.empty}
+          </p>
+        )}
+        {member.devices.map((record) => (
+          <label
+            key={record.deviceId}
+            className="flex min-h-11 items-center gap-2 text-sm"
+          >
+            <input
+              type="checkbox"
+              checked={selectedIds.includes(record.deviceId)}
+              disabled={
+                record.deviceId === self ||
+                busy ||
+                (!selectedIds.includes(record.deviceId) &&
+                  (selectedIds.length >=
+                    deviceLimit ||
+                    member.devices.filter((candidate) =>
+                      selectedIds.includes(candidate.deviceId),
+                    ).length >= 2))
+              }
+              onChange={() => toggle(record.deviceId)}
+            />
+            <span>{productionDm ? deviceLabel(record.deviceId) : record.deviceId}</span>
+            {productionDm && <code dir="ltr" className="break-all text-xs text-muted-foreground">{record.deviceId}</code>}
+            {!productionDm && record.deviceId === self && (
+              <span className="text-xs text-muted-foreground">
+                {device.thisBrowser}
+              </span>
+            )}
+          </label>
+        ))}
+      </fieldset>
+    ));
+  }
   function toggle(id: string) {
-    setSelected((previous) =>
-      previous.includes(id)
-        ? previous.filter((value) => value !== id)
-        : [...previous, id],
-    );
+    setSelected(selectedIds.includes(id) ? selectedIds.filter(value => value !== id) : [...selectedIds, id]);
     setFingerprints((previous) =>
       Object.fromEntries(
         Object.entries(previous).filter(([key]) => key !== id),
@@ -546,8 +696,9 @@ function ScopedNativeGroupPanel({
   function approve() {
     if (busy || (request ? !validRequest : !validConsent)) return;
     const proof = Object.fromEntries(
-      unverifiedIds.map((id) => [id, fingerprints[id]!.trim()]),
+      otherIds.filter(id => fingerprintPattern.test(fingerprints[id]?.trim() ?? "")).map((id) => [id, fingerprints[id]!.trim()]),
     );
+    const firstUseSelection = automaticFirstIds.length ? {firstUseDeviceIds:automaticFirstIds} : {};
     void run(
       request
         ? {
@@ -555,35 +706,44 @@ function ScopedNativeGroupPanel({
             selectedDeviceIds: selectedIds,
             ...(capacityForSelection(eligible.length, selectedIds.length) ? { capacityTier: "wide16" as const } : {}),
             fingerprints: proof,
+            ...firstUseSelection,
             expectedHead: head,
           }
-        : { kind: "consent", fingerprints: proof, expectedHead: head },
+        : { kind: "consent", fingerprints: proof, ...firstUseSelection, expectedHead: head },
     );
   }
   // A fresh explicit account-wide opt-in authorizes background setup only
-  // with an exact previously verified local peer identity. Unknown peers,
-  // changed devices, ambiguous requests and irreversible history cutover
-  // still require an explicit action. Never authorize a restart on a poll.
+  // with an exact trusted local identity, or a fresh first-contact identity
+  // under the browser's explicitly acknowledged first-use policy. Changed
+  // devices, ambiguous rosters, restarts and cutover stay explicit.
   useEffect(() => {
-    if (!accountDefault || !productionDm || closedNative || busy || failed || blocked ||
-        pending || restartOpen || !singlePeer || !pinned.has(singlePeer) ||
+    const mandatoryFirstContact = firstContactEnabled && mandatoryEncryption && !productionGroup &&
+      (head === null || (head.generation === 1 && needsConsent));
+    const selectedPeer = mandatoryFirstContact && selected === null && Object.keys(fingerprints).length === 0 &&
+      eligible.length === 2 && selectedForApproval.length === 2 && selectedForApproval.includes(self ?? "") &&
+      otherIds.length === 1 && ownerOf(otherIds[0]!) !== ownerId ? otherIds[0] : undefined;
+    const autoPeer = selectedPeer ?? singlePeer;
+    if ((!accountDefault && !mandatoryFirstContact) || !productionDm || (closedNative && !mandatoryFirstContact) || busy || failed || blocked ||
+        pending || restartOpen || !autoPeer || (!trusted.has(autoPeer) && !automaticFirstIds.includes(autoPeer)) ||
         snapshot?.locallyBlocked || (!snapshot?.status.asyncSetupAvailable && snapshot?.status.asyncSetup !== "async-v1") ||
         typeof document === "undefined" || document.visibilityState !== "visible" || navigator.onLine === false ||
         unverifiedIds.length !== 0 || !currentOwner() || working.current) return;
     // Elect one deterministic automatic initiator to prevent two browsers
     // racing their locally persisted request intents. The other may still
     // initiate explicitly rather than waiting for its peer to visit.
-    const start = request && head === null && validRequest && self !== undefined && self < singlePeer;
-    const consent = needsConsent && validConsent && selectedForApproval.length === 2;
+    const start = request && head === null && validRequest && self !== undefined && self < autoPeer;
+    const consent = needsConsent && validConsent && selectedForApproval.length === 2 &&
+      (trusted.has(autoPeer) || (mandatoryFirstContact && automaticFirstIds.includes(autoPeer)));
     if (!start && !consent) return;
-    const key = JSON.stringify([start ? "request" : "consent", head, singlePeer]);
+    const key = JSON.stringify([start ? "request" : "consent", head, autoPeer]);
     if (autoAttempted.current.has(key)) return;
     autoAttempted.current.add(key);
     void runRef.current(start
-      ? { kind: "request", selectedDeviceIds: selectedIds, fingerprints: {}, expectedHead: null }
-      : { kind: "consent", fingerprints: {}, expectedHead: head });
-  }, [accountDefault, productionDm, closedNative, busy, failed, blocked, pending, restartOpen,
-    singlePeer, snapshot, request, head, validRequest, needsConsent, validConsent]);
+      ? { kind: "request", selectedDeviceIds: selectedIds, fingerprints: {}, ...(automaticFirstIds.length ? { firstUseDeviceIds: automaticFirstIds } : {}), expectedHead: null }
+      : { kind: "consent", fingerprints: {}, ...(automaticFirstIds.length ? { firstUseDeviceIds: automaticFirstIds } : {}), expectedHead: head });
+  }, [accountDefault, productionDm, productionGroup, closedNative, busy, failed, blocked, pending, restartOpen,
+    firstContactEnabled, mandatoryEncryption, singlePeer, snapshot, request, head, validRequest, needsConsent, validConsent,
+    selected, fingerprints]);
   // A saved approval or a roster returned by the server is not local proof
   // of key ownership. Do not mark the conversation ready on those alone.
   const interrupted = failed || policyWaiting || blocked || !!snapshot?.locallyBlocked || status?.state === "invalidated";
@@ -602,9 +762,9 @@ function ScopedNativeGroupPanel({
           {locallyReady ? cutoverCopy.list : guide.title}
         </h2>
         {!locallyReady && <>
-          <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{guide.why}</p>
+          <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{firstContactEnabled ? tofu.description : guide.why}</p>
           {!interrupted && <ol aria-label={offlineCopy.progress} className="grid gap-1 rounded-xl bg-muted/50 p-1 sm:grid-cols-3">
-            {[guide.browser,guide.people,guide.activate].map((label,index) => <li key={label} aria-current={index===stage?"step":undefined}
+            {[guide.browser,firstContactEnabled ? tofu.key : guide.people,guide.activate].map((label,index) => <li key={label} aria-current={index===stage?"step":undefined}
               className={`flex min-w-0 items-center gap-2 rounded-lg px-2 py-2 text-sm ${index===stage?"bg-card font-semibold text-foreground shadow-sm":"text-muted-foreground"}`}>
               {index<stage ? <Check className="size-4 shrink-0 text-primary-text" aria-hidden="true"/> : <b aria-hidden="true" className="grid size-5 shrink-0 place-items-center rounded-full border border-current text-xs tabular-nums">{new Intl.NumberFormat(language).format(index+1)}</b>}
               {label}
@@ -632,12 +792,12 @@ function ScopedNativeGroupPanel({
         >
           <RefreshCw className="size-4 shrink-0" aria-hidden="true"/>{dm.refresh}
         </Button>
-        <a
+        {!threadHasKeyLink && <a
           href={nativeDevicePath}
           className="inline-flex min-h-11 items-center rounded-md px-2 text-sm text-primary-text underline underline-offset-2"
         >
           {productionDm ? accountCopy.manage : device.title}
-        </a>
+        </a>}
       </div>
       {policyWaiting && (
         <p role="status" className="text-sm text-muted-foreground">
@@ -647,7 +807,7 @@ function ScopedNativeGroupPanel({
       {(requiredPending || requiredLegacy) && !snapshot && !policyWaiting && (
         <p className="text-sm text-muted-foreground">{requiredCopy.pending}</p>
       )}
-      {busy && (
+      {busy && !snapshot && (
         <p role="status" className="text-sm text-muted-foreground">
           {inbox.checking}
         </p>
@@ -660,11 +820,11 @@ function ScopedNativeGroupPanel({
           {dm.blocked}
         </p>
       )}
+      {firstContactShown && <aside className="rounded-xl border border-border bg-muted/40 p-3 text-sm" role="status"><strong className="block">{tofu.title}</strong><p className="mt-1 text-muted-foreground">{tofu.description}</p></aside>}
+      {changedSelected && <aside className="rounded-xl border border-destructive/40 bg-destructive/5 p-3 text-sm" role="alert"><strong className="block text-destructive">{tofu.changed}</strong><p className="mt-1 text-muted-foreground">{tofu.check}</p></aside>}
       {snapshot && !policyWaiting && (
         <>
-          {productionDm ? (
-            !failed && !blocked && !snapshot.locallyBlocked && unverifiedIds.length > 0 && <NativeOwnFingerprint ownerId={ownerId} fingerprint={snapshot.fingerprint} explainExchange={request || needsConsent}/>
-          ) : (
+          {!productionDm && (
             <div className="space-y-1">
               <label
                 htmlFor="native-group-self-fingerprint"
@@ -679,12 +839,6 @@ function ScopedNativeGroupPanel({
                 className="min-h-11 w-full rounded-lg border border-border bg-muted px-2 font-mono text-sm"
               />
             </div>
-          )}
-          {productionDm && !failed && !blocked && !snapshot.locallyBlocked &&
-            ((status?.state === "unrequested" && status.asyncSetupAvailable) ||
-              ((status?.state === "pending" || status?.state === "quarantined") && status.asyncSetup === "async-v1" && !restartOpen) ||
-              (restartOpen && status?.asyncSetupAvailable)) && (
-              <p className="text-sm text-muted-foreground">{offlineCopy.setupWindow}</p>
           )}
           {productionDm && !productionGroup && status && !restartOpen && !failed && !pending && !blocked && !snapshot.locallyBlocked && (
             <NativeDmSetupProgress status={status}/>
@@ -712,7 +866,7 @@ function ScopedNativeGroupPanel({
               disabled={busy}
               onClick={() => {
                 setRestartOpen(true);
-                setSelected([]);
+                setSelected(null);
                 setFingerprints({});
               }}
             >
@@ -733,56 +887,31 @@ function ScopedNativeGroupPanel({
                   </p>
                 )}
                 <p className="text-sm text-muted-foreground">
-                  {request && !singlePeer && !singleGroupRoster ? group.select : unverifiedIds.length > 0 && productionDm ? guide.verify : ""}
+                  {productionDm ? (unverifiedIds.length > 0 || needsDeviceChoice) && guide.verify : request && !singlePeer && !singleGroupRoster ? group.select : ""}
                 </p>
-                {request && !singlePeer && !singleGroupRoster &&
-                  eligible.map((member, index) => (
-                    <fieldset
-                      key={member.ownerId}
-                      className="min-w-0 space-y-2 rounded-lg border border-border p-3"
-                      disabled={busy}
-                    >
-                      <legend className="max-w-full px-1 text-sm font-medium">
-                        {group.member} {index + 1}
-                      </legend>
-                      <code className="block break-all text-xs text-muted-foreground">
-                        {productionGroup?memberLabel(member.ownerId):member.ownerId}
-                      </code>
-                      {member.devices.length === 0 && (
-                        <p className="text-sm text-muted-foreground">
-                          {device.empty}
-                        </p>
-                      )}
-                      {member.devices.map((record) => (
-                        <label
-                          key={record.deviceId}
-                          className="flex min-h-11 items-center gap-2 text-sm"
-                        >
-                          <input
-                            type="checkbox"
-                            checked={selectedIds.includes(record.deviceId)}
-                            disabled={
-                              record.deviceId === self ||
-                              busy ||
-                              (!selectedIds.includes(record.deviceId) &&
-                                (selectedIds.length >=
-                                  deviceLimit ||
-                                  member.devices.filter((candidate) =>
-                                    selectedIds.includes(candidate.deviceId),
-                                  ).length >= 2))
-                            }
-                            onChange={() => toggle(record.deviceId)}
-                          />
-                          <code className="break-all">{record.deviceId}</code>
-                          {record.deviceId === self && (
-                            <span className="text-xs text-muted-foreground">
-                              {device.thisBrowser}
-                            </span>
-                          )}
-                        </label>
-                      ))}
-                    </fieldset>
-                  ))}
+                {productionDm && request && eligible.filter(member => member.ownerId !== ownerId && !member.devices.some(r => selectedIds.includes(r.deviceId))).map(member =>
+                  member.devices.length === 0
+                    ? <p key={member.ownerId} className="text-sm" role="status"><bdi className="font-semibold">{personName(member.ownerId)}</bdi>: {contact.notReady}</p>
+                    : <ContactCodePicker key={JSON.stringify([member.ownerId,member.devices.map(r => r.deviceId).sort()])}
+                        label={guide.code + ": " + personName(member.ownerId)} mismatch={contact.mismatch} disabled={busy}
+                        match={code => {
+                          // Only a code entered by the user may select a device. Do
+                          // not offer candidates' published fingerprints as input.
+                          const matches = member.devices.filter(r => snapshot.restartCandidates.some(candidate =>
+                            candidate.record.expectedOwnerId === member.ownerId && candidate.record.deviceId === r.deviceId && candidate.fingerprint === code));
+                          if (matches.length !== 1 || selectedIds.length >= deviceLimit) return false;
+                          const id = matches[0]!.deviceId;
+                          setSelected([...selectedIds, id]);
+                          setFingerprints(prev => ({...prev, [id]:code}));
+                          return true;
+                        }}/>
+                )}
+                {request && !singlePeer && !singleGroupRoster && (
+                  productionDm ? <details className="rounded-lg border border-border px-3">
+                    <summary className="cursor-pointer py-3 text-sm font-medium">{contact.choose}</summary>
+                    <div className="space-y-3 pb-3">{renderDeviceChoices()}</div>
+                  </details> : renderDeviceChoices()
+                )}
                 {unverifiedIds.length > 0 && (
                   <fieldset className="min-w-0 space-y-3" disabled={busy}>
                     <legend className="mb-1 text-sm leading-5 text-muted-foreground">
@@ -790,8 +919,7 @@ function ScopedNativeGroupPanel({
                     </legend>
                     {unverifiedIds.map((id) => (
                       <label key={id} className="block space-y-1 text-sm">
-                        {productionDm && <span className="block font-semibold">{memberLabel((allCandidates.find(r=>r.deviceId===id) ?? status?.roster.find(r=>r.deviceId===id))?.expectedOwnerId ?? id)}</span>}
-                        {(!productionDm || allCandidates.filter(r=>r.expectedOwnerId===allCandidates.find(d=>d.deviceId===id)?.expectedOwnerId).length>1) && <code className="block break-all text-xs text-muted-foreground" dir="ltr">{id}</code>}
+                        {productionDm ? <bdi className="block font-semibold">{peerLabel(id)}</bdi> : <code className="block break-all text-xs text-muted-foreground" dir="ltr">{id}</code>}
                         <textarea
                           aria-label={accessibleCodeLabel(id)}
                           value={fingerprints[id] ?? ""}
@@ -832,7 +960,7 @@ function ScopedNativeGroupPanel({
                       disabled={busy}
                       onClick={() => {
                         setRestartOpen(false);
-                        setSelected([]);
+                        setSelected(null);
                         setFingerprints({});
                       }}
                     >
@@ -842,6 +970,21 @@ function ScopedNativeGroupPanel({
                 </div>
               </section>
             )}
+          {productionDm && !failed && !blocked && !snapshot.locallyBlocked &&
+            (request || status?.state === "pending" || status?.state === "quarantined") &&
+            <details className="rounded-lg border border-border px-3">
+              <summary className="cursor-pointer py-3 text-sm font-medium">{dm.fingerprint}</summary>
+              <div className="pb-3"><NativeOwnFingerprint ownerId={ownerId} fingerprint={snapshot.fingerprint} explainExchange={request || needsConsent}/></div>
+            </details>}
+          {(showDeadline || showRosterIds) && <details className="rounded-lg border border-border px-3 text-sm text-muted-foreground">
+            <summary className="cursor-pointer py-3 font-medium text-foreground">{accountCopy.details}</summary>
+            {showDeadline && <p className="pb-3">{offlineCopy.setupWindow}</p>}
+            {showRosterIds && <ul className="space-y-2 pb-3">{otherIds.map(id => <li key={id}>
+              <bdi>{peerLabel(id)}</bdi>
+              <code dir="ltr" className="block break-all text-xs">{ownerOf(id)}</code>
+              <code dir="ltr" className="block break-all text-xs">{id}</code>
+            </li>)}</ul>}
+          </details>}
           {mandatoryEncryption && !(nativeRequiredLegacy && requiredLegacy) && (
             <p className="rounded-lg border border-border p-3 text-sm text-muted-foreground">
               {nativeRequiredLegacy
@@ -958,9 +1101,9 @@ function ScopedNativeGroupPanel({
             blocked ||
             ((closedNative || mandatoryEncryption) &&
               !status?.plaintextWritesClosed) ? (
-            <p role="status" className="text-sm text-muted-foreground">
-              {mandatoryEncryption ? requiredCopy.pending : inbox.waiting}
-            </p>
+            !productionDm || (!request && !needsConsent && !pending && !blocked && !approvalPending) ? (
+              <p role="status" className="text-sm text-muted-foreground">{mandatoryEncryption ? requiredCopy.pending : inbox.waiting}</p>
+            ) : null
           ) : (
             <section className="@container/native-composer min-w-0 space-y-4 border-t border-border pt-4">
               <p role="status" className="text-sm text-muted-foreground">
@@ -1182,4 +1325,24 @@ function ScopedNativeGroupPanel({
       )}
     </section>
   );
+}
+
+// A public verification code is not an account recovery key. Only retain the
+// input locally, for this owner and candidate set, until an exact match.
+function ContactCodePicker({label,mismatch,disabled,match}: {label:string;mismatch:string;disabled:boolean;match:(code:string)=>boolean}) {
+  const id = useId();
+  const [value,setValue] = useState("");
+  const [invalid,setInvalid] = useState(false);
+  return <label className="block space-y-1 text-sm font-medium">
+    <bdi>{label}</bdi>
+    <input type="text" value={value} dir="ltr" aria-label={label} disabled={disabled}
+      autoComplete="off" autoCapitalize="none" spellCheck={false} aria-invalid={invalid}
+      aria-describedby={invalid ? id : undefined} onChange={event => {
+        const input = event.currentTarget.value.trim();
+        if (input.length > 43) { setValue(""); setInvalid(true); return; }
+        setValue(input);
+        setInvalid(input.length === 43 && (!fingerprintPattern.test(input) || !match(input)));
+      }} className="min-h-11 w-full rounded-lg border border-border bg-background px-3 font-mono"/>
+    {invalid && <span id={id} role="status" className="block text-sm text-destructive">{mismatch}</span>}
+  </label>;
 }

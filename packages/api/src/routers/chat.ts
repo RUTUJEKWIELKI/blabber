@@ -948,17 +948,21 @@ export const chatRouter = router({
    * confirms device readiness; the client still applies its local build gate. */
   nativeEncryptionPolicyStatus: protectedProcedure.query(async ({ ctx }) => {
     const setupOwnerId = me(ctx);
-    const [row] = await ctx.db.$queryRaw<{ birthRequired: boolean; existing: string; privateMessagingRequired: boolean; registeredPrivateDevice: boolean }[]>`
+    const [row] = await ctx.db.$queryRaw<{ birthRequired: boolean; existing: string; privateMessagingRequired: boolean; registeredPrivateDevice: boolean; accountRecoveryRequired: boolean; accountRecoveryConfigured: boolean }[]>`
       SELECT birth.enabled AS "birthRequired", existing.state AS existing, sending.enabled AS "privateMessagingRequired",
-        EXISTS (SELECT 1 FROM public.native_mls_device d WHERE d."ownerId"=${setupOwnerId} AND d."revokedAt" IS NULL) AS "registeredPrivateDevice"
+        EXISTS (SELECT 1 FROM public.native_mls_device d WHERE d."ownerId"=${setupOwnerId} AND d."revokedAt" IS NULL) AS "registeredPrivateDevice",
+        recovery.enabled AS "accountRecoveryRequired",
+        EXISTS (SELECT 1 FROM public.native_mls_account_recovery a WHERE a."ownerId"=${setupOwnerId}) AS "accountRecoveryConfigured"
       FROM "native_mls_creation_policy" birth CROSS JOIN "native_mls_existing_policy" existing
-      CROSS JOIN public.native_mls_private_sending_policy sending
-      WHERE birth.id='private-human' AND existing.id='private-human-v1' AND sending.id='private-sending-v1'
+      CROSS JOIN public.native_mls_private_sending_policy sending CROSS JOIN public.native_mls_account_recovery_policy recovery
+      WHERE birth.id='private-human' AND existing.id='private-human-v1' AND sending.id='private-sending-v1' AND recovery.id='account-recovery-v1'
     `;
     if (!row || typeof row.birthRequired !== "boolean" || typeof row.privateMessagingRequired !== "boolean" || typeof row.registeredPrivateDevice !== "boolean" ||
+        typeof row.accountRecoveryRequired !== "boolean" || typeof row.accountRecoveryConfigured !== "boolean" ||
         !["disabled", "frozen", "complete"].includes(row.existing)) throw new TRPCError({ code: "PRECONDITION_FAILED" });
     return { birthRequired: row.birthRequired, existing: row.existing as "disabled" | "frozen" | "complete",
-      setupOwnerId, privateMessagingRequired: row.privateMessagingRequired, registeredPrivateDevice: row.registeredPrivateDevice };
+      setupOwnerId, privateMessagingRequired: row.privateMessagingRequired, registeredPrivateDevice: row.registeredPrivateDevice,
+      ...(row.accountRecoveryRequired ? {accountRecoveryRequired: true as const, accountRecoveryConfigured: row.accountRecoveryConfigured}: {}) };
   }),
 
   listConversations: protectedProcedure

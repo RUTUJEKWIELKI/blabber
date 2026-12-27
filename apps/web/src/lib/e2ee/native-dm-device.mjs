@@ -1,7 +1,10 @@
 /** Native MLS device prerequisites. Experiment only: never mounted in the application. */
 import * as Wire from "@wireapp/core-crypto";
+import { accountRecoveryProof, assertAccountRecoveryCredential } from "./native-account-recovery";
 import { openNativeStorage } from "./native-storage-open";
-import { nativeHostedBuild, nativeHostedDocumentAllowed } from "./native-dm-config";
+import { independentlyVerified, planVerifiedPins, transactOwnerPins } from "./native-peer-pin-history";
+import { firstUseTrusted, planFirstContactPins, summarizeFirstContact } from "./native-first-contact";
+import { nativeHostedBuild, nativeHostedDocumentAllowed, nativeProductionDmBuild } from "./native-dm-config";
 
 
 const encoder = new TextEncoder();
@@ -356,10 +359,15 @@ export function withNativeDevice(options, use) {
   return withNativeDeviceInternal(options, use);
 }
 async function withNativeDeviceInternal(
-  { mode, ownerId, conversationId, challenge, complete, transport = historyDisabled },
+  { mode, ownerId, conversationId, challenge, complete, recovery, trustProfile, transport = historyDisabled },
   use,
 ) {
   validateOwner(ownerId);
+  if (recovery !== undefined) assertAccountRecoveryCredential(recovery);
+  if (trustProfile !== undefined) requireThat(
+    trustProfile === "tofu-v1" && mode !== "scoped-v3" && nativeProductionDmBuild && nativeHostedDocumentAllowed(),
+    "NATIVE_DEVICE_TRUST_PROFILE_UNAVAILABLE",
+  );
   // A controlled or SPA-routed ordinary document is never a hosted key
   // enrollment/ratchet endpoint, even if a stale lazy chunk invokes it.
   requireThat(!nativeHostedBuild || nativeHostedDocumentAllowed(), "Native hosted document unavailable");
@@ -384,6 +392,12 @@ async function withNativeDeviceInternal(
     async (lock) => {
       requireThat(lock, "NATIVE_DEVICE_OTHER_TAB");
       requireThat(!nativeHostedBuild || nativeHostedDocumentAllowed(), "Native hosted document unavailable");
+      // Also guard older conversation enrollment entry points. Never leave a new
+      // pending device behind merely because a pasted key belongs to another account.
+      if ((mode === "enroll" && nativeProductionDmBuild) || recovery) {
+        const { validateNativeRecoverySetup } = await import("./native-device-management");
+        await validateNativeRecoverySetup(ownerId, mode, recovery);
+      }
       const vault = await openVault();
       let handle;
       let initialStatus;
@@ -435,6 +449,7 @@ async function withNativeDeviceInternal(
               challengeTranscript(offer, record.mlsPublicKey),
             ),
             mlsPublicKey: record.mlsPublicKey,
+            ...(recovery && { recovery: await accountRecoveryProof(recovery, record.bindingKey, challengeTranscript(offer, record.mlsPublicKey)) }),
           });
           completionMatches(response, record);
           record.state = "ready";
@@ -490,11 +505,25 @@ async function withNativeDeviceInternal(
                 record.bindingKey,
                 challengeTranscript(offer, record.mlsPublicKey),
               ),
+              ...(recovery && { recovery: await accountRecoveryProof(recovery, record.bindingKey, challengeTranscript(offer, record.mlsPublicKey)) }),
             });
             completionMatches(response, record);
           }
           handle = await openEngine(record, false, noHistoryTransport);
         }
+        // This records a policy choice, NOT a verified contact. Bind it only
+        // to the proven local device; a response, refresh or import cannot opt in.
+        if (trustProfile === "tofu-v1" && record.trustProfile !== trustProfile) {
+          requireThat(record.state === "ready" && record.expectedOwnerId === ownerId &&
+            nativeProductionDmBuild && nativeHostedDocumentAllowed(), "NATIVE_DEVICE_TRUST_PROFILE_UNAVAILABLE");
+          record.trustProfile = trustProfile;
+          await vaultOp(vault, "devices", "put", ownerId, record);
+        }
+        // The alternative local trust policy exists only for ordinary hosted V3
+        // conversations, after explicit onboarding and fresh device possession.
+        // Strict nonproduction/legacy operations keep independent verification.
+        const firstContactEnabled = mode === "scoped-v3" && nativeProductionDmBuild &&
+          nativeHostedDocumentAllowed() && record.trustProfile === "tofu-v1";
         let open = true;
         const ensureOpen = () => requireThat(open, "Device closed");
         try {
@@ -503,9 +532,18 @@ async function withNativeDeviceInternal(
             // Only native DM orchestration may use this handle; it must verify the exact pinned roster in each content transaction.
             engine: handle.engine,
             credential: handle.credential,
+            async inspectRosterPins(peers) {
+              ensureOpen();
+              peers.forEach(validateBinding);
+              return summarizeFirstContact(ownerId, await readOwnerPinHistory(vault, ownerId), peers, firstContactEnabled);
+            },
+            async confirmRosterPins(peers, fingerprints, firstUseDeviceIds = []) {
+              ensureOpen();
+              return confirmRosterPins(vault, ownerId, peers, fingerprints, firstUseDeviceIds, firstContactEnabled);
+            },
             async assertPinned(peer) {
               ensureOpen();
-              await requirePin(vault, ownerId, peer);
+              await requirePin(vault, ownerId, peer, firstContactEnabled);
             },
             async signOperation(
               offer,
@@ -555,6 +593,7 @@ async function withNativeDeviceInternal(
                     entry.peer,
                     entry.signed,
                     scope,
+                    firstContactEnabled,
                   ),
                 ),
               );
@@ -569,6 +608,7 @@ async function withNativeDeviceInternal(
                 conversationId,
                 peers,
                 capacityTier,
+                firstContactEnabled,
               );
             },
           }, initialStatus);
@@ -609,33 +649,59 @@ export async function peerFingerprint(record) {
     ]),
   );
 }
-async function pinPeer(vault, ownerId, record, comparedFingerprint) {
-  validateBinding(record);
-  const fingerprint = await peerFingerprint(record);
-  requireThat(
-    comparedFingerprint === fingerprint,
-    "Independent peer fingerprint comparison required",
-  );
-  const key = [ownerId, pinId(record)];
-  const existing = await vaultOp(vault, "pins", "get", key);
-  requireThat(
-    !existing || identityEquals(existing, record),
-    "Peer key changed; explicit re-verification required",
-  );
-  if (!existing)
-    await vaultOp(vault, "pins", "add", key, plainIdentity(record));
+/** Scan only this signed-in account's pins. One owner lock and one IndexedDB
+ * transaction cover the historical check and *all* roster writes. No polling
+ * path creates pins. IndexedDB rolls back the full batch on a failed write. */
+function withOwnerPins(vault, ownerId, mode, action) {
+  return transactOwnerPins(vault, ownerId, mode, validateBinding, action);
 }
-async function requirePin(vault, ownerId, record) {
+// A vault handle is private to one owner-locked operation. Read its history
+// once, not once per package, approval, content envelope or member.
+const pinSnapshots = new WeakMap();
+function readOwnerPinHistory(vault, ownerId) {
+  const cached = pinSnapshots.get(vault);
+  if (cached?.ownerId === ownerId) return cached.rows;
+  const rows = withOwnerPins(vault, ownerId, "readonly", history => history);
+  pinSnapshots.set(vault, { ownerId, rows });
+  return rows;
+}
+async function confirmRosterPins(vault, ownerId, peers, fingerprints, firstUseDeviceIds = [], firstContactEnabled = false) {
+  const ids = new Set(peers.map(peer => peer.deviceId));
+  requireThat(ids.size === peers.length && fingerprints && typeof fingerprints === "object" &&
+    Object.keys(fingerprints).every(id => ids.has(id)), "Unexpected peer fingerprint");
+  const proved = new Set();
+  for (const peer of peers) {
+    validateBinding(peer);
+    if (Object.hasOwn(fingerprints, peer.deviceId)) {
+      requireThat(await peerFingerprint(peer) === fingerprints[peer.deviceId], "Independent peer fingerprint comparison required");
+      proved.add(peer.deviceId);
+    }
+  }
+  await withOwnerPins(vault, ownerId, "readwrite", (rows, store) => {
+    const writes = firstContactEnabled || firstUseDeviceIds.length
+      ? planFirstContactPins(ownerId, rows, peers, proved, firstUseDeviceIds, firstContactEnabled)
+      : planVerifiedPins(rows, peers, proved).map(record => ({ ...record, trust: "verified" }));
+    for (const record of writes) {
+      store.put({ ...plainIdentity(record), trust: record.trust }, [ownerId, pinId(record)]);
+    }
+  });
+  pinSnapshots.delete(vault);
+}
+async function pinPeer(vault, ownerId, record, comparedFingerprint) {
+  await confirmRosterPins(vault, ownerId, [record], { [record.deviceId]: comparedFingerprint });
+}
+async function requirePin(vault, ownerId, record, firstContactEnabled = false) {
   validateBinding(record);
-  const pin = await vaultOp(vault, "pins", "get", [ownerId, pinId(record)]);
+  const history = (await readOwnerPinHistory(vault, ownerId)).filter(row => row.deviceId === record.deviceId);
+  const pin = history[0];
   requireThat(
-    pin && identityEquals(pin, record),
+    pin && history.every(row => (independentlyVerified(row) || firstContactEnabled && firstUseTrusted(row)) && identityEquals(row, record)),
     "Unverified or changed peer key",
   );
   return pin;
 }
-async function verifiedPackage(vault, ownerId, peer, signed, scope) {
-  const pin = await requirePin(vault, ownerId, peer);
+async function verifiedPackage(vault, ownerId, peer, signed, scope, firstContactEnabled = false) {
+  const pin = await requirePin(vault, ownerId, peer, firstContactEnabled);
   const pub = await crypto.subtle.importKey(
     "raw",
     decodeBytes(pin.bindingPublicKey, 65),
@@ -655,13 +721,13 @@ async function verifiedPackage(vault, ownerId, peer, signed, scope) {
   // Wire refuses ref() for externally deserialized packages. The signed binding proves approved source bytes, not internal MLS fields. Wire's normal add processing validates protocol key packages; independently inspect the actual resulting identities before any application content. This remains a release gate.
   return Wire.KeyPackage.create(decodeBytes(signed.bytes));
 }
-async function assertRoster(vault, ownerId, self, context, id, peers, capacityTier) {
+async function assertRoster(vault, ownerId, self, context, id, peers, capacityTier, firstContactEnabled = false) {
   requireThat(capacityTier === undefined || capacityTier === "wide16", "Invalid capacity");
   requireThat(Array.isArray(peers) && peers.length <= (capacityTier === "wide16" ? 15 : 7), "Invalid roster");
   const expected = [
     plainIdentity(self),
     ...(await Promise.all(
-      peers.map((peer) => requirePin(vault, ownerId, peer)),
+      peers.map((peer) => requirePin(vault, ownerId, peer, firstContactEnabled)),
     )),
   ];
   const known = new Map();
@@ -735,7 +801,7 @@ async function withLocalDeviceVault(ownerId, action) {
 
 export function readNativeLocalDevice(ownerId) {
   return withLocalDeviceVault(ownerId, async (_vault, record) => record
-    ? { deviceId: record.deviceId, state: record.state }
+    ? { deviceId: record.deviceId, state: record.state, ...(record.trustProfile === "tofu-v1" && { trustProfile: "tofu-v1" }) }
     : null);
 }
 
@@ -749,14 +815,12 @@ export function forgetRetiredNativeLocalDevice(ownerId, expectedDeviceId, verify
     requireThat(record?.deviceId === expectedDeviceId, "Local device changed");
     requireThat(await verifyRetired(expectedDeviceId) === true, "Device retirement not confirmed");
     requireThat(!navigator.serviceWorker?.controller, "Native device storage unavailable");
-    // Remove this exact owner's device record and independent peer pins in one
-    // transaction; never affect another signed-in account on this browser.
+    // Forget only this viewer's retired device secret. Public contact pins
+    // are account-scoped, not device-scoped; keeping them prevents a replaced
+    // local browser identity from silently re-trusting a changed peer.
     await new Promise((resolve, reject) => {
-      const tx = vault.transaction(["devices", "pins"], "readwrite");
+      const tx = vault.transaction("devices", "readwrite");
       tx.objectStore("devices").delete(ownerId);
-      // pinId is canonical JSON, always starts with '['. Bound by owner as the
-      // first IndexedDB array-key element, not a string-prefix guess.
-      tx.objectStore("pins").delete(IDBKeyRange.bound([ownerId, ""], [ownerId, "\uffff"]));
       tx.oncomplete = () => resolve();
       tx.onerror = tx.onabort = () => reject(Error("Local reset transaction failed"));
     });

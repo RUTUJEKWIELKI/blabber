@@ -4,6 +4,7 @@ import {act,render,screen,waitFor} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {afterEach,beforeEach,describe,expect,it,vi} from "vitest";
 import {I18nProvider,localizeMessage,SUPPORTED_LANGUAGES} from "@/lib/i18n";
+import {nativeAccountKeyCopy} from "@/lib/i18n/native-account-key";
 import {privateSetupCopy} from "@/lib/i18n/private-messaging-setup";
 import {setCachedViewer} from "@/lib/viewer-cache";
 import {PrivateMessagingSetup} from "./private-messaging-setup";
@@ -43,6 +44,27 @@ describe("required private messaging setup",()=>{
   const allow=await screen.findByRole("button",{name:"Enable for private chats"});expect(api.enable).not.toHaveBeenCalled();expect(screen.queryByRole("link",{name:"Set up my key"})).toBeNull();
   await userEvent.click(allow);expect(api.enable).toHaveBeenCalledWith("owner-a",expect.any(AbortSignal));
   expect(await screen.findByRole("link",{name:"Set up my key"})).toHaveAttribute("href",devicesPath);expect(api.prepare).not.toHaveBeenCalled();
+ });
+ it.each(["home","inbox","onboarding"] as const)("returns legacy accounts with no portable key to required %s setup",async placement=>{
+  api.policy.mockResolvedValue({...policy,registeredPrivateDevice:true,accountRecoveryRequired:true,accountRecoveryConfigured:false});api.read.mockResolvedValue(opted);
+  mount(placement);
+  expect(await screen.findByRole("link",{name:"Set up my key"})).toHaveAttribute("href",devicesPath);
+  expect(screen.getByText(nativeAccountKeyCopy("en").originalBrowser)).toBeVisible();
+  expect(screen.queryByRole("link",{name:"Check this browser"})).toBeNull();
+ });
+ it("shows account recovery in settings without presenting first contact as a fingerprint verification",async()=>{
+  api.policy.mockResolvedValue({...policy,registeredPrivateDevice:true,accountRecoveryRequired:true,accountRecoveryConfigured:false});api.read.mockResolvedValue(opted);
+  mount("settings");const list=await screen.findByRole("list");
+  expect(list).toHaveTextContent(nativeAccountKeyCopy("en").contactTrust);expect(list).not.toHaveTextContent(privateSetupCopy("en").compare);
+  expect(await screen.findByRole("link",{name:"Set up my key"})).toHaveAttribute("href",devicesPath);
+ });
+ it("supplies private-key and first-contact disclosures in all 26 languages",()=>{
+  for(const lang of SUPPORTED_LANGUAGES) {
+    const labels=nativeAccountKeyCopy(lang);
+    expect(Object.keys(labels)).toEqual(Object.keys(nativeAccountKeyCopy("en")));
+    expect(Object.values(labels).every(v=>v.trim().length>0)).toBe(true);
+    if(lang!=="en")expect(labels.contactTrust).not.toBe(nativeAccountKeyCopy("en").contactTrust);
+  }
  });
  it("a device registered elsewhere is not proof this browser is ready",async()=>{
   api.policy.mockResolvedValue({...policy,registeredPrivateDevice:true});api.read.mockResolvedValue(opted);

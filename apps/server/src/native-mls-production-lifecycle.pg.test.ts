@@ -29,8 +29,10 @@ for(const asyncSetup of [false,true])test(`production DM lifecycle (async=${asyn
   const [chosen,sibling]=[randomUUID(),randomUUID()];
   const apps=actors.map(()=>Fastify());
   const policy=(value:boolean)=>db.$executeRaw`UPDATE public.native_mls_production_enrollment_policy SET "acceptingNew"=${value} WHERE id='ordinary-dm-v1'`;
+  const requireRecovery=(value:boolean)=>db.$executeRaw`UPDATE public.native_mls_account_recovery_policy SET enabled=${value} WHERE id='account-recovery-v1'`;
   t.after(async()=>{
     await Promise.all(apps.map(app=>app.close()));
+    await requireRecovery(false);
     await policy(false);
     await db.conversation.deleteMany({where:{id:{in:[chosen,sibling]}}});
     await db.user.deleteMany({where:{id:{in:owners}}});
@@ -43,6 +45,7 @@ for(const asyncSetup of [false,true])test(`production DM lifecycle (async=${asyn
   }});
   const old=await db.message.create({data:{conversationId:chosen,senderId:a,content:"Synthetic pre-existing history"}});
   let duringRead:(()=>Promise<void>)|undefined;
+  let duringUpload:(()=>Promise<void>)|undefined;
   let attachedFile:string|undefined;
   for(const [i,app] of apps.entries()){
     const options={db,origin,session:async()=>actors[i]!,redis:{eval:async()=>1},productionDmLifecycle:true};
@@ -51,7 +54,9 @@ for(const asyncSetup of [false,true])test(`production DM lifecycle (async=${asyn
     registerNativeMlsDmV3Pilot(app,{...options,cutoverEnabled:true,productionMediaEnabled:asyncSetup});
     if(asyncSetup){
       const store=createProductionNativeMediaStore(db);
-      registerNativeMlsProductionMedia(app,{...options,storage:{...store,async get(...args){
+      registerNativeMlsProductionMedia(app,{...options,storage:{...store,async put(...args){
+        await store.put(...args);const change=duringUpload;duringUpload=undefined;await change?.();
+      },async get(...args){
         const bytes=await store.get(...args);const change=duringRead;duringRead=undefined;await change?.();return bytes;
       }}});
     }
@@ -93,7 +98,16 @@ for(const asyncSetup of [false,true])test(`production DM lifecycle (async=${asyn
   const op=async(d:Device,action:string,value:object,conversationId=chosen)=>checked(await api(d.owner,"conversation-v3/execute",await signed(d,action,value,conversationId)));
   checked(await api(a,"conversation-v3/challenge",input(alice,"send",{})),409);
   assert.equal((await op(alice,"status",{})).asyncSetupAvailable,true);
-  const start=await op(alice,"request",{selectedDeviceIds:[alice.deviceId,bob.deviceId].sort(),receipt:randomUUID(),previous:null,...(asyncSetup?{asyncSetup:"async-v1"}:{})});
+  const request={selectedDeviceIds:[alice.deviceId,bob.deviceId].sort(),receipt:randomUUID(),previous:null,...(asyncSetup?{asyncSetup:"async-v1"}:{})};
+  const priorRequest=await signed(alice,"request",request);
+  await requireRecovery(true);
+  assert.equal(checked(await api(a,"conversation-v3/challenge",input(alice,"request",request)),409).error,"recovery_required");
+  assert.equal(checked(await api(a,"conversation-v3/execute",priorRequest),409).error,"recovery_required");
+  assert.equal(await db.nativeMlsV3Generation.count({where:{conversationId:chosen}}),0);
+  assert.equal((await op(alice,"status",{})).asyncSetupAvailable,true);
+  checked(await api(a,"device/list",{expectedOwnerId:a}));
+  await requireRecovery(false);
+  const start=await op(alice,"request",request);
   assert.equal(start.asyncSetup,asyncSetup?"async-v1":undefined);
   const generation=await db.nativeMlsV3Generation.findFirstOrThrow({where:{conversationId:chosen}});
   assert.equal(generation.expiresAt.getTime()-generation.createdAt.getTime(),asyncSetup?7*86400_000:1800_000);
@@ -189,9 +203,31 @@ for(const asyncSetup of [false,true])test(`production DM lifecycle (async=${asyn
     checked(await preference(a,"approve"));assert.equal((await op(alice,"status",{})).mediaV1Available,undefined);
     checked(await api(a,"media-v3/challenge",mediaSelectors(alice,"mediaReserve",reserve)),409);
     checked(await preference(b,"approve"));assert.equal((await op(alice,"status",{})).mediaV1Available,true);
+    const prePolicyReservation=await mediaProof(alice,"mediaReserve",reserve);
+    await requireRecovery(true);
+    assert.equal(checked(await api(a,"media-v3/challenge",mediaSelectors(alice,"mediaReserve",reserve)),409).error,"recovery_required");
+    assert.equal(checked(await api(a,"media-v3/reserve",prePolicyReservation),409).error,"recovery_required");
+    await requireRecovery(false);
     const stale=await mediaProof(alice,"mediaReserve",reserve);
     checked(await preference(b,"withdraw"));checked(await preference(b,"approve"));
     checked(await api(a,"media-v3/reserve",stale),409); // an earlier acknowledgment cannot outlive a grant change
+    // Activation after the upload's first admission but before its final
+    // transaction must retire the unpublished slot, not complete it.
+    const transitionReservation={...reserve,receipt:randomUUID()};
+    const transition=checked(await api(a,"media-v3/reserve",await mediaProof(alice,"mediaReserve",transitionReservation)));
+    const transitionPayload={...scope,epoch:1,id:transition.id,size:ciphertext.length,cipherDigest};
+    const staleUpload=await mediaProof(alice,"mediaUpload",transitionPayload);
+    const upload=(proof:object)=>apps[0]!.inject({method:"POST",url:base+"media-v3/upload",
+      headers:{host,origin,"content-type":"application/octet-stream","content-length":String(ciphertext.length),
+        "x-incommon-native-media-proof":Buffer.from(JSON.stringify(proof)).toString("base64url")},payload:ciphertext});
+    await requireRecovery(true);
+    assert.equal(checked(await api(a,"media-v3/challenge",mediaSelectors(alice,"mediaUpload",transitionPayload)),409).error,"recovery_required");
+    assert.equal(checked(await upload(staleUpload),409).error,"recovery_required");
+    await requireRecovery(false);
+    duringUpload=async()=>{await requireRecovery(true);};
+    assert.equal(checked(await upload(await mediaProof(alice,"mediaUpload",transitionPayload)),409).error,"recovery_required");
+    assert.equal((await db.nativeMlsMediaObject.findUniqueOrThrow({where:{id:transition.id}})).state,"retired");
+    await requireRecovery(false);
     const reserved=checked(await api(a,"media-v3/reserve",await mediaProof(alice,"mediaReserve",reserve)));
     const fileId=reserved.id as string;attachedFile=fileId;
     assert.match(fileId,/^[A-Za-z0-9_-]{43}$/);
@@ -209,6 +245,10 @@ for(const asyncSetup of [false,true])test(`production DM lifecycle (async=${asyn
     assert.equal(downloaded.statusCode,200,downloaded.body);assert.equal(downloaded.headers["content-disposition"],"attachment");
     assert.equal(downloaded.headers["content-type"],"application/octet-stream");assert.equal(downloaded.headers["cache-control"],"private, no-store");
     assert.deepEqual(downloaded.rawPayload,ciphertext);
+    await requireRecovery(true);
+    const readWithoutRoot=await api(b,"media-v3/read",await mediaProof(bob,"mediaRead",get(published.seq)));
+    assert.equal(readWithoutRoot.statusCode,200);assert.deepEqual(readWithoutRoot.rawPayload,ciphertext);
+    await requireRecovery(false);
     const stored=await db.nativeMlsProductionFileSlotV1.findUniqueOrThrow({where:{id:fileId}});
     assert.deepEqual(Buffer.from(stored.ciphertext!),ciphertext);
     assert.equal(await db.message.count({where:{conversationId:chosen}}),1);
@@ -240,6 +280,32 @@ for(const asyncSetup of [false,true])test(`production DM lifecycle (async=${asyn
   // separately verified roster and consent in the existing protocol.
   await enroll(a);
   checked(await api(a,"device/list",{expectedOwnerId:a}));
+  // A legacy rootless device cannot send new ciphertext. Existing read and
+  // device management remain available, and adding a recovery key on the
+  // initial verified browser enables only that owner's future writes.
+  const pendingCiphertext={...scope,bytes:opaque(),receipt:randomUUID()};
+  const staleSend=await signed(alice,"send",pendingCiphertext);
+  const before=await db.nativeMlsV3Envelope.count({where:{conversationId:chosen}});
+  await requireRecovery(true);
+  assert.equal(checked(await api(a,"conversation-v3/challenge",input(alice,"send",pendingCiphertext)),409).error,"recovery_required");
+  assert.equal(checked(await api(a,"conversation-v3/execute",staleSend),409).error,"recovery_required");
+  assert.equal(await db.nativeMlsV3Envelope.count({where:{conversationId:chosen}}),before);
+  assert.ok((await op(alice,"status",{})).plaintextWritesClosed);
+  assert.ok((await op(bob,"read",{...scope,after:1})).events.some((event:{bytes:string})=>event.bytes===sent));
+  const root=await webcrypto.subtle.generateKey({name:"ECDSA",namedCurve:"P-256"},false,["sign","verify"]);
+  const publicKey=Buffer.from(await webcrypto.subtle.exportKey("raw",root.publicKey)).toString("base64url");
+  const check=checked(await api(a,"device/challenge",{expectedOwnerId:a,operation:"check",deviceId:alice.deviceId}));
+  const transcript=JSON.stringify(["incommon:native-mls-device:v1",check.operation,origin,a,check.challengeId,
+    alice.deviceId,alice.accountUuid,check.expiresAt,alice.bindingPublicKey,alice.mlsPublicKey]);
+  const recoveryTranscript=JSON.stringify(["incommon:native-account-recovery:v1",transcript,publicKey]);
+  const rootProof=Buffer.from(await webcrypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},root.privateKey,Buffer.from(recoveryTranscript))).toString("base64url");
+  const recovery={publicKey,proof:rootProof,bindingProof:await alice.sign(recoveryTranscript)};
+  checked(await api(a,"device/complete",{expectedOwnerId:a,challengeId:check.challengeId,signature:await alice.sign(transcript),recovery}));
+  const permitted=opaque();
+  assert.ok((await op(alice,"send",{...scope,bytes:permitted,receipt:randomUUID()})).seq>1);
+  assert.ok((await op(bob,"read",{...scope,after:1})).events.some((event:{bytes:string})=>event.bytes===permitted));
+  assert.equal(checked(await api(b,"conversation-v3/challenge",input(bob,"send",pendingCiphertext)),409).error,"recovery_required");
+  await requireRecovery(false);
   checked(await api(a,"conversation-v3/challenge",input(alice,"request",{},sibling)),409);
   // Re-opt-in with a new account epoch must not revive the stale mutual
   // approvals of an unconverted sibling. Converted access is unchanged.

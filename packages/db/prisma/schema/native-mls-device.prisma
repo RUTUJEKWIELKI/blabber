@@ -6,6 +6,8 @@ model NativeMlsIdentity {
   createdAt DateTime @default(now())
   devices NativeMlsDevice[]
   challenges NativeMlsDeviceChallenge[]
+  accountRecovery NativeMlsAccountRecovery[]
+  accountRecoveryResetChallenge NativeMlsRecoveryResetChallenge?
   @@map("native_mls_identity")
 }
 
@@ -18,6 +20,7 @@ model NativeMlsDevice {
   identity NativeMlsIdentity @relation(fields: [ownerId], references: [ownerId], onDelete: Cascade, onUpdate: Restrict)
   bindingPublicKey String @unique
   claimedMlsPublicKey String
+  recoveryBinding String?
   createdAt DateTime @default(now())
   revokedAt DateTime?
   nativeMlsOperationChallenges NativeMlsOperationChallenge[]
@@ -47,4 +50,38 @@ model NativeMlsDeviceChallenge {
   @@index([ownerId, expiresAt])
   @@index([sessionId])
   @@map("native_mls_device_challenge")
+}
+
+/// An additional authorization for new devices only. Never an MLS key or a peer's trust anchor.
+model NativeMlsAccountRecovery {
+  ownerId   String
+  identity  NativeMlsIdentity @relation(fields: [ownerId], references: [ownerId], onDelete: Cascade, onUpdate: Restrict)
+  publicKey String @unique
+  version   Int @default(1)
+  createdAt DateTime @default(dbgenerated("(CURRENT_TIMESTAMP AT TIME ZONE 'UTC'::text)"))
+  retiredAt DateTime?
+  @@id([ownerId, version])
+  @@map("native_mls_account_recovery")
+}
+
+model NativeMlsAccountRecoveryPolicy {
+  id      String @id
+  enabled Boolean @default(false)
+  @@map("native_mls_account_recovery_policy")
+}
+
+/// Explicit, expiring, single-use replacement of an account authorization root.
+model NativeMlsRecoveryResetChallenge {
+  id String @id
+  ownerId String @unique
+  identity NativeMlsIdentity @relation(fields: [ownerId], references: [ownerId], onDelete: Cascade, onUpdate: Restrict)
+  sessionId String
+  session Session @relation(fields: [sessionId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  publicKey String
+  version Int
+  origin String
+  createdAt DateTime
+  expiresAt DateTime
+  @@index([sessionId])
+  @@map("native_mls_recovery_reset_challenge")
 }

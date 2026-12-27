@@ -14,6 +14,7 @@ import { nativeMlsProductionGroupCapability } from "./native-mls-production-grou
 import { nativeMlsProductionDmCapability } from "./native-mls-production-lifecycle";
 import { currentFileGrantTag } from "./native-mls-production-files";
 import { bindNativeMlsV3Media } from "./native-mls-media-binding";
+import { requireNativeAccountRecoveryForWrite } from "./native-account-recovery-gate";
 import { verifyNativeMlsBinding, nativeMlsDeviceRecord, requireNativeMls as require,
   NativeMlsFault as Fault, nativeMlsAdmissionTransaction, type NativeMlsTx as Tx, type NativeMlsActor as Actor,
   type NativeMlsOptions as Options, type NativeMlsDeviceRecord as Device } from "./native-mls-dm";
@@ -627,6 +628,10 @@ export function registerNativeMlsDmV3Pilot(app:FastifyInstance,{db,origin,sessio
         }
         const s=await lockNativeMlsV3Scope(tx,actor,input.deviceId,input.conversationId,origin,wide16Enabled,ordinaryDmAdmission&&!groupAdmission,asyncSetupAvailable);
         if(ordinaryDmAdmission)require(normalConverted===Boolean(s.cutover)&&normalConverted===s.plaintextWritesClosed&&(groupAdmission?s.owners.length>=2&&s.owners.length<=4:s.owners.length===2),404,"not_found");
+        // Re-evaluate the durable policy on both nonce issuance and use.
+        // A pre-policy proof must not authorize any post-policy mutation.
+        if(productionDmLifecycle&&input.action!=="status"&&input.action!=="read")
+          await requireNativeAccountRecoveryForWrite(tx,actor.userId);
         await tx.nativeMlsV3Challenge.deleteMany({where:{deviceId:input.deviceId,expiresAt:{lte:s.now}}});
         if(route==="challenge"){
           require(await tx.nativeMlsV3Challenge.count({where:{deviceId:input.deviceId}})<8,429,"rate_limited");

@@ -9,6 +9,7 @@ import { nativeDevicePath, nativeProductionDmEnabled } from "@/lib/e2ee/native-d
 import { readProductionAdmission } from "@/lib/e2ee/native-production-admission";
 import { useI18n } from "@/lib/i18n";
 import { nativeDmAccountCopy } from "@/lib/i18n/native-dm-account";
+import { nativeAccountKeyCopy } from "@/lib/i18n/native-account-key";
 import { privateSetupCopy } from "@/lib/i18n/private-messaging-setup";
 import { cachedViewer, subscribeViewer } from "@/lib/viewer-cache";
 import { trpcClient } from "@/utils/trpc";
@@ -37,7 +38,10 @@ function Setup({ownerId,placement,optional,onOpenSettings,onOpenDevice,disabled}
       const state=await trpcClient.chat.nativeEncryptionPolicyStatus.query(undefined,{signal});
       if(state.setupOwnerId!==ownerId || typeof state.privateMessagingRequired!=="boolean" ||
           typeof state.registeredPrivateDevice!=="boolean") throw new Error("PRIVATE_SETUP_POLICY_UNCONFIRMED");
-      return {required:state.privateMessagingRequired,registeredDevice:state.registeredPrivateDevice};
+      const portableKey=state.accountRecoveryRequired === true;
+      if (portableKey && typeof state.accountRecoveryConfigured !== "boolean") throw Error("PRIVATE_SETUP_POLICY_UNCONFIRMED");
+      return {required:state.privateMessagingRequired, registeredDevice:state.registeredPrivateDevice,
+        portableKey, needsAccountKey:portableKey && !state.accountRecoveryConfigured};
     },
     staleTime:15_000,gcTime:60_000,retry:false,refetchOnWindowFocus:true,
   });
@@ -64,11 +68,11 @@ function Setup({ownerId,placement,optional,onOpenSettings,onOpenDevice,disabled}
     return placement==="settings"?<p role="status" className="text-sm text-muted-foreground">{t("common.loading")}</p>:null;
   }
   if(!required)return optional??null;
-  if(placement==="settings")return <NativeProductionAdmissionPanel ownerId={ownerId} required registeredDevice={policy.data.registeredDevice}/>;
+  if(placement==="settings")return <NativeProductionAdmissionPanel ownerId={ownerId} required registeredDevice={policy.data.registeredDevice && !policy.data.needsAccountKey} portableKey={policy.data.portableKey}/>;
   const permission=consent.data;
   const opted=!!permission?.eligible && permission.accountApproved && permission.accountWideDm;
   const canVisitDevice=opted && (permission.acceptingNew || permission.mode==="ready" || permission.mode==="active");
-  const hasDevice=opted && policy.data.registeredDevice;
+  const hasDevice=opted && policy.data.registeredDevice && !policy.data.needsAccountKey;
   // An account-wide registered device may belong to a different browser.
   // Retain a quiet way to check this one, without claiming readiness.
   if(hasDevice && canVisitDevice)return <aside data-private-setup={placement} className="mb-3 flex flex-wrap items-center justify-between gap-x-3 rounded-xl border border-border bg-card px-3 text-sm">
@@ -80,6 +84,7 @@ function Setup({ownerId,placement,optional,onOpenSettings,onOpenDevice,disabled}
     <header className="min-w-0 space-y-1">
       <h2 id={heading} className="flex items-center gap-2 text-base font-semibold leading-tight"><LockKeyhole className="size-5 shrink-0 text-primary-text" aria-hidden="true"/>{labels.title}</h2>
       <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{labels.why}</p>
+      {policy.data.needsAccountKey && policy.data.registeredDevice && <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{nativeAccountKeyCopy(language).originalBrowser}</p>}
     </header>
     {canVisitDevice&&onOpenDevice?<Button type="button" className="min-h-11 max-w-full whitespace-normal" disabled={disabled} onClick={onOpenDevice}>{account.setup}</Button>:
       canVisitDevice?<a href={nativeDevicePath} className={linkClass}>{account.setup}<ArrowRight className="size-4 rtl:rotate-180" aria-hidden="true"/></a>:

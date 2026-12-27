@@ -51,7 +51,8 @@ import {
   type NativeGroupCapacityTier,
   groupGenerationLedgerKey,
 } from "./native-group-generation";
-import { verifiedRosterDeviceIds, verifyRosterFingerprints } from "./native-peer-verification";
+import { noRosterPins } from "./native-peer-pin-history";
+import { verifyRosterFingerprints } from "./native-peer-verification";
 import { CutoverLedger, type CutoverPayload } from "./native-cutover-ledger";
 import {
   canonicalPolicyTime,
@@ -243,11 +244,13 @@ export type NativeGroupAction = (
       selectedDeviceIds: string[];
       capacityTier?: NativeGroupCapacityTier;
       fingerprints: Record<string, string>;
+      firstUseDeviceIds?: string[];
       expectedHead: GenerationHead | null;
     }
   | {
       kind: "consent";
       fingerprints: Record<string, string>;
+      firstUseDeviceIds?: string[];
       expectedHead: GenerationHead | null;
     }
   | {
@@ -285,6 +288,11 @@ export type NativeGroupSnapshot = {
   restartCandidates: Array<{ record: DeviceRecord; fingerprint: string }>;
   /** IDs proved by this browser’s exact local identity pins, never the relay. */
   pinnedDeviceIds: string[];
+  trustedDeviceIds?: string[];
+  firstUseDeviceIds?: string[];
+  changedDeviceIds?: string[];
+  tofuEnabled?: boolean;
+  tofuDeviceIds?: string[];
   restartAvailable: boolean;
   restartAllowed: boolean;
   transitionPending: boolean;
@@ -332,6 +340,8 @@ async function callApi(path: string, body: object) {
       throw Error("NATIVE_CUTOVER_STEP_UP_REQUIRED");
     if (result.status === 409 && problem?.error === "cutover_approval_expired")
       throw Error("NATIVE_CUTOVER_APPROVAL_EXPIRED");
+    if (result.status === 409 && problem?.error === "recovery_required")
+      throw Error("NATIVE_ACCOUNT_RECOVERY_REQUIRED");
     if (result.status === 409 && problem?.error === "native_policy_pending") {
       // The authenticated V3 route denies pre-marker work. Persist the
       // account/thread closure high-water even before a Wire engine opens.
@@ -694,8 +704,9 @@ async function pinRoster(
   device: DeviceHandle,
   peers: DeviceRecord[],
   fingerprints: Record<string, string>,
+  firstUseDeviceIds?: string[],
 ) {
-  await verifyRosterFingerprints(device, peers, fingerprints, peerFingerprint, nativeProductionDmEnabled());
+  await verifyRosterFingerprints(device, peers, fingerprints, peerFingerprint, nativeProductionDmEnabled(), firstUseDeviceIds);
 }
 async function checkPairHash(value: GroupStatus, scope: Scope) {
   const rows = ordered(value.roster).map((record) =>
@@ -1348,8 +1359,8 @@ export async function nativeGroup(
                 fingerprint: await peerFingerprint(record),
               })),
           );
-          const pinnedDeviceIds = nativeProductionDmEnabled()
-            ? await verifiedRosterDeviceIds(device, [...peers, ...restartCandidates].map(item => item.record)) : [];
+          const pinSummary = nativeProductionDmEnabled()
+            ? await device.inspectRosterPins([...peers, ...restartCandidates].map(item => item.record)) : noRosterPins();
           const fingerprint = await peerFingerprint(device.identity);
           localApi();
           return {
@@ -1358,7 +1369,7 @@ export async function nativeGroup(
             status: value,
             peers,
             restartCandidates,
-            pinnedDeviceIds,
+            ...pinSummary,
             restartAvailable: true,
             restartAllowed: Boolean(
               !ledger.blocked &&
@@ -1404,6 +1415,9 @@ export async function nativeGroup(
           );
           insist(records.length === pending.selectedDeviceIds.length);
           validateRoster(value, records, device.identity, pending.capacityTier);
+          // Saved intents contain device IDs, not key bytes. Revalidate exact
+          // local pins for the current directory material before replay.
+          await Promise.all(records.filter(record => record.deviceId !== localDeviceId).map(record => device.assertPinned(record)));
           try {
             value = await parseStatus(
               await operation(device, conversationId, "request", pending),
@@ -1420,6 +1434,7 @@ export async function nativeGroup(
             );
             return snapshot();
           } catch (error) {
+            if (error instanceof Error && error.message === "NATIVE_ACCOUNT_RECOVERY_REQUIRED") throw error;
             requestNeedsStepUp = error instanceof Error && error.message === "NATIVE_CUTOVER_STEP_UP_REQUIRED";
             return snapshot(false, [], false, true);
           }
@@ -1455,6 +1470,7 @@ export async function nativeGroup(
               (r) => r.deviceId !== device.identity.deviceId,
             ),
             action.fingerprints,
+            action.firstUseDeviceIds,
           );
           const pending = await ledger.begin(
             selected,
@@ -1479,6 +1495,7 @@ export async function nativeGroup(
               "NATIVE_GENERATION_REQUEST_NOT_ACKNOWLEDGED",
             );
           } catch (error) {
+            if (error instanceof Error && error.message === "NATIVE_ACCOUNT_RECOVERY_REQUIRED") throw error;
             requestNeedsStepUp = error instanceof Error && error.message === "NATIVE_CUTOVER_STEP_UP_REQUIRED";
             return snapshot(false, [], false, true);
           }
@@ -1509,7 +1526,7 @@ export async function nativeGroup(
           await checkPairHash(value, scope);
           if (action.kind === "consent") {
             insist(value.state === "pending");
-            await pinRoster(device, peers, action.fingerprints);
+            await pinRoster(device, peers, action.fingerprints, action.firstUseDeviceIds);
             await operation(
               device,
               conversationId,
@@ -1780,6 +1797,7 @@ export async function nativeGroup(
                   pending,
                 );
               } catch (error) {
+                if (error instanceof Error && error.message === "NATIVE_ACCOUNT_RECOVERY_REQUIRED") throw error;
                 if (
                   error instanceof Error &&
                   error.message === "NATIVE_CUTOVER_STEP_UP_REQUIRED"
@@ -1987,6 +2005,7 @@ export async function nativeGroup(
           insist(!contentAction, "ENCRYPTED_DM_NOT_ACTIVE");
           return snapshot(true);
         } catch (error) {
+          if (error instanceof Error && error.message === "NATIVE_ACCOUNT_RECOVERY_REQUIRED") throw error;
           if (
             action.kind !== "refresh" &&
             action.kind !== "enroll" &&

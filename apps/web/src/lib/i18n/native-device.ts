@@ -13,7 +13,7 @@ const labels = {
     "Revoke device",
     "Revoking closes this device's encrypted conversations. It cannot be reactivated. Copies already held by participants are not erased.",
     "Forget local keys",
-    "Forget this browser's retired device keys and peer pins. Old encrypted history will be unavailable here. This does not securely erase copies. Set up a new device separately.",
+    "Forget this browser's retired device keys. Saved contact fingerprints are kept. Old encrypted history will be unavailable here. This does not securely erase copies. Set up a new device separately.",
     "No devices registered.",
   ],
   "pl": [
@@ -28,7 +28,7 @@ const labels = {
     "Odbierz dostęp urządzeniu",
     "Odebranie dostępu zamyka szyfrowane rozmowy tego urządzenia. Nie będzie można go ponownie aktywować. Kopie posiadane przez uczestników nie zostaną usunięte.",
     "Zapomnij lokalne klucze",
-    "Zapomnij klucze wycofanego urządzenia w tej przeglądarce i zapisane odciski rozmówców. Stara szyfrowana historia będzie tutaj niedostępna. Nie oznacza to bezpiecznego usunięcia kopii. Skonfiguruj nowe urządzenie osobno.",
+    "Zapomnij klucze wycofanego urządzenia w tej przeglądarce. Zapisane odciski rozmówców zostaną zachowane. Stara szyfrowana historia będzie tutaj niedostępna. Nie oznacza to bezpiecznego usunięcia kopii. Skonfiguruj nowe urządzenie osobno.",
     "Nie zarejestrowano urządzeń.",
   ],
   "de": [
@@ -43,7 +43,7 @@ const labels = {
     "Gerät widerrufen",
     "Der Widerruf schließt die verschlüsselten Unterhaltungen dieses Geräts. Es kann nicht reaktiviert werden. Bereits vorhandene Kopien der Teilnehmer werden nicht gelöscht.",
     "Lokale Schlüssel vergessen",
-    "Entferne die Schlüssel des widerrufenen Geräts und gespeicherte Kontaktfingerabdrücke aus diesem Browser. Der alte verschlüsselte Verlauf ist hier nicht mehr verfügbar. Kopien werden dadurch nicht sicher gelöscht. Richte ein neues Gerät separat ein.",
+    "Entferne die Schlüssel des widerrufenen Geräts aus diesem Browser. Gespeicherte Kontaktfingerabdrücke bleiben erhalten. Der alte verschlüsselte Verlauf ist hier nicht mehr verfügbar. Kopien werden dadurch nicht sicher gelöscht. Richte ein neues Gerät separat ein.",
     "Keine Geräte registriert.",
   ],
   "es": [
@@ -58,7 +58,7 @@ const labels = {
     "Revocar dispositivo",
     "La revocación cierra las conversaciones cifradas de este dispositivo. No se puede reactivar. No se borran las copias que ya tienen los participantes.",
     "Olvidar claves locales",
-    "Olvida las claves del dispositivo retirado de este navegador y las huellas guardadas de los contactos. El historial cifrado antiguo ya no estará disponible aquí. Esto no borra las copias de forma segura. Configura otro dispositivo por separado.",
+    "Olvida las claves del dispositivo retirado de este navegador. Se conservan las huellas guardadas de los contactos. El historial cifrado antiguo ya no estará disponible aquí. Esto no borra las copias de forma segura. Configura otro dispositivo por separado.",
     "No hay dispositivos registrados.",
   ],
   "fr": [
@@ -73,7 +73,7 @@ const labels = {
     "Révoquer l’appareil",
     "La révocation ferme les discussions chiffrées de cet appareil. Il ne peut pas être réactivé. Les copies déjà détenues par les participants ne sont pas effacées.",
     "Oublier les clés locales",
-    "Oubliez les clés de l’appareil révoqué et les empreintes des contacts enregistrées dans ce navigateur. L’ancien historique chiffré ne sera plus disponible ici. Cela n’efface pas les copies de manière sécurisée. Configurez un nouvel appareil séparément.",
+    "Oubliez les clés de l’appareil révoqué dans ce navigateur. Les empreintes des contacts enregistrées sont conservées. L’ancien historique chiffré ne sera plus disponible ici. Cela n’efface pas les copies de manière sécurisée. Configurez un nouvel appareil séparément.",
     "Aucun appareil enregistré.",
   ],
   "uk": [
@@ -88,7 +88,7 @@ const labels = {
     "Відкликати доступ пристрою",
     "Відкликання доступу закриває зашифровані розмови цього пристрою. Повторно активувати його не можна. Копії, які вже є в учасників, не видаляються.",
     "Забути локальні ключі",
-    "Забудьте ключі відкликаного пристрою та збережені відбитки контактів у цьому браузері. Стара зашифрована історія тут буде недоступна. Це не забезпечує безпечного стирання копій. Налаштуйте новий пристрій окремо.",
+    "Забудьте ключі відкликаного пристрою в цьому браузері. Збережені відбитки контактів залишаться. Стара зашифрована історія тут буде недоступна. Це не забезпечує безпечного стирання копій. Налаштуйте новий пристрій окремо.",
     "Немає зареєстрованих пристроїв.",
   ],
   "cs": [
@@ -103,7 +103,7 @@ const labels = {
     "Odvolat zařízení",
     "Odvolání uzavře šifrované konverzace tohoto zařízení. Nelze je znovu aktivovat. Kopie, které již účastníci mají, se nesmažou.",
     "Zapomenout místní klíče",
-    "Zapomeňte klíče odvolaného zařízení a uložené otisky kontaktů v tomto prohlížeči. Stará šifrovaná historie zde nebude dostupná. Kopie se tím bezpečně nevymažou. Nastavte nové zařízení samostatně.",
+    "Zapomeňte klíče odvolaného zařízení v tomto prohlížeči. Uložené otisky kontaktů zůstanou zachovány. Stará šifrovaná historie zde nebude dostupná. Kopie se tím bezpečně nevymažou. Nastavte nové zařízení samostatně.",
     "Žádná registrovaná zařízení.",
   ],
   "da": [
@@ -118,7 +118,7 @@ const labels = {
     "Tilbagekald enhed",
     "Tilbagekaldelse lukker denne enheds krypterede samtaler. Enheden kan ikke genaktiveres. Kopier, deltagerne allerede har, slettes ikke.",
     "Glem lokale nøgler",
-    "Glem den tilbagekaldte enheds nøgler og gemte kontaktfingeraftryk i denne browser. Den gamle krypterede historik vil ikke være tilgængelig her. Dette sletter ikke kopier på en sikker måde. Konfigurer en ny enhed separat.",
+    "Glem den tilbagekaldte enheds nøgler i denne browser. Gemte kontaktfingeraftryk bevares. Den gamle krypterede historik vil ikke være tilgængelig her. Dette sletter ikke kopier på en sikker måde. Konfigurer en ny enhed separat.",
     "Ingen enheder registreret.",
   ],
   "el": [
@@ -133,7 +133,7 @@ const labels = {
     "Ανάκληση συσκευής",
     "Η ανάκληση κλείνει τις κρυπτογραφημένες συνομιλίες αυτής της συσκευής. Δεν μπορεί να ενεργοποιηθεί ξανά. Τα αντίγραφα που έχουν ήδη οι συμμετέχοντες δεν διαγράφονται.",
     "Διαγραφή τοπικών κλειδιών",
-    "Ξεχάστε τα κλειδιά της ανακληθείσας συσκευής και τα αποθηκευμένα αποτυπώματα επαφών σε αυτό το πρόγραμμα περιήγησης. Το παλιό κρυπτογραφημένο ιστορικό δεν θα είναι διαθέσιμο εδώ. Αυτό δεν διαγράφει με ασφάλεια τα αντίγραφα. Ρυθμίστε χωριστά μια νέα συσκευή.",
+    "Ξεχάστε τα κλειδιά της ανακληθείσας συσκευής σε αυτό το πρόγραμμα περιήγησης. Τα αποθηκευμένα αποτυπώματα επαφών διατηρούνται. Το παλιό κρυπτογραφημένο ιστορικό δεν θα είναι διαθέσιμο εδώ. Αυτό δεν διαγράφει με ασφάλεια τα αντίγραφα. Ρυθμίστε χωριστά μια νέα συσκευή.",
     "Καμία καταχωρισμένη συσκευή.",
   ],
   "fi": [
@@ -148,7 +148,7 @@ const labels = {
     "Peruuta laitteen käyttöoikeus",
     "Käyttöoikeuden peruminen sulkee tämän laitteen salatut keskustelut. Laitetta ei voi aktivoida uudelleen. Osallistujilla jo olevia kopioita ei poisteta.",
     "Unohda paikalliset avaimet",
-    "Unohda perutun laitteen avaimet ja tallennetut yhteystietojen sormenjäljet tässä selaimessa. Vanha salattu historia ei ole enää täällä käytettävissä. Tämä ei poista kopioita turvallisesti. Määritä uusi laite erikseen.",
+    "Unohda perutun laitteen avaimet tässä selaimessa. Tallennetut yhteystietojen sormenjäljet säilytetään. Vanha salattu historia ei ole enää täällä käytettävissä. Tämä ei poista kopioita turvallisesti. Määritä uusi laite erikseen.",
     "Ei rekisteröityjä laitteita.",
   ],
   "hi": [
@@ -163,7 +163,7 @@ const labels = {
     "डिवाइस का एक्सेस निरस्त करें",
     "एक्सेस निरस्त करने से इस डिवाइस की एन्क्रिप्टेड चैट बंद हो जाएँगी। इसे फिर सक्रिय नहीं किया जा सकता। प्रतिभागियों के पास पहले से मौजूद कॉपियाँ नहीं मिटेंगी।",
     "स्थानीय कुंजियाँ भूलें",
-    "इस ब्राउज़र में निरस्त डिवाइस की कुंजियाँ और संपर्कों के सहेजे गए फ़िंगरप्रिंट भूलें। पुराना एन्क्रिप्टेड इतिहास यहाँ उपलब्ध नहीं होगा। इससे कॉपियाँ सुरक्षित ढंग से नहीं मिटतीं। नया डिवाइस अलग से सेट करें।",
+    "इस ब्राउज़र में निरस्त डिवाइस की कुंजियाँ भूलें। संपर्कों के सहेजे गए फ़िंगरप्रिंट रखे जाएँगे। पुराना एन्क्रिप्टेड इतिहास यहाँ उपलब्ध नहीं होगा। इससे कॉपियाँ सुरक्षित ढंग से नहीं मिटतीं। नया डिवाइस अलग से सेट करें।",
     "कोई डिवाइस पंजीकृत नहीं है।",
   ],
   "hu": [
@@ -178,7 +178,7 @@ const labels = {
     "Eszköz visszavonása",
     "A visszavonás lezárja ezen eszköz titkosított beszélgetéseit. Az eszköz nem aktiválható újra. A résztvevők meglévő másolatai nem törlődnek.",
     "Helyi kulcsok elfelejtése",
-    "Felejtsd el a visszavont eszköz kulcsait és a mentett kapcsolati ujjlenyomatokat ebben a böngészőben. A régi titkosított előzmények itt nem lesznek elérhetők. Ez nem törli biztonságosan a másolatokat. Állíts be külön egy új eszközt.",
+    "Felejtsd el a visszavont eszköz kulcsait ebben a böngészőben. A mentett kapcsolati ujjlenyomatok megmaradnak. A régi titkosított előzmények itt nem lesznek elérhetők. Ez nem törli biztonságosan a másolatokat. Állíts be külön egy új eszközt.",
     "Nincsenek regisztrált eszközök.",
   ],
   "id": [
@@ -193,7 +193,7 @@ const labels = {
     "Cabut akses perangkat",
     "Pencabutan menutup percakapan terenkripsi perangkat ini. Perangkat tidak dapat diaktifkan kembali. Salinan yang sudah dimiliki peserta tidak dihapus.",
     "Lupakan kunci lokal",
-    "Lupakan kunci perangkat yang dicabut dan sidik jari kontak yang tersimpan di browser ini. Riwayat terenkripsi lama tidak akan tersedia di sini. Tindakan ini tidak menghapus salinan secara aman. Siapkan perangkat baru secara terpisah.",
+    "Lupakan kunci perangkat yang dicabut di browser ini. Sidik jari kontak yang tersimpan akan dipertahankan. Riwayat terenkripsi lama tidak akan tersedia di sini. Tindakan ini tidak menghapus salinan secara aman. Siapkan perangkat baru secara terpisah.",
     "Tidak ada perangkat terdaftar.",
   ],
   "it": [
@@ -208,7 +208,7 @@ const labels = {
     "Revoca dispositivo",
     "La revoca chiude le conversazioni crittografate di questo dispositivo. Non può essere riattivato. Le copie già in possesso dei partecipanti non vengono cancellate.",
     "Dimentica le chiavi locali",
-    "Dimentica le chiavi del dispositivo revocato e le impronte dei contatti salvate in questo browser. La vecchia cronologia crittografata non sarà disponibile qui. Ciò non cancella le copie in modo sicuro. Configura separatamente un nuovo dispositivo.",
+    "Dimentica le chiavi del dispositivo revocato in questo browser. Le impronte dei contatti salvate vengono conservate. La vecchia cronologia crittografata non sarà disponibile qui. Ciò non cancella le copie in modo sicuro. Configura separatamente un nuovo dispositivo.",
     "Nessun dispositivo registrato.",
   ],
   "ja": [
@@ -223,7 +223,7 @@ const labels = {
     "端末を失効させる",
     "失効によりこの端末の暗号化された会話が終了します。端末は再有効化できません。参加者がすでに保持しているコピーは消去されません。",
     "ローカル鍵を削除する",
-    "このブラウザーにある失効済み端末の鍵と保存された相手のフィンガープリントを削除します。以前の暗号化履歴はここでは利用できなくなります。コピーを安全に消去するものではありません。新しい端末は別途設定してください。",
+    "このブラウザーにある失効済み端末の鍵を削除します。保存された相手のフィンガープリントは保持されます。以前の暗号化履歴はここでは利用できなくなります。コピーを安全に消去するものではありません。新しい端末は別途設定してください。",
     "登録された端末はありません。",
   ],
   "ko": [
@@ -238,7 +238,7 @@ const labels = {
     "기기 권한 폐기",
     "권한을 폐기하면 이 기기의 암호화 대화가 종료됩니다. 다시 활성화할 수 없습니다. 참가자가 이미 가진 사본은 삭제되지 않습니다.",
     "로컬 키 삭제",
-    "이 브라우저에서 권한이 폐기된 기기의 키와 저장된 상대방 지문을 삭제합니다. 이전 암호화 기록은 여기에서 사용할 수 없습니다. 사본을 안전하게 삭제하는 것은 아닙니다. 새 기기는 별도로 설정하세요.",
+    "이 브라우저에서 권한이 폐기된 기기의 키를 삭제합니다. 저장된 상대방 지문은 유지됩니다. 이전 암호화 기록은 여기에서 사용할 수 없습니다. 사본을 안전하게 삭제하는 것은 아닙니다. 새 기기는 별도로 설정하세요.",
     "등록된 기기가 없습니다.",
   ],
   "nb": [
@@ -253,7 +253,7 @@ const labels = {
     "Tilbakekall enhet",
     "Tilbakekalling stenger denne enhetens krypterte samtaler. Den kan ikke aktiveres på nytt. Kopier deltakerne allerede har, slettes ikke.",
     "Glem lokale nøkler",
-    "Glem nøklene til den tilbakekalte enheten og lagrede kontaktfingeravtrykk i denne nettleseren. Gammel kryptert historikk blir ikke tilgjengelig her. Dette sletter ikke kopier sikkert. Konfigurer en ny enhet separat.",
+    "Glem nøklene til den tilbakekalte enheten i denne nettleseren. Lagrede kontaktfingeravtrykk beholdes. Gammel kryptert historikk blir ikke tilgjengelig her. Dette sletter ikke kopier sikkert. Konfigurer en ny enhet separat.",
     "Ingen enheter registrert.",
   ],
   "nl": [
@@ -268,7 +268,7 @@ const labels = {
     "Apparaat intrekken",
     "Intrekking sluit de versleutelde gesprekken van dit apparaat. Het kan niet opnieuw worden geactiveerd. Kopieën die deelnemers al hebben, worden niet gewist.",
     "Lokale sleutels vergeten",
-    "Vergeet de sleutels van het ingetrokken apparaat en opgeslagen contactvingerafdrukken in deze browser. De oude versleutelde geschiedenis is hier niet meer beschikbaar. Hiermee worden kopieën niet veilig gewist. Stel een nieuw apparaat afzonderlijk in.",
+    "Vergeet de sleutels van het ingetrokken apparaat in deze browser. Opgeslagen contactvingerafdrukken blijven behouden. De oude versleutelde geschiedenis is hier niet meer beschikbaar. Hiermee worden kopieën niet veilig gewist. Stel een nieuw apparaat afzonderlijk in.",
     "Geen apparaten geregistreerd.",
   ],
   "pt-BR": [
@@ -283,7 +283,7 @@ const labels = {
     "Revogar dispositivo",
     "A revogação encerra as conversas criptografadas deste dispositivo. Ele não pode ser reativado. As cópias que os participantes já possuem não são apagadas.",
     "Esquecer chaves locais",
-    "Esqueça as chaves do dispositivo revogado e as impressões digitais de contatos salvas neste navegador. O histórico criptografado antigo não estará disponível aqui. Isso não apaga cópias de forma segura. Configure outro dispositivo separadamente.",
+    "Esqueça as chaves do dispositivo revogado neste navegador. As impressões digitais de contatos salvas serão mantidas. O histórico criptografado antigo não estará disponível aqui. Isso não apaga cópias de forma segura. Configure outro dispositivo separadamente.",
     "Nenhum dispositivo registrado.",
   ],
   "ro": [
@@ -298,7 +298,7 @@ const labels = {
     "Revocă dispozitivul",
     "Revocarea închide conversațiile criptate ale acestui dispozitiv. Nu poate fi reactivat. Copiile deja deținute de participanți nu sunt șterse.",
     "Uită cheile locale",
-    "Uită cheile dispozitivului revocat și amprentele contactelor salvate în acest browser. Istoricul criptat vechi nu va mai fi disponibil aici. Aceasta nu șterge copiile în siguranță. Configurează separat un dispozitiv nou.",
+    "Uită cheile dispozitivului revocat din acest browser. Amprentele contactelor salvate se păstrează. Istoricul criptat vechi nu va mai fi disponibil aici. Aceasta nu șterge copiile în siguranță. Configurează separat un dispozitiv nou.",
     "Niciun dispozitiv înregistrat.",
   ],
   "sv": [
@@ -313,7 +313,7 @@ const labels = {
     "Återkalla enhet",
     "Återkallandet stänger enhetens krypterade konversationer. Den kan inte återaktiveras. Kopior som deltagare redan har raderas inte.",
     "Glöm lokala nycklar",
-    "Glöm den återkallade enhetens nycklar och lagrade kontaktfingeravtryck i den här webbläsaren. Gammal krypterad historik blir inte tillgänglig här. Detta raderar inte kopior på ett säkert sätt. Konfigurera en ny enhet separat.",
+    "Glöm den återkallade enhetens nycklar i den här webbläsaren. Lagrade kontaktfingeravtryck behålls. Gammal krypterad historik blir inte tillgänglig här. Detta raderar inte kopior på ett säkert sätt. Konfigurera en ny enhet separat.",
     "Inga enheter registrerade.",
   ],
   "th": [
@@ -328,7 +328,7 @@ const labels = {
     "เพิกถอนอุปกรณ์",
     "การเพิกถอนจะปิดการสนทนาแบบเข้ารหัสของอุปกรณ์นี้ ไม่สามารถเปิดใช้งานอีกครั้งได้ สำเนาที่ผู้เข้าร่วมมีอยู่แล้วจะไม่ถูกลบ",
     "ลืมคีย์ในเครื่อง",
-    "ลืมคีย์ของอุปกรณ์ที่เพิกถอนและลายนิ้วมือของผู้ติดต่อที่บันทึกในเบราว์เซอร์นี้ ประวัติการเข้ารหัสเดิมจะไม่สามารถใช้ได้ที่นี่ การทำเช่นนี้ไม่ได้ลบสำเนาอย่างปลอดภัย ตั้งค่าอุปกรณ์ใหม่แยกต่างหาก",
+    "ลืมคีย์ของอุปกรณ์ที่เพิกถอนในเบราว์เซอร์นี้ ลายนิ้วมือของผู้ติดต่อที่บันทึกไว้จะยังคงอยู่ ประวัติการเข้ารหัสเดิมจะไม่สามารถใช้ได้ที่นี่ การทำเช่นนี้ไม่ได้ลบสำเนาอย่างปลอดภัย ตั้งค่าอุปกรณ์ใหม่แยกต่างหาก",
     "ไม่มีอุปกรณ์ที่ลงทะเบียน",
   ],
   "tr": [
@@ -343,7 +343,7 @@ const labels = {
     "Cihaz erişimini iptal et",
     "İptal işlemi bu cihazın şifreli sohbetlerini kapatır. Cihaz yeniden etkinleştirilemez. Katılımcıların zaten sahip olduğu kopyalar silinmez.",
     "Yerel anahtarları unut",
-    "Bu tarayıcıda erişimi iptal edilen cihazın anahtarlarını ve kayıtlı kişi parmak izlerini unut. Eski şifreli geçmiş burada kullanılamaz. Bu işlem kopyaları güvenli bir şekilde silmez. Yeni bir cihazı ayrı olarak ayarla.",
+    "Bu tarayıcıda erişimi iptal edilen cihazın anahtarlarını unut. Kayıtlı kişi parmak izleri korunur. Eski şifreli geçmiş burada kullanılamaz. Bu işlem kopyaları güvenli bir şekilde silmez. Yeni bir cihazı ayrı olarak ayarla.",
     "Kayıtlı cihaz yok.",
   ],
   "vi": [
@@ -358,7 +358,7 @@ const labels = {
     "Thu hồi thiết bị",
     "Việc thu hồi sẽ đóng các cuộc trò chuyện được mã hóa của thiết bị này. Không thể kích hoạt lại. Các bản sao mà người tham gia đã có sẽ không bị xóa.",
     "Quên khóa cục bộ",
-    "Quên khóa của thiết bị đã thu hồi và dấu vân tay liên hệ đã lưu trong trình duyệt này. Lịch sử mã hóa cũ sẽ không có tại đây. Thao tác này không xóa bản sao một cách an toàn. Thiết lập thiết bị mới riêng biệt.",
+    "Quên khóa của thiết bị đã thu hồi trong trình duyệt này. Dấu vân tay của các liên hệ đã lưu sẽ được giữ lại. Lịch sử mã hóa cũ sẽ không có tại đây. Thao tác này không xóa bản sao một cách an toàn. Thiết lập thiết bị mới riêng biệt.",
     "Chưa đăng ký thiết bị nào.",
   ],
   "zh-Hans": [
@@ -373,7 +373,7 @@ const labels = {
     "撤销设备",
     "撤销后将关闭此设备的加密会话，设备无法重新激活。参与者已经持有的副本不会被删除。",
     "忘记本地密钥",
-    "忘记此浏览器中已撤销设备的密钥及保存的联系人指纹。旧加密历史记录在此将不可用。此操作不会安全擦除副本。请单独设置新设备。",
+    "忘记此浏览器中已撤销设备的密钥。保存的联系人指纹将保留。旧加密历史记录在此将不可用。此操作不会安全擦除副本。请单独设置新设备。",
     "没有已注册设备。",
   ],
   "zh-Hant": [
@@ -388,7 +388,7 @@ const labels = {
     "撤銷裝置",
     "撤銷後將關閉此裝置的加密對話，裝置無法重新啟用。參與者已持有的副本不會被刪除。",
     "忘記本機金鑰",
-    "忘記此瀏覽器中已撤銷裝置的金鑰及儲存的聯絡人指紋。舊加密記錄在此將無法使用。此操作不會安全清除副本。請另外設定新裝置。",
+    "忘記此瀏覽器中已撤銷裝置的金鑰。儲存的聯絡人指紋將保留。舊加密記錄在此將無法使用。此操作不會安全清除副本。請另外設定新裝置。",
     "沒有已註冊裝置。",
   ],
 } satisfies Record<LanguagePreference, Words>;

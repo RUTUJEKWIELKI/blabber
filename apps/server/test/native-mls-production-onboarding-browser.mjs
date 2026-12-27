@@ -34,6 +34,12 @@ const types={".js":"application/javascript",".css":"text/css",".wasm":"applicati
 let browser,page;
 let contendForSettings=false, observedContendedDenial=false, observedRecoveredAdmission=false;
 let checkExpiredBen=false, persistentDenials=0;
+// The generated synthetic recovery secret may only exist in the downloaded
+// file and test memory. Never print it in assertions, screenshots or logs.
+let contractRecoveryKey;
+const recoveryPosts=[];
+const redactSecrets=value=>String(value).replace(/incommon-recovery-v1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g,"[redacted recovery key]");
+
 try{
   assert.equal(await db.user.count(),0,"Use a fresh disposable database");assert.equal(await db.conversation.count(),0);
   const csp=JSON.parse(await readFile(join(root,"vercel.json"))).headers.find(h=>h.source==="/(secure-messages/?)").headers.find(h=>h.key==="Content-Security-Policy").value;
@@ -66,14 +72,19 @@ try{
     if(!process.env.NATIVE_MLS_SCREENSHOT_DIR)return;
     const dest=process.env.NATIVE_MLS_SCREENSHOT_DIR;await mkdir(dest,{recursive:true});
     const section=name.endsWith("account-setup") || name.endsWith("account-onboarding")?p.locator("[data-private-setup]").first():null;
-    await (section??p).screenshot({path:join(dest,name+".png"),animations:"disabled",mask:[p.locator("code, input[readonly]")]});
+    await (section??p).screenshot({path:join(dest,name+".png"),animations:"disabled",mask:[p.locator("code, input, textarea")]});
   }
-  async function open(who,locale,width){
-    const ctx=await browser.newContext({locale,viewport:{width,height:width<500?844:900},colorScheme:width<500?"dark":"light",acceptDownloads:false,serviceWorkers:"block"});
+  async function open(who,locale,width,{downloads=false}={}){
+    const ctx=await browser.newContext({locale,viewport:{width,height:width<500?844:900},colorScheme:width<500?"dark":"light",acceptDownloads:downloads,serviceWorkers:"block"});
     const identity={current:who};
     await ctx.addInitScript(({locale,theme})=>{localStorage.setItem("vite-ui-theme",theme);localStorage.setItem("incommon:theme-redesign-version","2026-12-light-blue-v1");localStorage.setItem("incommon:language",locale);localStorage.setItem("incommon:beta7-tour",JSON.stringify({dismissed:true,completed:true,step:0}));},{locale,theme:width<500?"dark":"light"});
     await ctx.route("**/*",async route=>{
       const req=route.request(),u=new URL(req.url()),p=identity.current;
+      const rawBody=req.postData()??"";
+      if (contractRecoveryKey && (rawBody.includes(contractRecoveryKey) || req.url().includes(contractRecoveryKey))){
+        errors.push("Synthetic recovery private key crossed HTTP boundary");
+        return route.abort();
+      }
       if(u.origin!==origin){outside.push(u.origin);return route.abort();}
       try{
         if(u.pathname==="/api/auth/get-session")return route.fulfill({json:{session:p.session,user:p.user}});
@@ -87,6 +98,10 @@ try{
         }
         if(u.pathname.startsWith("/api/secure-messages/mls/")){
           const h=await req.allHeaders();
+          if (contractRecoveryKey && Object.hasOwn(req.postDataJSON()??{},"recovery")) {
+            const recovery=req.postDataJSON().recovery;
+            recoveryPosts.push({owner:p.user.id,keys:Object.keys(recovery).sort(),publicKey:recovery.publicKey});
+          }
           const send=()=>p.api.inject({method:req.method(),url:u.pathname+u.search,headers:{...h,host:u.host},payload:req.postDataBuffer()??undefined});
           // Real concurrent owner lock. Reading account admission may race the
           // file preference or other account reads and return eligible=false
@@ -127,11 +142,11 @@ try{
         if(req.isNavigationRequest())return route.fulfill({contentType:"text/html",headers:{"cache-control":"no-store",...(u.pathname==="/secure-messages"?{"content-security-policy":csp}:{})},body:await readFile(join(dist,"index.html"))});
         const path=resolve(dist,"."+decodeURIComponent(u.pathname));assert.ok(!relative(dist,path).startsWith(".."));
         return route.fulfill({contentType:types[extname(path)]??"application/octet-stream",body:await readFile(path)});
-      }catch(e){if(e.code==="ENOENT")return route.fulfill({status:404,body:"not found"});errors.push(String(e).slice(0,200));return route.abort();}
+      }catch(e){if(e.code==="ENOENT")return route.fulfill({status:404,body:"not found"});errors.push(redactSecrets(e).slice(0,200));return route.abort();}
     });
     const tab=await ctx.newPage();tab.setDefaultTimeout(15000);return {ctx,tab,identity};
   }
-  const desktop=await open(alice,"en",1440);page=desktop.tab;
+  const desktop=await open(alice,"en",1440,{downloads:true});page=desktop.tab;
   await page.goto(origin+"/onboarding");
   for(let i=0;i<3;i++)await page.getByRole("button",{name:"Skip this step",exact:true}).click();
   await page.locator('[data-private-setup="onboarding"]').waitFor();await snap(page,"en-new-account-onboarding");
@@ -161,6 +176,73 @@ try{
   await page.getByText("Browser key checked",{exact:true}).waitFor();await snap(page,"en-device-checked");assert.equal(await db.nativeMlsDevice.count({where:{ownerId:alice.user.id,revokedAt:null}}),1);
   await page.goto(origin+"/messages");await inbox.locator('a[href^="/secure-messages"]').waitFor();await page.goto(origin+"/home");
   await page.locator('aside[data-private-setup="home"] a[href^="/secure-messages"]').waitFor();
+  const legacy=await db.nativeMlsDevice.findFirstOrThrow({where:{ownerId:alice.user.id,revokedAt:null}});
+  // Test the production policy transition on an already enrolled browser.
+  // Merely visiting/creating a file must not grant a recovery root or clone
+  // the existing private MLS identity.
+  await db.$executeRaw`UPDATE native_mls_account_recovery_policy SET enabled=true WHERE id='account-recovery-v1'`;
+  await page.goto(origin+"/messages");
+  await inbox.locator("a[href^='/secure-messages']").waitFor();
+  await page.goto(origin+devicePath);
+  const generate=page.getByRole("button",{name:"Create recovery key",exact:true});
+  await generate.waitFor();
+  await generate.click();
+  const saveButton=page.locator("section[aria-labelledby=device-key-step]").getByRole("button",{name:"Save",exact:true});
+  await saveButton.waitFor();
+  assert.equal(await saveButton.isEnabled(),false,"generation never registers the account key");
+  const saved=page.getByRole("checkbox",{name:"I saved the key",exact:true});
+  const trust=page.getByRole("checkbox",{name:"Use first-contact trust",exact:true});
+  assert.equal(await saved.isEnabled(),false,"download required");
+  assert.equal(await db.$queryRaw`SELECT count(*)::int AS count FROM native_mls_account_recovery WHERE "ownerId"=${alice.user.id}`.then(rows=>rows[0].count),0);
+  const emitted=page.waitForEvent("download");
+  await page.getByRole("button",{name:"Download recovery key",exact:true}).click();
+  const backup=await emitted,backupFile=join(dir,"disposable-account-key.txt");
+  await backup.saveAs(backupFile);
+  const raw=(await readFile(backupFile,"utf8")).trim();
+  assert.ok(/^incommon-recovery-v1\.[A-Za-z0-9_-]{87}\.[A-Za-z0-9_-]+$/.test(raw),"invalid downloaded recovery format");
+  const [,publicKey,secret]=raw.split(".");contractRecoveryKey=secret;
+  await saved.check();
+  assert.equal(await saveButton.isEnabled(),false,"first-contact trust is disclosed separately");
+  await trust.check();await saveButton.click();
+  await page.getByText("Browser key checked",{exact:true}).waitFor();
+  assert.equal(await page.getByRole("button",{name:"Create recovery key",exact:true}).count(),0);
+  assert.equal(await db.nativeMlsDevice.count({where:{ownerId:alice.user.id,revokedAt:null}}),1,"root registration must keep the original device");
+  assert.ok((await db.$queryRaw`SELECT "publicKey" FROM native_mls_account_recovery WHERE "ownerId"=${alice.user.id} AND "retiredAt" IS NULL`)[0].publicKey===publicKey,"backend stores the matching public key");
+  assert.equal((await db.nativeMlsDevice.findUniqueOrThrow({where:{id:legacy.id}})).claimedMlsPublicKey,legacy.claimedMlsPublicKey);
+  await checkLayout(page);await snap(page,"en-account-key-migrated");
+  // A genuinely separate browser profile must consume this same file,
+  // rather than inheriting IndexedDB, OPFS, cookies or ratchet state.
+  const second=await open(alice,"en",390);page=second.tab;
+  await page.goto(origin+devicePath);
+  await page.locator("button[aria-describedby=secure-browser-prepare-explanation]").click();
+  const add=page.getByRole("button",{name:"Connect as a new device",exact:true});
+  await add.waitFor();assert.equal(await add.isEnabled(),false);
+  assert.equal(await page.getByRole("button",{name:"Create recovery key",exact:true}).count(),0,"configured accounts import a key");
+  const paste=page.getByLabel("Paste recovery key",{exact:true});
+  await paste.fill("unsupported-test-key");await page.getByRole("checkbox",{name:"Use first-contact trust",exact:true}).check();
+  await add.click();await page.getByText("The key does not match. Check it and try again.",{exact:true}).waitFor();
+  assert.equal(await db.nativeMlsDevice.count({where:{ownerId:alice.user.id,revokedAt:null}}),1,"malformed file never enrolls");
+  await page.locator("input[type=file]").setInputFiles(backupFile);
+  const secondTrust=page.getByRole("checkbox",{name:"Use first-contact trust",exact:true});
+  if(!(await secondTrust.isChecked()))await secondTrust.check();
+  await add.click();
+  await page.getByText("Browser key checked",{exact:true}).waitFor();
+  assert.equal(await page.getByLabel("Paste recovery key",{exact:true}).count(),0,"import form closes after proof");
+  const leaves=await db.nativeMlsDevice.findMany({where:{ownerId:alice.user.id,revokedAt:null}});
+  assert.equal(leaves.length,2);
+  assert.equal(new Set(leaves.map(x=>x.id)).size,2);assert.equal(new Set(leaves.map(x=>x.bindingPublicKey)).size,2);assert.equal(new Set(leaves.map(x=>x.claimedMlsPublicKey)).size,2);
+  assert.equal(recoveryPosts.length,2,"both browser proofs must be bound to the same portable public root");
+  assert.ok(recoveryPosts.every(x=>x.owner===alice.user.id&&x.publicKey===publicKey&&JSON.stringify(x.keys)===JSON.stringify(["bindingProof","proof","publicKey"])));
+  await checkLayout(page);await snap(page,"en-account-key-imported");
+  // Do not switch to a different owner while the file remains loaded in this
+  // tab. Re-check the persistent local identity on a fresh document without
+  // re-importing the account file; the root never becomes a message key.
+  await page.reload();await page.getByRole("button",{name:"Check device and refresh",exact:true}).waitFor();
+  await page.getByRole("button",{name:"Check device and refresh",exact:true}).click();
+  await page.getByText("Browser key checked",{exact:true}).waitFor();
+  assert.equal(recoveryPosts.length,2);
+  await second.ctx.close();
+  page=desktop.tab;
   desktop.identity.current=ben;await page.goto(origin+"/messages");await inbox.locator('a[href^="/settings"]').waitFor();
   assert.equal(await db.nativeMlsDevice.count({where:{ownerId:ben.user.id,revokedAt:null}}),0);
   const mobile=await open(ben,"pl",320);page=mobile.tab;
@@ -185,9 +267,9 @@ try{
   assert.equal(await mobSet.getByRole("button",{name:"Włącz dla prywatnych rozmów",exact:true}).count(),0);
   assert.equal(await db.nativeMlsDevice.count({where:{ownerId:ben.user.id}}),0);
   assert.deepEqual(outside,[]);assert.deepEqual(errors,[]);
-  console.log("PASS: built SPA, required inbox → account consent → clean secure document → real browser key → checked account; owner switch and 320px Polish device/settings; real owner lock recovery and persistent expired-session denial. Real PostgreSQL, fixture session/rate-limit, no hosted traffic.");
+  console.log("PASS: legacy recovery root migration, portable file download/import, independent browser devices, no recovery secret in HTTP, no accidental enrollment; built SPA, required inbox → account consent → clean secure document → real browser key → checked account; owner switch and 320px Polish device/settings; real owner lock recovery and persistent expired-session denial. Real PostgreSQL, fixture session/rate-limit, no hosted traffic.");
 }catch(e){
-  if(page)console.error("Setup state at failure:",(await page.locator("[data-private-setup]").allInnerTexts().catch(()=>[])).join(" ").slice(0,2000));
-  if(page)console.error("Page at failure:",page.url().split("?")[0],(await page.locator("body").innerText().catch(()=>"")).slice(0,2800));
+  if(page)console.error("Setup state at failure:",redactSecrets((await page.locator("[data-private-setup]").allInnerTexts().catch(()=>[])).join(" ")).slice(0,2000));
+  if(page)console.error("Page at failure:",page.url().split("?")[0],redactSecrets(await page.locator("body").innerText().catch(()=>"")).slice(0,2800));
   if(errors.length)console.error(errors);throw e;
 }finally{await browser?.close();await Promise.all(apps.map(x=>x.close()));await db.$disconnect();await rm(dir,{recursive:true,force:true});}

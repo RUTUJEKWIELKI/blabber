@@ -1,4 +1,5 @@
 import { nativeMlsProductionRequestHost } from "./native-mls-production";
+import { requireNativeAccountRecoveryForWrite } from "./native-account-recovery-gate";
 import { nativeMlsProductionDmCapability } from "./native-mls-production-lifecycle";
 import { nativeMlsProductionGroupCapability } from "./native-mls-production-group-lifecycle";
 import { currentFileGrantTag, prepareProductionFileBudget, sweepExpiredProductionFileSlots, registerNativeMlsFilePreference } from "./native-mls-production-files";
@@ -79,6 +80,9 @@ async function lockMedia(tx:Tx,actor:Actor,input:Issue,origin:string,protocol:Pr
   }
   const locked=await lockNativeMlsV3Scope(tx,actor,input.deviceId,input.conversationId,origin,wide16Enabled,dm,dm);
   if(production)require(locked.cutover&&locked.plaintextWritesClosed&&!locked.nativeRequired&&!locked.nativeRequiredLegacy,404,"not_found");
+  // The same scope is reacquired for challenge, signed proof consumption,
+  // and upload finalization after storage I/O. Reads stay available.
+  if(production&&input.action!=="mediaRead")await requireNativeAccountRecoveryForWrite(tx,actor.userId);
   const fileGrantTag=production?await currentFileGrantTag(tx,locked.owners):null;
   require(!production||fileGrantTag,409,"media_consent_required");
   await requireCurrentNativeMlsV3Media(tx,locked,wanted);

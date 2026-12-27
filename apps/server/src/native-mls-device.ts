@@ -27,10 +27,16 @@ const challengeBody = z.discriminatedUnion("operation", [
   z.strictObject({ ...base, operation: z.literal("enroll"), bindingPublicKey: p256 }),
   z.strictObject({ ...base, operation: z.literal("check"), deviceId }),
 ]);
-const completeBody = z.strictObject({ ...base, challengeId: base64url(32), signature: base64url(64), mlsPublicKey: claimedEd25519.optional() });
+const recoveryBody = z.strictObject({ publicKey: p256, proof: base64url(64), bindingProof: base64url(64) });
+const completeBody = z.strictObject({ ...base, challengeId: base64url(32), signature: base64url(64),
+  mlsPublicKey: claimedEd25519.optional(), recovery: recoveryBody.optional() });
 const listBody = z.strictObject(base);
 const revokeBody = z.strictObject({ ...base, deviceId });
-const actionBodies = { challenge: challengeBody, complete: completeBody, list: listBody, revoke: revokeBody };
+const resetIntent = "start-fresh-without-history-v1";
+const resetChallengeBody = z.strictObject({ ...base, publicKey: p256, confirmation: z.literal(resetIntent) });
+const resetCompleteBody = z.strictObject({ ...base, challengeId: base64url(32), proof: base64url(64), confirmation: z.literal(resetIntent) });
+const actionBodies = { challenge: challengeBody, complete: completeBody, list: listBody, revoke: revokeBody,
+  "recovery-status": listBody, "recovery-reset-challenge": resetChallengeBody, "recovery-reset-complete": resetCompleteBody };
 
 class Fault extends Error {
   constructor(readonly status: number, readonly code: string) { super(code); }
@@ -68,6 +74,43 @@ type Challenge = { ownerId: string; purpose: string; origin: string; id: string;
 export function nativeMlsDeviceTranscript(c: Challenge, accountUuid: string, claimedMlsPublicKey: string): string {
   return JSON.stringify([proofLabel, c.purpose, c.origin, c.ownerId, c.id, c.deviceId, accountUuid,
     c.expiresAt.toISOString(), c.bindingPublicKey, claimedMlsPublicKey]);
+}
+
+/** An independent account signing credential can authorize this single device
+ * operation only. Both signers approve exactly the same fresh, scoped bytes. */
+export function nativeAccountRecoveryTranscript(deviceTranscript: string, publicKey: string): string {
+  return JSON.stringify(["incommon:native-account-recovery:v1", deviceTranscript, publicKey]);
+}
+
+export function nativeAccountRecoveryProofValid(deviceTranscript: string, bindingPublicKey: string,
+  recovery: z.infer<typeof recoveryBody>): boolean {
+  if (bindingPublicKey === recovery.publicKey || !recoveryBody.safeParse(recovery).success) return false;
+  const bytes = Buffer.from(nativeAccountRecoveryTranscript(deviceTranscript, recovery.publicKey), "utf8");
+  const check = (pub: string, sig: string) => verify("sha256", bytes,
+    { key: bindingKey(pub), dsaEncoding: "ieee-p1363" }, Buffer.from(sig, "base64url"));
+  return check(recovery.publicKey, recovery.proof) && check(bindingPublicKey, recovery.bindingProof);
+}
+
+// The caller holds the authoritative owner lock through the operation. Lock
+// the deployment policy as well, so switching it cannot race this enrollment.
+async function accountRecoveryStatus(tx: Tx, owner: string) {
+  const policies = await tx.$queryRaw<{ enabled: boolean }[]>`SELECT enabled FROM public.native_mls_account_recovery_policy
+    WHERE id='account-recovery-v1' FOR SHARE`;
+  if (policies.length !== 1) reject(503, "unavailable");
+  const roots = await tx.$queryRaw<{ publicKey: string }[]>`SELECT "publicKey" FROM public.native_mls_account_recovery WHERE "ownerId"=${owner} AND "retiredAt" IS NULL`;
+  const publicKey = roots[0]?.publicKey ?? null;
+  return { required: policies[0]!.enabled || publicKey !== null, configured: publicKey !== null, publicKey };
+}
+
+type RecoveryResetChallenge = { id: string; ownerId: string; origin: string; expiresAt: Date; version: number; publicKey: string };
+export function nativeAccountRecoveryResetTranscript(c: RecoveryResetChallenge, accountUuid: string): string {
+  return JSON.stringify(["incommon:native-account-recovery-reset:v1", resetIntent, c.origin, c.ownerId,
+    accountUuid, c.id, c.expiresAt.toISOString(), c.version, c.publicKey]);
+}
+
+async function currentRecoveryVersion(tx: Tx, owner: string) {
+  return (await tx.$queryRaw<{version: number}[]>`SELECT version FROM public.native_mls_account_recovery
+    WHERE "ownerId"=${owner} AND "retiredAt" IS NULL`)[0]?.version ?? 0;
 }
 
 /** Serialize candidate operations per account, revalidate the session and current lifecycle state. */
@@ -110,7 +153,9 @@ export function registerNativeMlsDevicePilot(app: FastifyInstance, { db, origin,
     limit: quota, windowMs: 60_000, redis, requireRedis: production,
   });
   const ingress = limit("ip", 120), account = limit("account", 30);
-  for (const action of ["challenge", "complete", "list", "revoke"] as const) {
+  const productionRecovery = productionDmLifecycle && origin === "https://www.incommon.rocks";
+  for (const action of ["challenge", "complete", "list", "revoke", "recovery-status", "recovery-reset-challenge", "recovery-reset-complete"] as const) {
+    if (action.startsWith("recovery-") && !productionRecovery) continue;
     app.post(DEVICE_PREFIX + action, { bodyLimit: 2048 }, async (req, reply) => {
       reply.header("Cache-Control", "private, no-store").header("Referrer-Policy", "no-referrer").header("X-Content-Type-Options", "nosniff");
       try {
@@ -134,9 +179,66 @@ export function registerNativeMlsDevicePilot(app: FastifyInstance, { db, origin,
             !await nativeMlsProductionDeviceAllowed(tx, actor)) reject(404, "not_found");
           const authoritativeSession = await liveAccount(tx, actor);
           const owner = actor.userId;
+          if (action === "recovery-status") return accountRecoveryStatus(tx, owner);
           const [{ now }] = await tx.$queryRaw<[{ now: Date }]>`SELECT (clock_timestamp() AT TIME ZONE 'UTC') AS now`;
           let identity = await tx.nativeMlsIdentity.findUnique({ where: { ownerId: owner } });
           await tx.nativeMlsDeviceChallenge.deleteMany({ where: { ownerId: owner, expiresAt: { lte: now } } });
+          if (action === "recovery-reset-challenge" || action === "recovery-reset-complete") {
+            // Starting over authenticates only the new account root and does
+            // not attest ownership of any prior leaf, key, or conversation.
+            // The accountUuid is a stable namespace, never a peer trust pin.
+            await confirmStepUp(actor, authoritativeSession);
+            if (!identity) reject(409, "recovery_reset_not_needed");
+            const status = await accountRecoveryStatus(tx, owner);
+            const version = await currentRecoveryVersion(tx, owner) + 1;
+            const totalDevices = await tx.nativeMlsDevice.count({ where: { ownerId: owner } });
+            if (!totalDevices && !status.configured) reject(409, "recovery_reset_not_needed");
+            if (version > 128 || totalDevices >= 128) reject(409, "device_limit");
+            if (action === "recovery-reset-challenge") {
+              const input = resetChallengeBody.parse(req.body);
+              bindingKey(input.publicKey);
+              if (await tx.nativeMlsAccountRecovery.findUnique({where:{publicKey:input.publicKey},select:{ownerId:true}}) ||
+                  await tx.nativeMlsDevice.findUnique({where:{bindingPublicKey:input.publicKey},select:{id:true}}))
+                reject(409, "recovery_invalid");
+              await tx.nativeMlsRecoveryResetChallenge.deleteMany({ where: { ownerId: owner } });
+              const c = await tx.nativeMlsRecoveryResetChallenge.create({ data:{
+                id:randomBytes(32).toString("base64url"), ownerId:owner, sessionId:actor.sessionId, origin,
+                createdAt:now, expiresAt:new Date(now.getTime()+expiryMs), version, publicKey:input.publicKey,
+              } });
+              return {challengeId:c.id, expectedOwnerId:owner, accountUuid:identity.accountUuid, origin,
+                expiresAt:c.expiresAt.toISOString(), version, publicKey:c.publicKey, confirmation:resetIntent};
+            }
+            const input = resetCompleteBody.parse(req.body);
+            const c = await tx.nativeMlsRecoveryResetChallenge.findFirst({where:{id:input.challengeId,ownerId:owner,
+              sessionId:actor.sessionId,origin,version,expiresAt:{gt:now}}});
+            if (!c || !verify("sha256", Buffer.from(nativeAccountRecoveryResetTranscript(c,identity.accountUuid),"utf8"),
+                {key:bindingKey(c.publicKey),dsaEncoding:"ieee-p1363"},Buffer.from(input.proof,"base64url")))
+              reject(409, "recovery_invalid");
+            if (await tx.nativeMlsAccountRecovery.findUnique({where:{publicKey:c.publicKey},select:{ownerId:true}}) ||
+                await tx.nativeMlsDevice.findUnique({where:{bindingPublicKey:c.publicKey},select:{id:true}}))
+              reject(409, "recovery_invalid");
+            const consumed = await tx.$executeRaw`DELETE FROM public.native_mls_recovery_reset_challenge
+              WHERE id=${c.id} AND "expiresAt" >(clock_timestamp() AT TIME ZONE 'UTC')`;
+            if (consumed !== 1) reject(409, "recovery_invalid");
+
+            // Existing revocation hooks invalidate all rosters that contain
+            // any old leaf, including groups. No ciphertext/history is
+            // deleted and no server or new root decrypts those old records.
+            const revoked = await tx.nativeMlsDevice.updateMany({where:{ownerId:owner,revokedAt:null},data:{revokedAt:now}});
+            await tx.nativeMlsDeviceChallenge.deleteMany({where:{ownerId:owner}});
+            await tx.nativeMlsOperationChallenge.deleteMany({where:{device:{ownerId:owner}}});
+            await tx.nativeMlsDmV2Challenge.deleteMany({where:{device:{ownerId:owner}}});
+            await tx.nativeMlsV3Challenge.deleteMany({where:{device:{ownerId:owner}}});
+            await tx.nativeMlsMediaChallenge.deleteMany({where:{ownerId:owner}});
+            if (status.configured) {
+              const retired = await tx.$executeRaw`UPDATE public.native_mls_account_recovery SET "retiredAt"=${now}
+                WHERE "ownerId"=${owner} AND "retiredAt" IS NULL AND version=${version-1}`;
+              if (retired!==1) reject(409, "recovery_invalid");
+            }
+            await tx.$executeRaw`INSERT INTO public.native_mls_account_recovery ("ownerId","publicKey",version,"createdAt")
+              VALUES (${owner},${c.publicKey},${version},${now})`;
+            return {reset:true,publicKey:c.publicKey,version,revokedDevices:revoked.count};
+          }
           if (action === "challenge") {
             const input = challengeBody.parse(req.body);
             if (input.operation === "enroll") await confirmStepUp(actor, authoritativeSession);
@@ -184,15 +286,38 @@ export function registerNativeMlsDevicePilot(app: FastifyInstance, { db, origin,
           } });
           if (!c || !identity) reject(409, "binding_invalid");
           const enrolled = c.purpose === "enroll";
-          if (enrolled) await confirmStepUp(actor, authoritativeSession);
+          if (input.recovery && !productionRecovery) reject(400, "invalid_request");
+          if (enrolled || input.recovery) await confirmStepUp(actor, authoritativeSession);
           const device = enrolled ? null :
             await tx.nativeMlsDevice.findFirst({ where: { id: c.deviceId, ownerId: owner, revokedAt: null } });
           if ((!enrolled && (!device || device.bindingPublicKey !== c.bindingPublicKey || input.mlsPublicKey !== undefined)) ||
               (enrolled && input.mlsPublicKey === undefined)) reject(409, "binding_invalid");
           const key = enrolled ? input.mlsPublicKey! : device!.claimedMlsPublicKey;
-          const valid = verify("sha256", Buffer.from(nativeMlsDeviceTranscript(c, identity.accountUuid, key), "utf8"),
+          const transcript = nativeMlsDeviceTranscript(c, identity.accountUuid, key);
+          const valid = verify("sha256", Buffer.from(transcript, "utf8"),
             { key: bindingKey(c.bindingPublicKey), dsaEncoding: "ieee-p1363" }, Buffer.from(input.signature, "base64url"));
           if (!valid) reject(409, "binding_invalid");
+          if (productionRecovery && (enrolled || input.recovery)) {
+            const status = await accountRecoveryStatus(tx, owner);
+            const recovery = input.recovery;
+            if (!recovery && status.required) reject(409, "recovery_required");
+            if (recovery) {
+              if ((status.configured && status.publicKey !== recovery.publicKey)
+                  || !nativeAccountRecoveryProofValid(transcript, c.bindingPublicKey, recovery)) reject(409, "recovery_invalid");
+              if (!status.configured) {
+                // A fresh device may bootstrap only an empty account. Otherwise
+                // require proof on the initial device, not one added later by
+                // an ordinary authenticated session. Never silently reset a
+                // revoked or inaccessible initial device.
+                const original = await tx.nativeMlsDevice.findFirst({ where: { ownerId: owner },
+                  orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, revokedAt: true } });
+                if (original && (enrolled || original.revokedAt || original.id !== device?.id))
+                  reject(409, "recovery_original_device_required");
+                await tx.$executeRaw`INSERT INTO public.native_mls_account_recovery ("ownerId","publicKey","createdAt")
+                  VALUES (${owner},${recovery.publicKey},${now})`;
+              }
+            }
+          }
           // Use database-wall-clock expiry at the actual admission point, not at transaction start.
           const consumed = await tx.$executeRaw`DELETE FROM "native_mls_device_challenge"
             WHERE id=${c.id} AND "expiresAt" > (clock_timestamp() AT TIME ZONE 'UTC')`;
@@ -202,6 +327,7 @@ export function registerNativeMlsDevicePilot(app: FastifyInstance, { db, origin,
               await tx.nativeMlsDevice.count({ where: { ownerId: owner } }) >= 128) reject(409, "device_limit");
           const created = await tx.nativeMlsDevice.create({ data: {
             id: c.deviceId, ownerId: owner, bindingPublicKey: c.bindingPublicKey, claimedMlsPublicKey: key, createdAt: now,
+            ...(input.recovery ? { recoveryBinding: input.recovery.publicKey } : {}),
           } });
           return candidate(identity.accountUuid, created);
         }, { maxWait: 3000, timeout: 5000 });
