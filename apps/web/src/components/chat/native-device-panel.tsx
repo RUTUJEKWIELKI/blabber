@@ -25,6 +25,7 @@ import {
   revokeNativeDevice,
   readNativeRecoveryStatus,
   resetNativeAccountRecovery,
+  resumeNativePendingDevice,
   type NativeRecoveryStatus,
   setupOrCheckNativeDevice,
   type RegisteredNativeDevice,
@@ -99,7 +100,7 @@ function DevicePanel({ownerId, recovery, onRecoveryChange}: {ownerId: string; re
       device.id === inventory.local?.deviceId && device.revokedAt === null) ? inventory.local.deviceId : null;
     setProof(previous => previous?.deviceId === activeId ? previous : null);
   }
-  async function run(action: "inspect" | "load" | "enroll" | "check" | "revoke" | "forget", deviceId?: string,
+  async function run(action: "inspect" | "load" | "enroll" | "check" | "resume" | "revoke" | "forget", deviceId?: string,
     credential?: NativeAccountRecoveryCredential, trustProfile?: "tofu-v1") {
     if (working.current) {if (credential) throw Error("NATIVE_DEVICE_OTHER_TAB"); return;}
     interaction.current++;
@@ -110,17 +111,20 @@ function DevicePanel({ownerId, recovery, onRecoveryChange}: {ownerId: string; re
         const value = await inspectNativeLocalDevice(ownerId);
         if (alive.current) setLocal(value);
       } else if (action === "load") await load();
-      else if (action === "enroll" || action === "check") {
-        const checked = trustProfile ? await setupOrCheckNativeDevice(ownerId, action, credential, trustProfile)
+      else if (action === "enroll" || action === "check" || action === "resume") {
+        if (action === "resume" && (!deviceId || local?.state !== "pending" || local.deviceId !== deviceId)) return;
+        const checked = action === "resume" ? await resumeNativePendingDevice(ownerId, deviceId!) : trustProfile ? await setupOrCheckNativeDevice(ownerId, action, credential, trustProfile)
           : await setupOrCheckNativeDevice(ownerId, action);
         if (!alive.current) return;
         // Do not display a newly issued backup as usable on an optimistic local
         // assumption: the authenticated server must report the same public root.
-        if (credential) {
+        if (credential || action === "resume") {
+          // A lost response from first enrollment can also hide a root that
+          // was already committed. Do not offer to create a second root.
           const confirmed = await readNativeRecoveryStatus(ownerId);
           if (!alive.current) return;
           onRecoveryChange?.(confirmed);
-          if (!confirmed.configured || confirmed.publicKey !== credential.publicKey) throw Error("NATIVE_RECOVERY_WRONG_ACCOUNT");
+          if (credential && (!confirmed.configured || confirmed.publicKey !== credential.publicKey)) throw Error("NATIVE_RECOVERY_WRONG_ACCOUNT");
         }
         setLocal({ deviceId: checked.deviceId, state: "ready", ...(trustProfile || (local?.deviceId === checked.deviceId && local.trustProfile) ? {trustProfile: "tofu-v1" as const} : {}) });
         setProof(checked); setDevices(null); setJustReset(false);
@@ -199,6 +203,8 @@ function DevicePanel({ownerId, recovery, onRecoveryChange}: {ownerId: string; re
       <footer className="flex flex-wrap gap-2">
         {local === undefined && failed && <Button type="button" className={control} variant="outline" disabled={busy} onClick={() => void run("inspect")}>{t("common.tryAgain")}</Button>}
         {local === null && !recovery && <Button type="button" className={control} disabled={busy} onClick={() => void run("enroll")}><KeyRound aria-hidden="true" className="size-4 shrink-0"/>{production ? account.setup : dm.setup}</Button>}
+        {production && local?.state === "pending" && current?.revokedAt === null &&
+          <Button type="button" className={control} disabled={busy} onClick={() => void run("resume", local.deviceId)}>{dm.refresh}</Button>}
         {localReady && <Button type="button" variant={checked ? "outline" : "default"} className={control} disabled={busy} onClick={() => void run("check")}>{dm.refresh}</Button>}
       </footer>
       {checked && recovery?.configured && <a href="/messages" className={workspaceAction}><UsersRound className="size-4 shrink-0" aria-hidden="true"/>{t("chat.backToList")}<ArrowRight className="size-4 shrink-0 rtl:rotate-180" aria-hidden="true"/></a>}

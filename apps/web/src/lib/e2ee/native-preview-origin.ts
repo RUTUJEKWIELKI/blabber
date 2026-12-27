@@ -1,3 +1,5 @@
+import { ENCRYPTION_SETTINGS_PATH, SECURE_THREAD_DOCUMENT_PATH } from "./secure-paths";
+
 /** Canonical deployment origin, not an arbitrary HTTPS host or preview alias.
  * The build additionally pins this exact value to Vercel's VERCEL_URL. */
 export function exactNativePreviewOrigin(raw: unknown): string | null {
@@ -17,7 +19,7 @@ export const NATIVE_PRODUCTION_ORIGIN = "https://www.incommon.rocks";
 export const exactNativeProductionOrigin = (raw: unknown): string | null =>
   raw === NATIVE_PRODUCTION_ORIGIN ? NATIVE_PRODUCTION_ORIGIN : null;
 
-export const NATIVE_PREVIEW_DOCUMENT_PATH = "/secure-messages";
+export const NATIVE_PREVIEW_DOCUMENT_PATH = SECURE_THREAD_DOCUMENT_PATH;
 
 /** A History API navigation cannot acquire a new document CSP. Both the
  * actual document request and current route must be on the scoped origin. */
@@ -26,14 +28,16 @@ export function freshNativePreviewDocument(origin: string, pathname: string, ini
 }
 
 export function freshNativeProductionDocument(origin: string, pathname: string, initialDocumentUrl: unknown): boolean {
-  return freshNativeHostedDocument(exactNativeProductionOrigin(origin),pathname,initialDocumentUrl);
+  return freshNativeHostedDocument(exactNativeProductionOrigin(origin),pathname,initialDocumentUrl,true);
 }
 
-function freshNativeHostedDocument(origin: string | null, pathname: string, initialDocumentUrl: unknown): boolean {
-  if (!origin || pathname !== NATIVE_PREVIEW_DOCUMENT_PATH || typeof initialDocumentUrl !== "string") return false;
+function freshNativeHostedDocument(origin: string | null, pathname: string, initialDocumentUrl: unknown, allowAccountSettings = false): boolean {
+  const known = pathname === NATIVE_PREVIEW_DOCUMENT_PATH || (allowAccountSettings && pathname === ENCRYPTION_SETTINGS_PATH);
+  if (!origin || !known || typeof initialDocumentUrl !== "string") return false;
   try {
     const initial = new URL(initialDocumentUrl);
-    return initial.origin === origin && initial.pathname === NATIVE_PREVIEW_DOCUMENT_PATH &&
+    return initial.origin === origin && initial.pathname === pathname &&
+      (pathname !== ENCRYPTION_SETTINGS_PATH || (!initial.search && (!initial.hash || initial.hash === "#native-history-archive"))) &&
       !initial.username && !initial.password && initial.protocol === "https:";
   } catch { return false; }
 }

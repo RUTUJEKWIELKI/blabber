@@ -1,6 +1,10 @@
 import { ArrowLeft, KeyRound, type LucideIcon } from "lucide-react";
 import { NativeOfflineNotice } from "./native-connection-status";
-import type { ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
+
+// The protected Settings document provides its own title, breadcrumbs and
+// landmark for every admission state. Outside it the legacy frame is unchanged.
+export const NativeSettingsSectionTitle = createContext<string | null>(null);
 
 /** Presentation only: safe to render before browser or account admission.
  * Keep navigation as full document links on either side of the crypto boundary. */
@@ -8,6 +12,12 @@ export function NativeWorkspaceFrame({ children, backHref, backLabel, kicker, ti
   children: ReactNode; backHref: string; backLabel: string; kicker: string;
   title: string; description?: string; icon?: LucideIcon;
 }) {
+  const settingsTitle = useContext(NativeSettingsSectionTitle);
+  if (settingsTitle !== null) return <section className="min-w-0 space-y-4">
+    {title !== settingsTitle && <h2 className="text-lg font-semibold">{title}</h2>}
+    <NativeOfflineNotice/>
+    {children}
+  </section>;
   return <main className="e2ee-workspace mx-auto min-h-dvh w-full max-w-4xl space-y-4 px-3 pb-12 text-foreground sm:space-y-5 sm:px-7 md:pt-3 [overflow-wrap:anywhere]">
     <nav className="flex items-center justify-between gap-3 border-b border-border py-2">
       <a href={backHref} className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">

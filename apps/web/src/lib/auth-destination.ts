@@ -1,6 +1,7 @@
 import { hasMessageShareResume, MESSAGE_SHARE_RESUME } from "./message-share";
 import { navPageForPath } from "./navigation";
 import { playReturnPath } from "./play-hub";
+import { ENCRYPTION_SETTINGS_PATH } from "./e2ee/secure-paths";
 import { secureReturnPath } from "./e2ee/continuation-path";
 
 export function isDiscussionPath(path: string): boolean {
@@ -19,6 +20,7 @@ export function getAuthDestination(returnTo?: string): string {
   const path = pathname.replace(/\/$/, "");
   if (hasMessageShareResume(pathname, search)) return MESSAGE_SHARE_RESUME;
   if (isDiscussionPath(path)) return path;
+  if (pathname === ENCRYPTION_SETTINGS_PATH && !search) return ENCRYPTION_SETTINGS_PATH;
   if (path === "/secure-messages") return secureReturnPath(search);
   if (path === "/play") return playReturnPath(search);
   if (/^\/(messages|profile|users|users\/by-username)\/[A-Za-z0-9_-]{1,128}$/.test(path)) {

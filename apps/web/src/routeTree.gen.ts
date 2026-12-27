@@ -62,6 +62,7 @@ import { Route as AuthMessagesIncommonRouteImport } from './routes/_auth/message
 import { Route as AuthPostsPostIdRouteImport } from './routes/_auth/posts.$postId'
 import { Route as AuthProfileIndexRouteImport } from './routes/_auth/profile.index'
 import { Route as AuthProfileProfileIdRouteImport } from './routes/_auth/profile.$profileId'
+import { Route as AuthSettingsEncryptionRouteImport } from './routes/_auth/settings_.encryption'
 import { Route as AuthTagsTagRouteImport } from './routes/_auth/tags.$tag'
 import { Route as AuthUsersUserIdRouteImport } from './routes/_auth/users.$userId'
 import { Route as AuthUsersByUsernameUsernameRouteImport } from './routes/_auth/users.by-username.$username'
@@ -331,6 +332,11 @@ const AuthProfileProfileIdRoute = AuthProfileProfileIdRouteImport.update({
   path: '/profile/$profileId',
   getParentRoute: () => AuthRouteRoute,
 } as any)
+const AuthSettingsEncryptionRoute = AuthSettingsEncryptionRouteImport.update({
+  id: '/settings_/encryption',
+  path: '/settings/encryption',
+  getParentRoute: () => AuthRouteRoute,
+} as any)
 const AuthTagsTagRoute = AuthTagsTagRouteImport.update({
   id: '/tags/$tag',
   path: '/tags/$tag',
@@ -399,6 +405,7 @@ export interface FileRoutesByFullPath {
   '/messages/incommon': typeof AuthMessagesIncommonRoute
   '/posts/$postId': typeof AuthPostsPostIdRoute
   '/profile/$profileId': typeof AuthProfileProfileIdRoute
+  '/settings/encryption': typeof AuthSettingsEncryptionRoute
   '/tags/$tag': typeof AuthTagsTagRoute
   '/users/$userId': typeof AuthUsersUserIdRoute
   '/messages/': typeof AuthMessagesIndexRoute
@@ -456,6 +463,7 @@ export interface FileRoutesByTo {
   '/messages/incommon': typeof AuthMessagesIncommonRoute
   '/posts/$postId': typeof AuthPostsPostIdRoute
   '/profile/$profileId': typeof AuthProfileProfileIdRoute
+  '/settings/encryption': typeof AuthSettingsEncryptionRoute
   '/tags/$tag': typeof AuthTagsTagRoute
   '/users/$userId': typeof AuthUsersUserIdRoute
   '/messages': typeof AuthMessagesIndexRoute
@@ -515,6 +523,7 @@ export interface FileRoutesById {
   '/_auth/messages/incommon': typeof AuthMessagesIncommonRoute
   '/_auth/posts/$postId': typeof AuthPostsPostIdRoute
   '/_auth/profile/$profileId': typeof AuthProfileProfileIdRoute
+  '/_auth/settings_/encryption': typeof AuthSettingsEncryptionRoute
   '/_auth/tags/$tag': typeof AuthTagsTagRoute
   '/_auth/users/$userId': typeof AuthUsersUserIdRoute
   '/_auth/messages/': typeof AuthMessagesIndexRoute
@@ -574,6 +583,7 @@ export interface FileRouteTypes {
     | '/messages/incommon'
     | '/posts/$postId'
     | '/profile/$profileId'
+    | '/settings/encryption'
     | '/tags/$tag'
     | '/users/$userId'
     | '/messages/'
@@ -631,6 +641,7 @@ export interface FileRouteTypes {
     | '/messages/incommon'
     | '/posts/$postId'
     | '/profile/$profileId'
+    | '/settings/encryption'
     | '/tags/$tag'
     | '/users/$userId'
     | '/messages'
@@ -689,6 +700,7 @@ export interface FileRouteTypes {
     | '/_auth/messages/incommon'
     | '/_auth/posts/$postId'
     | '/_auth/profile/$profileId'
+    | '/_auth/settings_/encryption'
     | '/_auth/tags/$tag'
     | '/_auth/users/$userId'
     | '/_auth/messages/'
@@ -1088,6 +1100,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthProfileProfileIdRouteImport
       parentRoute: typeof AuthRouteRoute
     }
+    '/_auth/settings_/encryption': {
+      id: '/_auth/settings_/encryption'
+      path: '/settings/encryption'
+      fullPath: '/settings/encryption'
+      preLoaderRoute: typeof AuthSettingsEncryptionRouteImport
+      parentRoute: typeof AuthRouteRoute
+    }
     '/_auth/tags/$tag': {
       id: '/_auth/tags/$tag'
       path: '/tags/$tag'
@@ -1148,6 +1167,7 @@ interface AuthRouteRouteChildren {
   AuthMessagesIncommonRoute: typeof AuthMessagesIncommonRoute
   AuthPostsPostIdRoute: typeof AuthPostsPostIdRoute
   AuthProfileProfileIdRoute: typeof AuthProfileProfileIdRoute
+  AuthSettingsEncryptionRoute: typeof AuthSettingsEncryptionRoute
   AuthTagsTagRoute: typeof AuthTagsTagRoute
   AuthUsersUserIdRoute: typeof AuthUsersUserIdRoute
   AuthMessagesIndexRoute: typeof AuthMessagesIndexRoute
@@ -1191,6 +1211,7 @@ const AuthRouteRouteChildren: AuthRouteRouteChildren = {
   AuthMessagesIncommonRoute: AuthMessagesIncommonRoute,
   AuthPostsPostIdRoute: AuthPostsPostIdRoute,
   AuthProfileProfileIdRoute: AuthProfileProfileIdRoute,
+  AuthSettingsEncryptionRoute: AuthSettingsEncryptionRoute,
   AuthTagsTagRoute: AuthTagsTagRoute,
   AuthUsersUserIdRoute: AuthUsersUserIdRoute,
   AuthMessagesIndexRoute: AuthMessagesIndexRoute,

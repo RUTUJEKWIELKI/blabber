@@ -1,4 +1,3 @@
-import type {ReactNode} from "react";
 import {QueryClient,QueryClientProvider} from "@tanstack/react-query";
 import {act,render,screen,waitFor} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -11,13 +10,12 @@ import {PrivateMessagingSetup} from "./private-messaging-setup";
 
 const api=vi.hoisted(()=>({policy:vi.fn(),read:vi.fn(),enable:vi.fn(),write:vi.fn(),prepare:vi.fn(),mounted:true}));
 vi.mock("@/utils/trpc",()=>({trpcClient:{chat:{nativeEncryptionPolicyStatus:{query:api.policy}}}}));
-vi.mock("@/lib/e2ee/native-dm-config",async original=>({...await original<typeof import("@/lib/e2ee/native-dm-config")>(),nativeProductionDmEnabled:()=>api.mounted}));
+vi.mock("@/lib/e2ee/native-dm-config",async original=>({...await original<typeof import("@/lib/e2ee/native-dm-config")>(),nativeDevicePath:"/settings/encryption",nativeProductionDmEnabled:()=>api.mounted}));
 vi.mock("@/lib/e2ee/native-production-admission",()=>({readProductionAdmission:api.read,approveProductionDmDefault:api.enable,writeProductionConsent:api.write,prepareProductionConversation:api.prepare,ProductionAdmissionError:class extends Error{}}));
-vi.mock("@tanstack/react-router",()=>({Link:({to,search,hash,children}:{to:string;search:{section:string};hash:string;children:ReactNode})=><a href={to+"?section="+search.section+"#"+hash}>{children}</a>}));
 const policy={setupOwnerId:"owner-a",privateMessagingRequired:true,registeredPrivateDevice:false};
 const plain={eligible:true,mode:"opt-in",accountApproved:false,accountWideDm:false,ownApproved:false,peerApproved:false,acceptingNew:true};
 const opted={...plain,accountApproved:true,accountWideDm:true};
-const settingsPath="/settings?section=account#settings-account-e2ee", devicesPath="/secure-messages?native=true&devices=true";
+const devicesPath="/settings/encryption";
 function mount(placement:"home"|"settings"|"onboarding"|"inbox"="home",viewer="owner-a",onOpenSettings?:()=>void){
  const client=new QueryClient({defaultOptions:{queries:{retry:false}}});setCachedViewer(client,viewer);
  return {client,...render(<QueryClientProvider client={client}><I18nProvider><PrivateMessagingSetup ownerId="owner-a" placement={placement} optional={<p>Optional settings</p>} onOpenSettings={onOpenSettings}/></I18nProvider></QueryClientProvider>)};
@@ -27,7 +25,7 @@ afterEach(()=>localStorage.clear());
 describe("required private messaging setup",()=>{
  it.each(["home","inbox"] as const)("returns to incomplete %s setup based on authenticated state, not dismissals",async placement=>{
   localStorage.setItem("onboarding:done","true");const r=mount(placement);
-  expect(await screen.findByRole("link",{name:"Set up my key"})).toHaveAttribute("href",settingsPath);
+  expect(await screen.findByRole("link",{name:"Set up my key"})).toHaveAttribute("href",devicesPath);
   expect(screen.getByText(privateSetupCopy("en").why)).toBeVisible();
   expect(r.container.querySelector('[data-private-setup="'+placement+'"]')).toBeVisible();
   expect(api.read).toHaveBeenCalledWith("owner-a",undefined,expect.any(AbortSignal));

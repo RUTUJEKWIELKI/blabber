@@ -1,4 +1,5 @@
 import { exactNativeProductionOrigin, freshNativeProductionDocument } from "./native-preview-origin";
+import { securePathClass } from "./secure-paths";
 import { nativeWorkerDocumentUncontrolled } from "./native-worker-document";
 
 // Browser-origin policy, not admission, identity or a cryptographic credential.
@@ -27,13 +28,13 @@ export const ordinaryBrowserPwaAllowed = () => mode() === "ordinary";
 export async function registerOrdinaryNativePwa(requireLock = true): Promise<void> {
   try {
     if (!ordinaryBrowserPwaAllowed() || !navigator.serviceWorker ||
-        location.pathname.startsWith("/secure-messages")) return;
+        securePathClass(location.pathname) !== "ordinary") return;
     if (!navigator.locks) {
       if (!requireLock && ordinaryBrowserPwaAllowed()) await navigator.serviceWorker.register("/sw.js");
       return;
     }
     await navigator.locks.request(LOCK, async () => {
-      if (ordinaryBrowserPwaAllowed() && !location.pathname.startsWith("/secure-messages"))
+      if (ordinaryBrowserPwaAllowed() && securePathClass(location.pathname) === "ordinary")
         await navigator.serviceWorker.register("/sw.js");
     });
   } catch { /* PWA is progressive enhancement; do not fall back without the lock. */ }

@@ -10,7 +10,8 @@ async function fixture(initial: string) {
   const root=createRootRoute({beforeLoad:before});
   const ordinary=createRoute({getParentRoute:()=>root,path:"/home"});
   const secure=createRoute({getParentRoute:()=>root,path:"/secure-messages"});
-  const router=createRouter({routeTree:root.addChildren([ordinary,secure]),history:createMemoryHistory({initialEntries:[initial]}),defaultPreload:"intent"});
+  const keys=createRoute({getParentRoute:()=>root,path:"/settings/encryption"});
+  const router=createRouter({routeTree:root.addChildren([ordinary,secure,keys]),history:createMemoryHistory({initialEntries:[initial]}),defaultPreload:"intent"});
   const navigate=router.navigate.bind(router);
   const reload=vi.fn();
   vi.spyOn(router,"navigate").mockImplementation(options=>{
@@ -28,6 +29,12 @@ describe("actual router hard-document transition",()=>{
     expect(reload).not.toHaveBeenCalled();
     void router.navigate({to:"/secure-messages"});
     await waitFor(()=>expect(reload).toHaveBeenCalledExactlyOnceWith("/secure-messages"));
+  });
+  it("does not enter key settings on preload and hard-navigates even from a secured thread",async()=>{
+    const {router,reload}=await fixture("/secure-messages");
+    await router.preloadRoute({to:"/settings/encryption"});expect(reload).not.toHaveBeenCalled();
+    void router.navigate({to:"/settings/encryption"});
+    await waitFor(()=>expect(reload).toHaveBeenCalledExactlyOnceWith("/settings/encryption"));
   });
   it("reloads before returning to an ordinary route, even after intent preload",async()=>{
     const {router,reload}=await fixture("/secure-messages");

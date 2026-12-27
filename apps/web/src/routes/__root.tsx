@@ -27,6 +27,7 @@ import { I18nProvider, translate, useI18n } from "@/lib/i18n";
 import { applyStoredPreferences, getLanguage } from "@/lib/preferences";
 import { staticTitleKeyForPath } from "@/lib/route-transition";
 import type { trpc } from "@/utils/trpc";
+import { securePathClass } from "@/lib/e2ee/secure-paths";
 import { enforceSecureDocumentBoundary } from "@/lib/e2ee/document-boundary";
 
 
@@ -81,7 +82,7 @@ function RootPendingComponent() {
 }
 
 function RootComponent() {
-  const identityInteraction = useLocation({ select: ({ pathname }) => /^\/identity(?:\/|$)/.test(pathname) });
+  const isolatedInteraction = useLocation({ select: ({ pathname }) => /^\/identity(?:\/|$)/.test(pathname) || securePathClass(pathname) !== "ordinary" });
   // Apply the stored motion preference before the first painted frame.
   useLayoutEffect(() => {
     applyStoredPreferences();
@@ -105,13 +106,13 @@ function RootComponent() {
           <I18nProvider>
             <MaintenanceGate>
               <div className="app-route-frame contents">
-                {!identityInteraction && <AnnouncementBanner />}
-                {!identityInteraction && <CookieNotice />}
+                {!isolatedInteraction && <AnnouncementBanner />}
+                {!isolatedInteraction && <CookieNotice />}
                 <Outlet />
               </div>
               {/* Do not mount global error capture, tours or PWA UI over a signed authorization interaction. */}
-              {!identityInteraction && <Beta7Chrome />}
-              {!identityInteraction && <ExternalLinks />}
+              {!isolatedInteraction && <Beta7Chrome />}
+              {!isolatedInteraction && <ExternalLinks />}
             </MaintenanceGate>
             <AppNotifications />
             <StepUpDialogHost />

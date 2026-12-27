@@ -106,6 +106,15 @@ export async function setupOrCheckNativeDevice(ownerId: string, mode: "enroll" |
     challenge: body => call("challenge", body), complete: body => call("complete", body),
   }, async device => ({ deviceId: device.identity.deviceId, fingerprint: await peerFingerprint(device.identity) }));
 }
+/** Explicit recovery after a lost enrollment response. This uses only the
+ * existing device check API; it never replays the original enrollment. */
+export async function resumeNativePendingDevice(ownerId: string, deviceId: string) {
+  id.parse(deviceId);
+  await verifyRuntime();
+  return withNativeDevice({ ownerId, mode: "check", resumePendingDeviceId: deviceId,
+    challenge: body => call("challenge", body), complete: body => call("complete", body),
+  }, async device => ({ deviceId: device.identity.deviceId, fingerprint: await peerFingerprint(device.identity) }));
+}
 const resetVersion = z.number().int().min(1).max(128);
 const resetChallenge = z.strictObject({
   confirmation: z.literal(NATIVE_RECOVERY_RESET_CONFIRMATION), origin: z.string(), expectedOwnerId: z.string(), accountUuid: z.string().uuid(),

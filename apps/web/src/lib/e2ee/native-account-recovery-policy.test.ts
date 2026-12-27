@@ -10,9 +10,9 @@ vi.mock("@wireapp/core-crypto",()=>({
   DatabaseKey:{create:()=>({uniffiDestroy(){}})},Database:{open:()=>({uniffiDestroy(){}})},
   initWasmModule:async()=>{},CoreCrypto:{new:fx.engine},ClientId:{create:vi.fn()},Uuid:{create:vi.fn()},DeviceId:{fromHexString:vi.fn()},
 }));
-type TestRecord=DeviceRecord & {bindingKey:CryptoKey;wrapKey:CryptoKey;wrapped:ArrayBuffer;iv:Uint8Array<ArrayBuffer>;state:"ready";trustProfile?:string};
+type TestRecord=DeviceRecord & {bindingKey:CryptoKey;wrapKey:CryptoKey;wrapped:ArrayBuffer;iv:Uint8Array<ArrayBuffer>;state:"ready"|"pending";trustProfile?:string};
 let stored:TestRecord;
-let writes=0, completeValid=true;
+let writes=0, completeValid=true,localKeyMatches=true,challengeExpired=false;
 const ownerId="owner", now=()=>new Date(Date.now()+60_000).toISOString();
 beforeEach(async()=>{
   vi.resetAllMocks();vi.stubGlobal("crypto",webcrypto);vi.stubGlobal("isSecureContext",true);wireshim();
@@ -25,7 +25,7 @@ beforeEach(async()=>{
   stored={origin,expectedOwnerId:ownerId,deviceId,accountUuid,bindingKey:keys.privateKey,wrapKey,iv,
     wrapped:await crypto.subtle.encrypt({name:"AES-GCM",iv,additionalData:new TextEncoder().encode(aad)},wrapKey,crypto.getRandomValues(new Uint8Array(32))),
     mlsPublicKey:Buffer.alloc(32,3).toString("base64url"),bindingPublicKey:Buffer.from(await crypto.subtle.exportKey("raw",keys.publicKey)).toString("base64url"),state:"ready"};
-  writes=0;completeValid=true;fx.document.mockReturnValue(true);
+  writes=0;completeValid=true;localKeyMatches=true;challengeExpired=false;fx.document.mockReturnValue(true);
   fx.vault.mockResolvedValue({close(){},transaction:()=>{
     const tx:{oncomplete?:()=>void;objectStore?:()=>unknown}={};
     tx.objectStore=()=>({
@@ -41,11 +41,11 @@ function wireshim(){
     uniffiDestroy(){},
   };
   fx.engine.mockResolvedValue({transaction:(fn:(ctx:unknown)=>unknown)=>fn({mlsInit:vi.fn()}),getCredentials:()=>[local],
-    publicKey:async()=>Buffer.from(stored.mlsPublicKey,"base64url"),uniffiDestroy(){}});
+    publicKey:async()=>localKeyMatches ? Buffer.from(stored.mlsPublicKey,"base64url") : Buffer.alloc(32,9),uniffiDestroy(){}});
 }
-const run=(trustProfile?:"tofu-v1")=>withNativeDevice({
-  mode:"check",ownerId,trustProfile,challenge:async body=>({...body, origin:stored.origin,bindingPublicKey:stored.bindingPublicKey,
-    deviceId:stored.deviceId,accountUuid:stored.accountUuid,expiresAt:now(),challengeId:Buffer.alloc(32,1).toString("base64url")}),
+const run=(trustProfile?:"tofu-v1",resumePendingDeviceId?:string)=>withNativeDevice({
+  mode:"check",ownerId,trustProfile,resumePendingDeviceId,challenge:async body=>({...body, origin:stored.origin,bindingPublicKey:stored.bindingPublicKey,
+    deviceId:stored.deviceId,accountUuid:stored.accountUuid,expiresAt:challengeExpired ? new Date(0).toISOString() : now(),challengeId:Buffer.alloc(32,1).toString("base64url")}),
   complete:async()=>({accountUuid:stored.accountUuid,deviceId:stored.deviceId,mlsPublicKey:stored.mlsPublicKey,bindingAuthenticated:completeValid,credentialState:"candidate"}),
 },async()=>true);
 afterEach(()=>vi.unstubAllGlobals());
@@ -59,5 +59,31 @@ describe("the local first-contact policy belongs to one proven browser",()=>{
     completeValid=false;await expect(run("tofu-v1")).rejects.toThrow("Enrollment not acknowledged");
     expect(writes).toBe(0);fx.document.mockReturnValue(false);
     await expect(run("tofu-v1")).rejects.toThrow();expect(writes).toBe(0);
+  });
+});
+
+describe("finishing an interrupted, already committed browser enrollment",()=>{
+  it("only the manually selected pending device is repaired; no enrollment, recovery root or trust change",async()=>{
+    stored.state="pending"; const original={...stored};
+    await expect(run()).rejects.toThrow("incomplete");
+    await expect(run(undefined,"aaaaaaaaaaaaaaaa")).rejects.toThrow("incomplete");
+    await expect(run("tofu-v1",stored.deviceId)).rejects.toThrow("recovery unavailable");
+    expect(writes).toBe(0);
+    await expect(run(undefined,stored.deviceId)).resolves.toBe(true);
+    expect(writes).toBe(1);expect(stored).toEqual({...original,state:"ready"});expect(stored.trustProfile).toBeUndefined();
+    await expect(run(undefined,stored.deviceId)).rejects.toThrow("incomplete");
+    await expect(run()).resolves.toBe(true);expect(writes).toBe(1);
+  });
+  it("keeps local keys pending if the live check expires or is rejected, the MLS store differs, or the document is not isolated",async()=>{
+    stored.state="pending"; const original={...stored};
+    challengeExpired=true;
+    await expect(run(undefined,stored.deviceId)).rejects.toThrow("Challenge expired");
+    challengeExpired=false;completeValid=false;
+    await expect(run(undefined,stored.deviceId)).rejects.toThrow("Enrollment not acknowledged");
+    completeValid=true;localKeyMatches=false;
+    await expect(run(undefined,stored.deviceId)).rejects.toThrow("Local MLS signing key changed");
+    fx.document.mockReturnValue(false);
+    await expect(run(undefined,stored.deviceId)).rejects.toThrow("Pending device recovery unavailable");
+    expect(stored).toEqual(original);expect(writes).toBe(0);
   });
 });

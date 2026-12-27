@@ -38,6 +38,13 @@ describe("getAuthDestination", () => {
     expect(getAuthDestination("//example.test/secure-messages?conversation=canonical")).toBe("/home");
   });
 
+  it("retains just the exact encryption settings path, never imported credentials or ambiguous aliases", () => {
+    expect(getAuthDestination("/settings/encryption")).toBe("/settings/encryption");
+    expect(getAuthDestination("/settings/encryption#details")).toBe("/settings/encryption");
+    for (const bad of ["/settings/encryption?unexpected=value", "/settings/encryption/", "/settings/encryption/a", "//evil.test/settings/encryption"])
+      expect(getAuthDestination(bad)).toBe("/home");
+  });
+
   it("rejects anything that could leave the origin", () => {
     expect(getAuthDestination(undefined)).toBe("/home");
     expect(getAuthDestination("https://evil.example")).toBe("/home");

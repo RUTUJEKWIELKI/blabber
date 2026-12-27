@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 
 import { authClient } from "@/lib/auth-client";
 import { ClientErrorDeduper } from "@/lib/beta7";
+import { securePathClass } from "@/lib/e2ee/secure-paths";
 import { nativeDmBuild } from "@/lib/e2ee/native-dm-config";
 import { trpcClient } from "@/utils/trpc";
 
@@ -11,7 +12,7 @@ import { BetaTour } from "./tour";
 
 export function isCriticalFlowPath(pathname: string) {
   const path = pathname.replace(/\/$/, "");
-  return ["/login", "/register", "/onboarding", "/forgot-password", "/reset-password", "/identity", "/secure-messages", "/messages"].some(
+  return securePathClass(pathname) !== "ordinary" || ["/login", "/register", "/onboarding", "/forgot-password", "/reset-password", "/identity", "/secure-messages", "/messages"].some(
     prefix => path === prefix || path.startsWith(prefix + "/"),
   );
 }
@@ -21,7 +22,7 @@ export function isCriticalFlowPath(pathname: string) {
  * disable this generic reporter for the whole candidate document. */
 export function shouldCaptureClientErrors(pathname: string, nativeCandidate = nativeDmBuild) {
   const path = pathname.replace(/\/$/, "");
-  return !nativeCandidate && !["/messages", "/secure-messages"].some(prefix => path === prefix || path.startsWith(prefix + "/"));
+  return !nativeCandidate && securePathClass(pathname) === "ordinary" && !["/messages", "/secure-messages"].some(prefix => path === prefix || path.startsWith(prefix + "/"));
 }
 
 /**

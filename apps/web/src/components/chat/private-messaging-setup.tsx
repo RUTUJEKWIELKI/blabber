@@ -2,7 +2,6 @@ import { useAdmissionWait } from "./use-admission-wait";
 import { nativeAdmissionWait } from "@/lib/i18n/native-admission-wait";
 import { Button } from "@blabber/ui/components/button";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import { LockKeyhole, ArrowRight } from "lucide-react";
 import { useId, useSyncExternalStore, type ReactNode } from "react";
 import { nativeDevicePath, nativeProductionDmEnabled } from "@/lib/e2ee/native-dm-config";
@@ -89,6 +88,6 @@ function Setup({ownerId,placement,optional,onOpenSettings,onOpenDevice,disabled}
     {canVisitDevice&&onOpenDevice?<Button type="button" className="min-h-11 max-w-full whitespace-normal" disabled={disabled} onClick={onOpenDevice}>{account.setup}</Button>:
       canVisitDevice?<a href={nativeDevicePath} className={linkClass}>{account.setup}<ArrowRight className="size-4 rtl:rotate-180" aria-hidden="true"/></a>:
       onOpenSettings?<Button type="button" className="min-h-11 max-w-full whitespace-normal" disabled={disabled} onClick={onOpenSettings}>{account.setup}</Button>:
-      <Link to="/settings" search={{section:"account"}} hash="settings-account-e2ee" className={linkClass}>{account.setup}<ArrowRight className="size-4 rtl:rotate-180" aria-hidden="true"/></Link>}
+      <a href={nativeDevicePath} className={linkClass}>{account.setup}<ArrowRight className="size-4 rtl:rotate-180" aria-hidden="true"/></a>}
   </section>;
 }

@@ -1,5 +1,4 @@
 import { nativeAdmissionWait } from "@/lib/i18n/native-admission-wait";
-import type { ReactNode } from "react";
 import { QueryClient,QueryClientProvider } from "@tanstack/react-query";
 import { act,render,screen,waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -13,7 +12,7 @@ import { NativeProductionAdmissionPanel } from "./native-production-admission-pa
 const api=vi.hoisted(()=>({read:vi.fn(),write:vi.fn(),enable:vi.fn(),prepare:vi.fn(),step:vi.fn()}));
 vi.mock("@/lib/e2ee/native-production-admission",()=>({approveProductionDmDefault:api.enable,prepareProductionConversation:api.prepare,readProductionAdmission:api.read,writeProductionConsent:api.write,ProductionAdmissionError:class extends Error{constructor(readonly code:string){super(code);}}}));
 vi.mock("@/lib/step-up",()=>({requestStepUp:api.step}));
-vi.mock("@tanstack/react-router",()=>({Link:({to,search,hash,children}:{to:string;search:{section:string};hash:string;children:ReactNode})=><a href={to+"?section="+search.section+"#"+hash}>{children}</a>}));
+vi.mock("@/lib/e2ee/native-dm-config",async original=>({...await original<typeof import("@/lib/e2ee/native-dm-config")>(),nativeDevicePath:"/settings/encryption"}));
 const plain={eligible:true,mode:"opt-in",accountApproved:false,accountWideDm:false,ownApproved:false,peerApproved:false,acceptingNew:true};
 const opted={...plain,accountApproved:true,accountWideDm:true};
 const ready={...opted,mode:"ready",ownApproved:true,peerApproved:true};
@@ -31,7 +30,7 @@ describe("one account setup and honest DM status",()=>{
  it("takes a legacy user to account settings without a per-room prompt or mutation",async()=>{
    const user=userEvent.setup(),writer=vi.fn();api.read.mockResolvedValue({...plain,accountApproved:true});
    mount("room",writer);
-   expect(await screen.findByRole("link",{name:"Set up my key"})).toHaveAttribute("href","/settings?section=account#settings-account-e2ee");
+   expect(await screen.findByRole("link",{name:"Set up my key"})).toHaveAttribute("href","/settings/encryption");
    expect(screen.getByText("Not end-to-end encrypted")).toBeVisible();expect(writer).toHaveBeenLastCalledWith(true);
    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
    expect(screen.getByText(/Past messages remain readable by the server/)).not.toBeVisible();
@@ -57,7 +56,7 @@ describe("one account setup and honest DM status",()=>{
    expect(api.enable).not.toHaveBeenCalled();
    await user.click(screen.getByRole("button",{name:"Enable for private chats"}));
    expect(api.enable).toHaveBeenCalledWith("owner-a",expect.any(AbortSignal));
-   expect(await screen.findByRole("link",{name:"Manage my key"})).toHaveAttribute("href","/secure-messages?native=true&devices=true");
+   expect(await screen.findByRole("link",{name:"Manage my key"})).toHaveAttribute("href","/settings/encryption");
    expect(api.write).not.toHaveBeenCalled();expect(api.prepare).not.toHaveBeenCalled();
  });
  it("explains unresolved legacy work and never retries activation automatically",async()=>{

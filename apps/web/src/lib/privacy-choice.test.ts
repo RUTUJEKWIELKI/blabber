@@ -40,7 +40,7 @@ describe("browser privacy preferences", () => {
     expect(readPrivacyChoice(scope)?.allowed).toBe(false);
     vi.restoreAllMocks(); writePrivacyChoice(scope, false);
   });
-  it.each(["/identity/consent", "/oauth/authorize", "/login", "/register", "/forgot-password", "/reset-password", "/api/auth", "/cookies", "/messages", "/messages/private-id", "/secure-messages", "/secure-messages/"])("omits the prompt and optional measurements on %s", (path) => {
+  it.each(["/identity/consent", "/oauth/authorize", "/login", "/register", "/forgot-password", "/reset-password", "/api/auth", "/cookies", "/messages", "/messages/private-id", "/settings/encryption", "/settings/%65ncryption", "/secure-messages", "/secure-messages/"])("omits the prompt and optional measurements on %s", (path) => {
     expect(restrictedMeasurementRoute(path)).toBe(true);
   });
   it("supplies every public locale without borrowing English UI", () => {

@@ -63,6 +63,7 @@ export function assertNativeSender(
 export function withNativeDevice<T>(
   options: {
     mode: "enroll" | "check";
+    resumePendingDeviceId?: string;
     recovery?: import("./native-account-recovery").NativeAccountRecoveryCredential;
     trustProfile?: "tofu-v1";
     ownerId: string;

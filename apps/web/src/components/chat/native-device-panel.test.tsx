@@ -4,9 +4,9 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 import { NativeDevicePanel } from "./native-device-panel";
-const mock=vi.hoisted(()=>({inspect:vi.fn(),inventory:vi.fn(),revoke:vi.fn(),forget:vi.fn(),setup:vi.fn(),status:vi.fn(),reset:vi.fn(),generate:vi.fn(),restore:vi.fn(),production:false}));
+const mock=vi.hoisted(()=>({inspect:vi.fn(),inventory:vi.fn(),revoke:vi.fn(),forget:vi.fn(),setup:vi.fn(),resume:vi.fn(),status:vi.fn(),reset:vi.fn(),generate:vi.fn(),restore:vi.fn(),production:false}));
 vi.mock("@/lib/e2ee/native-dm-config",async(importOriginal)=>({...await importOriginal<typeof import("@/lib/e2ee/native-dm-config")>(),nativeProductionDmEnabled:()=>mock.production}));
-vi.mock("@/lib/e2ee/native-device-management",()=>({inspectNativeLocalDevice:mock.inspect,getNativeDeviceInventory:mock.inventory,revokeNativeDevice:mock.revoke,forgetNativeBrowserDevice:mock.forget,setupOrCheckNativeDevice:mock.setup,readNativeRecoveryStatus:mock.status,resetNativeAccountRecovery:mock.reset}));
+vi.mock("@/lib/e2ee/native-device-management",()=>({inspectNativeLocalDevice:mock.inspect,getNativeDeviceInventory:mock.inventory,revokeNativeDevice:mock.revoke,forgetNativeBrowserDevice:mock.forget,setupOrCheckNativeDevice:mock.setup,resumeNativePendingDevice:mock.resume,readNativeRecoveryStatus:mock.status,resetNativeAccountRecovery:mock.reset}));
 vi.mock("@/lib/e2ee/native-account-recovery",()=>({generateAccountRecoveryKey:mock.generate,importAccountRecoveryKey:mock.restore,ACCOUNT_RECOVERY_MAX_BYTES:512,NATIVE_RECOVERY_RESET_CONFIRMATION:"start-fresh-without-history-v1"}));
 vi.mock("./native-history-archive-entry",()=>({NativeHistoryArchiveEntry:()=>null}));
 const owner="owner_fixture", local={deviceId:"a".repeat(16),state:"ready" as const};
@@ -247,4 +247,27 @@ it.each(["confirmed","unknown"] as const)("never starts fresh automatically; req
     if(oldCreate) Object.defineProperty(URL,"createObjectURL",oldCreate); else Reflect.deleteProperty(URL,"createObjectURL");
     if(oldRevoke) Object.defineProperty(URL,"revokeObjectURL",oldRevoke); else Reflect.deleteProperty(URL,"revokeObjectURL");
   }
+});
+
+it("finishes an interrupted registration only after the user checks the matching active device",async()=>{
+  // The initial view predates the accepted enrollment and still sees no root.
+  mock.production=true;mock.status.mockResolvedValueOnce(fresh).mockResolvedValue(configured);
+  const pending={...local,state:"pending" as const};
+  mock.inspect.mockResolvedValue(pending);
+  mock.inventory.mockResolvedValue({local:pending,devices:[active]});
+  mock.resume.mockResolvedValue(proof);
+  const cache=new QueryClient();setCachedViewer(cache,owner);
+  render(<QueryClientProvider client={cache}><NativeDevicePanel ownerId={owner}/></QueryClientProvider>);
+  await screen.findByText(local.deviceId);
+  expect(screen.queryByRole("button",{name:"Check device and refresh"})).toBeNull();
+  await userEvent.click(screen.getByRole("button",{name:"Show my devices"}));
+  const check=await screen.findByRole("button",{name:"Check device and refresh"});
+  expect(mock.resume).not.toHaveBeenCalled();
+  await userEvent.click(check);
+  expect(await screen.findByText("Browser key checked")).toBeVisible();
+  expect(mock.resume).toHaveBeenCalledExactlyOnceWith(owner,local.deviceId);
+  expect(mock.status).toHaveBeenCalledTimes(2);
+  expect(screen.queryByRole("button",{name:"Create recovery key"})).toBeNull();
+  expect(mock.setup).not.toHaveBeenCalled();expect(mock.reset).not.toHaveBeenCalled();
+  expect(mock.revoke).not.toHaveBeenCalled();expect(mock.forget).not.toHaveBeenCalled();
 });
