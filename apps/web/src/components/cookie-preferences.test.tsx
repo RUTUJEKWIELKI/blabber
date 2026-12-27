@@ -1,4 +1,5 @@
 import { render, screen, fireEvent, cleanup } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import { CookieNotice, CookiePreferences } from "./cookie-preferences";
 import { readPrivacyChoice } from "@/lib/privacy-choice";
@@ -42,4 +43,18 @@ it.each(["/messages", "/messages/private-id", "/secure-messages"])("does not dis
   render(<CookieNotice endpoint={collector} />);
   expect(screen.queryByRole("complementary")).toBeNull();
   expect(screen.queryByRole("button")).toBeNull();
+});
+
+
+it("lets readers change the page language without changing the saved reporting choice", async () => {
+  const user = userEvent.setup();
+  render(<CookiePreferences endpoint={collector} />);
+  await user.click(screen.getByRole("button", { name: copy.decline }));
+  await user.click(screen.getByRole("combobox"));
+  expect(screen.getAllByRole("option")).toHaveLength(26);
+  await user.click(screen.getByRole("option", { name: "日本語" }));
+  expect(screen.getByRole("heading", { name: cookieCopy("ja").title })).toHaveAttribute("lang", "ja");
+  expect(screen.getByRole("button", { name: cookieCopy("ja").decline })).toHaveAttribute("aria-pressed", "true");
+  expect(readPrivacyChoice(collector)?.allowed).toBe(false);
+  expect(localStorage.getItem("incommon:language")).toBeNull();
 });

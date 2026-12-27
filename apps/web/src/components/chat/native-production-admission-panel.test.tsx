@@ -120,3 +120,50 @@ describe("one account setup and honest DM status",()=>{
    for(const language of SUPPORTED_LANGUAGES){const copy=nativeDmAccountCopy(language);expect(Object.keys(copy)).toEqual(Object.keys(nativeDmAccountCopy("en")));expect(Object.values(copy).every(Boolean)).toBe(true);if(language!=="en")expect(copy.scope).not.toBe(nativeDmAccountCopy("en").scope);expect(nativeProductionAdmissionCopy(language).ineligible).toBeTruthy();}
  });
 });
+
+const savedOnline=Object.getOwnPropertyDescriptor(navigator,"onLine");
+function connectionChange(online:boolean) {
+  Object.defineProperty(navigator,"onLine",{configurable:true,value:online});
+  window.dispatchEvent(new Event(online?"online":"offline"));
+}
+afterEach(()=>{
+  if(savedOnline)Object.defineProperty(navigator,"onLine",savedOnline);
+  else Reflect.deleteProperty(navigator,"onLine");
+});
+describe("connection recovery never retries a write",()=>{
+ it("a cold offline room reads only after reconnect; application of the account preference is explicit",async()=>{
+   connectionChange(false);
+   const writer=vi.fn();api.read.mockResolvedValue(opted);api.prepare.mockResolvedValue(ready);mount("room",writer,true);
+   expect(await screen.findByText(/You're offline/)).toBeVisible();expect(api.read).not.toHaveBeenCalled();
+   await act(async()=>connectionChange(true));
+   const action=await screen.findByRole("button",{name:"Continue secure setup"});
+   expect(api.read).toHaveBeenCalledTimes(1);expect(api.prepare).not.toHaveBeenCalled();
+   expect(writer).not.toHaveBeenCalledWith(true);
+   await act(async()=>window.dispatchEvent(new Event("focus")));expect(api.prepare).not.toHaveBeenCalled();
+   await userEvent.click(action);
+   expect(await screen.findByRole("link",{name:"Continue secure setup"})).toBeVisible();
+   expect(api.prepare).toHaveBeenCalledOnce();expect(api.write).not.toHaveBeenCalled();
+ });
+ it("reconciles an ambiguous enrollment response by reading; never enrolls again or clears keys",async()=>{
+   let fail!:(e:Error)=>void;
+   api.enable.mockImplementationOnce(()=>new Promise((_,reject)=>{fail=reject}));
+   api.read.mockResolvedValueOnce(plain).mockResolvedValue({...opted,mode:"ready"});
+   mount("account");await userEvent.click(await screen.findByRole("button",{name:"Enable for private chats"}));
+   await act(async()=>connectionChange(false));await act(async()=>fail(Error("connection lost")));
+   expect(screen.getByText(/You're offline/)).toBeVisible();
+   await act(async()=>connectionChange(true));
+   expect(await screen.findByRole("link",{name:"Manage my key"})).toBeVisible();
+   expect(api.read).toHaveBeenCalledTimes(2);expect(api.enable).toHaveBeenCalledTimes(1);
+   expect(api.prepare).not.toHaveBeenCalled();expect(api.write).not.toHaveBeenCalled();
+ });
+ it("does not recheck in a hidden tab or after the signed-in owner changes",async()=>{
+   connectionChange(false);const cache=mount();
+   await screen.findByText(/You're offline/);
+   Object.defineProperty(document,"visibilityState",{configurable:true,value:"hidden"});
+   await act(async()=>connectionChange(true));expect(api.read).not.toHaveBeenCalled();
+   await act(async()=>setCachedViewer(cache,"owner-b"));
+   Object.defineProperty(document,"visibilityState",{configurable:true,value:"visible"});
+   await act(async()=>document.dispatchEvent(new Event("visibilitychange")));
+   expect(api.read).not.toHaveBeenCalled();expect(api.prepare).not.toHaveBeenCalled();
+ });
+});

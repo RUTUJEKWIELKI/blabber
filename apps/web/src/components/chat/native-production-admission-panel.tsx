@@ -8,6 +8,8 @@ import { nativeProductionAdmissionCopy } from "@/lib/i18n/native-production-admi
 import { groupReleaseCopy } from "@/lib/i18n/native-group-release";
 import { productionFilePreferenceEnabled } from "@/lib/e2ee/native-production-group-admission";
 import { privateSetupCopy } from "@/lib/i18n/private-messaging-setup";
+import { NativeOfflineNotice, useNativeOnline } from "./native-connection-status";
+import { nativeConnectionCopy } from "@/lib/i18n/native-connection";
 import { nativeDmAccountCopy } from "@/lib/i18n/native-dm-account";
 import { nativeDmOfflineCopy } from "@/lib/i18n/native-dm-offline";
 import { nativeCutoverCopy } from "@/lib/i18n/native-cutover";
@@ -24,6 +26,8 @@ import { cachedViewer, subscribeViewer } from "@/lib/viewer-cache";
 const defaultChanged="incommon:dm-defaults-changed";
 type Props = {ownerId: string; required?: boolean; registeredDevice?: boolean; conversationId?: string; onLegacyWriterChange?:(allowed:boolean)=>void};
 const control = "inline-flex min-h-11 max-w-full items-center justify-center rounded-lg px-2.5 py-1 text-start text-sm font-medium leading-tight text-primary-text [overflow-wrap:anywhere] hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring";
+// Connectivity can change during an awaited server read.
+const connected = () => navigator.onLine !== false;
 function pending(s:ProductionAdmission) {return s.eligible && s.acceptingNew && s.mode==="opt-in";}
 
 /** Ordinary Messages handles eligibility and explicitly granted defaults only.
@@ -42,8 +46,12 @@ function Panel({ownerId, conversationId, onLegacyWriterChange,required=false,reg
   const filePreference = productionFilePreferenceEnabled() ? groupReleaseCopy(language) : null;
   const [snapshot,setSnapshot] = useState<ProductionAdmission|null>(null);
   const [busy,setBusy] = useState(false);
-  const [problem,setProblem] = useState<ProductionAdmissionError["code"]|null>(null);
-  const [revision,setRevision] = useState(0);
+  const [problem,setProblem] = useState<ProductionAdmissionError["code"]|"manual_prepare"|null>(null);
+  const online = useNativeOnline();
+  const [revision,setRevision] = useState({number:0, reconcileOnly:false});
+  const refresh = (reconcileOnly = false) => setRevision(r => ({number:r.number+1,reconcileOnly}));
+  const lostConnection = useRef(false);
+  const lastReconcile = useRef<number | null>(null);
   const [expanded,setExpanded] = useState(false);
   const [confirmWithdrawal,setConfirmWithdrawal] = useState(false);
   const detailsId=useId(), disclosureId=useId();
@@ -58,14 +66,15 @@ function Panel({ownerId, conversationId, onLegacyWriterChange,required=false,reg
     const valid=()=>current()&&!controller.signal.aborted;
     void (async()=>{
       try {
+        if (!connected()) throw new Error("offline");
         const status=await readProductionAdmission(ownerId,conversationId,controller.signal);
         if(!valid())return;
         // An older per-account opt-in is NOT authority to prepare any room.
         // Prepare is idempotent, re-authorized server-side for this exact DM.
         // It never approves keys or converts the thread to encrypted messaging.
         const apply=conversationId && status.accountWideDm && status.accountApproved && pending(status) &&
-          document.visibilityState==="visible" && navigator.onLine!==false;
-        const next=apply?await prepareProductionConversation(ownerId,conversationId!,controller.signal):status;
+          document.visibilityState==="visible" && connected();
+        const next=apply && !revision.reconcileOnly ? await prepareProductionConversation(ownerId,conversationId!,controller.signal):status;
         if(!valid())return;
         // Room denials intentionally redact all enrollment state. Ask only for
         // this viewer’s account preference, never infer permission from denial.
@@ -74,6 +83,7 @@ function Panel({ownerId, conversationId, onLegacyWriterChange,required=false,reg
         if(!valid())return;
         onLegacyWriterChange?.(!required && account.eligible && !account.accountWideDm && !next.accountWideDm && next.mode!=="active");
         setSnapshot(next);
+        if (apply && revision.reconcileOnly && !next.ownApproved) setProblem("manual_prepare");
       } catch {
         if(valid()){onLegacyWriterChange?.(false);setSnapshot(null);setProblem("unavailable");}
       } finally {
@@ -89,13 +99,33 @@ function Panel({ownerId, conversationId, onLegacyWriterChange,required=false,reg
   // new owner-bound server read has resolved.
   useEffect(()=>{
     if(!conversationId)return;
-    const invalidate=()=>{if(current()){onLegacyWriterChange?.(false);setSnapshot(null);setRevision(r=>r+1);}};
+    const invalidate=()=>{if(current()){onLegacyWriterChange?.(false);setSnapshot(null);refresh(true);}};
     const storage=(event:StorageEvent)=>{if(event.key===defaultChanged)invalidate();};
-    const focus=()=>{if(!operation.current&&!problem)invalidate();};
+    const focus=()=>{if(!operation.current&&!problem && navigator.onLine!==false)invalidate();};
     window.addEventListener(defaultChanged,invalidate);window.addEventListener("storage",storage);
     window.addEventListener("focus",focus);
     return()=>{window.removeEventListener(defaultChanged,invalidate);window.removeEventListener("storage",storage);window.removeEventListener("focus",focus);};
   },[conversationId,ownerId,cache,onLegacyWriterChange,problem]);
+  // Reconcile once, read-only, after an actual disconnect. A lost response
+  // to a write says nothing about whether it succeeded. Never replay that
+  // write from an online/visibility event, even when the new read is pending.
+  useEffect(() => {
+    if (!online) { lostConnection.current = true; return; }
+    if (!lostConnection.current || busy) return;
+    if (problem !== "unavailable") { lostConnection.current = false; return; }
+    const reconcile = () => {
+      if (!current() || operation.current || !lostConnection.current ||
+          navigator.onLine === false || document.visibilityState !== "visible") return;
+      lostConnection.current = false;
+      const now = Date.now();
+      if (lastReconcile.current !== null && now - lastReconcile.current < 10_000) return;
+      lastReconcile.current = now;
+      refresh(true);
+    };
+    reconcile();
+    document.addEventListener("visibilitychange", reconcile);
+    return () => document.removeEventListener("visibilitychange", reconcile);
+  }, [online, busy, problem, cache, ownerId, conversationId]);
   const waitingForPeer=!!conversationId && !!snapshot && pending(snapshot) && (snapshot.accountWideDm || snapshot.ownApproved);
   useEffect(() => {
     if (!waitingForPeer || problem) return;
@@ -103,7 +133,7 @@ function Panel({ownerId, conversationId, onLegacyWriterChange,required=false,reg
     const check = () => {
       if (!current() || operation.current || document.visibilityState !== "visible" ||
           navigator.onLine === false || Date.now()-last < 30_000) return;
-      last = Date.now();setRevision(value => value + 1);
+      last = Date.now();refresh(true);
     };
     const timer = setInterval(check, 30_000);
     window.addEventListener("online",check);
@@ -118,7 +148,7 @@ function Panel({ownerId, conversationId, onLegacyWriterChange,required=false,reg
   const canEnable=!conversationId && accepting && !snapshot?.accountWideDm;
   const canWithdraw=!!snapshot && snapshot.mode!=="active" && (conversationId?snapshot.ownApproved:snapshot.accountApproved);
   async function submit(action:"enable"|"withdraw") {
-    if(!current() || operation.current || !snapshot || (action==="enable" ? !canEnable : !canWithdraw||!confirmWithdrawal))return;
+    if(!current() || navigator.onLine === false || operation.current || !snapshot || (action==="enable" ? !canEnable : !canWithdraw||!confirmWithdrawal))return;
     const controller=new AbortController();operation.current=controller;setBusy(true);setProblem(null);
     try {
       const updated=action==="enable"?await approveProductionDmDefault(ownerId,controller.signal):
@@ -140,11 +170,11 @@ function Panel({ownerId, conversationId, onLegacyWriterChange,required=false,reg
     } finally {if(operation.current===controller)operation.current=null;if(current())setBusy(false);}
   }
   async function stepUp() {
-    if(!current() || operation.current)return;
+    if(!current() || navigator.onLine === false || operation.current)return;
     const controller=new AbortController();operation.current=controller;setBusy(true);
     try {
       const success=await requestStepUp();
-      if(current()&&!controller.signal.aborted){setProblem(success?null:"unavailable");if(success)setRevision(r=>r+1);}
+      if(current()&&!controller.signal.aborted){setProblem(success?null:"unavailable");if(success)refresh();}
     } catch {if(current())setProblem("unavailable");}
     finally {if(operation.current===controller)operation.current=null;if(current())setBusy(false);}
   }
@@ -156,13 +186,14 @@ function Panel({ownerId, conversationId, onLegacyWriterChange,required=false,reg
   const status=problem==="unavailable"?t("common.tryAgain"):denied?copy.ineligible:paused?copy.paused:
     active?nativeCutoverCopy(language).closed:waitingForPeer?copy.waiting:null;
   const settingsLink=<Link to="/settings" search={{section:"account"}} hash="settings-account-e2ee" className={control}>{labels.setup}</Link>;
-  const primary=problem==="step_up_required"?<Button type="button" className="min-h-11" disabled={busy} onClick={()=>void stepUp()}>{t("stepUp.confirmIdentity")}</Button>:
-    problem==="unavailable" || problem==="pending_legacy_writes" || denied ? <Button type="button" variant="ghost" className="min-h-11" disabled={busy} onClick={()=>setRevision(r=>r+1)}>{t("common.tryAgain")}</Button>:
+  const primary=problem==="step_up_required"?<Button type="button" className="min-h-11" disabled={busy || !online} onClick={()=>void stepUp()}>{t("stepUp.confirmIdentity")}</Button>:
+    problem==="manual_prepare" ? <Button type="button" className="min-h-11" variant="outline" disabled={busy || !online} onClick={()=>refresh()}>{copy.setup}</Button>:
+    problem==="unavailable" || problem==="pending_legacy_writes" || denied ? <Button type="button" variant="ghost" className="min-h-11" disabled={busy || !online} onClick={()=>refresh()}>{t("common.tryAgain")}</Button>:
     !actionable?null:conversationId?
       ready||active?<a href={nativeThreadPath(conversationId)} className={control}>{copy.setup}</a>:
       accepting&&!snapshot?.accountWideDm&&!snapshot?.ownApproved?settingsLink:
       waitingForPeer&&deviceAllowed?<a href={nativeDevicePath} className={control}>{labels.manage}</a>:null:
-    canEnable?<Button type="button" aria-describedby={disclosureId} className="min-h-11 max-w-full whitespace-normal" disabled={busy} onClick={()=>void submit("enable")}>{labels.enable}</Button>:
+    canEnable?<Button type="button" aria-describedby={disclosureId} className="min-h-11 max-w-full whitespace-normal" disabled={busy || !online} onClick={()=>void submit("enable")}>{labels.enable}</Button>:
     deviceAllowed?<a href={nativeDevicePath} className={control}>{required&&!registeredDevice?labels.setup:required?guide.check:labels.manage}</a>:null;
   // The server reports whether this account has *a* registered device.
   // It cannot prove this browser owns a key, or that a chat is active.
@@ -183,7 +214,7 @@ function Panel({ownerId, conversationId, onLegacyWriterChange,required=false,reg
     <div className={conversationId?"grid min-h-12 grid-cols-[1rem_minmax(0,1fr)_minmax(0,auto)_2.75rem] items-center gap-x-1 sm:gap-x-2 [&>a]:max-w-[8rem] sm:[&>a]:max-w-none":"flex min-h-12 flex-wrap items-center gap-x-2 gap-y-1"}>
       {!accountSetup&&<Icon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground"/>}
       <div className="min-w-0 flex-1 py-1 text-sm leading-tight [overflow-wrap:anywhere]">
-        {conversationId?<span className="font-medium">{active?labels.title:labels.plain}</span>:!accountSetup?<h3 id="settings-account-e2ee" tabIndex={-1} className="font-semibold">{labels.title}</h3>:null}
+        {conversationId?<span className="font-medium">{active || !snapshot ? labels.title : labels.plain}</span>:!accountSetup?<h3 id="settings-account-e2ee" tabIndex={-1} className="font-semibold">{labels.title}</h3>:null}
         {required&&conversationId&&snapshot&&!active&&<p role="status" className="mt-1 text-sm font-medium">{guide.blocked}</p>}
         {status&&problem!=="unavailable"&&<p role="status" className="mt-1 text-xs text-muted-foreground">{status}</p>}
       </div>
@@ -195,15 +226,16 @@ function Panel({ownerId, conversationId, onLegacyWriterChange,required=false,reg
         <ChevronDown aria-hidden="true" className={"size-4"+(expanded?" rotate-180":"")}/>
       </button>
     </div>
+    {!online && <NativeOfflineNotice/>}
     {problem==="pending_legacy_writes"&&<p role="alert" className="pb-2 text-sm text-muted-foreground">{labels.pendingWrites}</p>}
-    {problem==="unavailable"&&<p role="alert" className="pb-2 text-sm text-muted-foreground">{t("chat.loadError")}</p>}
+    {online && problem==="unavailable"&&<p role="alert" className="pb-2 text-sm text-muted-foreground">{nativeConnectionCopy(language,"unavailable")}</p>}
     <div id={detailsId} hidden={!expanded} className="space-y-2 border-t border-border py-3 text-sm text-muted-foreground">
       <p>{filePreference?labels.scope:copy.description}</p>{filePreference&&<a className="inline-flex min-h-11 items-center text-primary-text underline" href="/settings?section=account#settings-account-encrypted-files">{filePreference.allowFiles}</a>}<p>{nativePolicyIntroCopy(language).backupUnavailable}</p><p>{copy.pilotLimits}</p>
       <p>{nativeDmOfflineCopy(language).delivery}</p>
-      {canWithdraw&&!confirmWithdrawal&&<Button type="button" variant="outline" className="min-h-11" disabled={busy||!!problem} onClick={()=>setConfirmWithdrawal(true)}>{copy.withdraw}</Button>}
+      {canWithdraw&&!confirmWithdrawal&&<Button type="button" variant="outline" className="min-h-11" disabled={busy || !online || !!problem} onClick={()=>setConfirmWithdrawal(true)}>{copy.withdraw}</Button>}
       {canWithdraw&&confirmWithdrawal&&<div className="space-y-2">
         <p>{conversationId?copy.withdrawRoomWarning:(copy.withdrawAccountWarning+" "+copy.pendingWithdrawal)}</p>
-        <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" className="min-h-11" disabled={busy} onClick={()=>void submit("withdraw")}>{copy.withdraw}</Button><Button type="button" variant="ghost" className="min-h-11" disabled={busy} onClick={()=>setConfirmWithdrawal(false)}>{t("common.cancel")}</Button></div>
+        <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" className="min-h-11" disabled={busy || !online} onClick={()=>void submit("withdraw")}>{copy.withdraw}</Button><Button type="button" variant="ghost" className="min-h-11" disabled={busy || !online} onClick={()=>setConfirmWithdrawal(false)}>{t("common.cancel")}</Button></div>
       </div>}
     </div>
   </section>;

@@ -1,6 +1,6 @@
 import { QueryClient,QueryClientProvider } from "@tanstack/react-query";
-import { render,screen,waitFor } from "@testing-library/react";
-import { beforeEach,describe,expect,it,vi } from "vitest";
+import { act,render,screen,waitFor } from "@testing-library/react";
+import { afterEach,beforeEach,describe,expect,it,vi } from "vitest";
 import { NativeProductionDocument } from "./native-production-document";
 const group = vi.hoisted(()=>({enabled:false,status:vi.fn(),device:vi.fn()}));
 vi.mock("@/lib/e2ee/native-production-group-admission",()=>({productionGroupEnabled:()=>group.enabled, readGroupAdmission:group.status, checkGroupDeviceAdmission:group.device}));
@@ -73,4 +73,42 @@ it("no false setup prompt when new enrollment is stopped; a failed check can be 
   await waitFor(()=>expect(screen.queryByRole("button",{name:"common.tryAgain"})).toBeNull());
   expect(screen.queryByText(/Start in your account settings/)).toBeNull();
   expect(screen.queryByTestId("browser-preparation")).toBeNull();
+});
+
+function connectivity(online:boolean) {
+  Object.defineProperty(navigator, "onLine", {configurable:true,value:online});
+  window.dispatchEvent(new Event(online ? "online" : "offline"));
+}
+const priorOnline=Object.getOwnPropertyDescriptor(navigator,"onLine");
+afterEach(()=>{
+  if(priorOnline)Object.defineProperty(navigator,"onLine",priorOnline);else Reflect.deleteProperty(navigator,"onLine");
+  window.dispatchEvent(new Event("online"));
+});
+it("opens offline without a false spinner or access; reconnect checks this conversation before mounting",async()=>{
+  connectivity(false);admission.mockResolvedValue(base);mount("offline-room");
+  expect(screen.getByRole("status")).toHaveTextContent("You're offline");
+  expect(screen.queryByText("common.loading")).toBeNull();expect(admission).not.toHaveBeenCalled();
+  expect(screen.queryByTestId("browser-preparation")).toBeNull();
+  await act(async()=>connectivity(true));
+  expect(await screen.findByTestId("browser-preparation")).toBeVisible();
+  expect(admission).toHaveBeenCalledTimes(1);
+  expect(admission).toHaveBeenCalledWith("member","offline-room",expect.any(AbortSignal));
+});
+it("a connection change keeps an admitted editor mounted but a fresh server denial closes it",async()=>{
+  admission.mockResolvedValueOnce(base).mockResolvedValue({...base,eligible:false,mode:"off"});
+  mount("room");const mounted=await screen.findByTestId("browser-preparation");
+  await act(async()=>connectivity(false));expect(screen.getByTestId("browser-preparation")).toBe(mounted);
+  await act(async()=>connectivity(true));await screen.findByRole("alert");
+  expect(screen.queryByTestId("browser-preparation")).toBeNull();
+});
+it("does not enter from a previously cached allow or a response from the prior room",async()=>{
+  const cache=new QueryClient({defaultOptions:{queries:{retry:false}}});const renderGate=(room:string)=>
+    <QueryClientProvider client={cache}><NativeProductionDocument ownerId="member" conversationId={room}><p>Candidate panel</p></NativeProductionDocument></QueryClientProvider>;
+  cache.setQueryData(["native-production-document-admission","member","a"],{admitted:true,version:"dm"});
+  let finish!:(value:typeof base)=>void;
+  admission.mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve})).mockResolvedValue({...base,eligible:false,mode:"off"});
+  const view=render(renderGate("a"));await waitFor(()=>expect(admission).toHaveBeenCalledTimes(1));
+  expect(screen.queryByTestId("browser-preparation")).toBeNull();
+  view.rerender(renderGate("b"));await screen.findByRole("alert");
+  await act(async()=>finish(base));expect(screen.queryByTestId("browser-preparation")).toBeNull();
 });

@@ -1,5 +1,6 @@
 /** Native MLS device prerequisites. Experiment only: never mounted in the application. */
 import * as Wire from "@wireapp/core-crypto";
+import { openNativeStorage } from "./native-storage-open";
 import { nativeHostedBuild, nativeHostedDocumentAllowed } from "./native-dm-config";
 
 
@@ -157,16 +158,10 @@ async function sign(privateKey, bytes) {
   );
 }
 function openVault() {
-  return new Promise((resolve, reject) => {
-    const request = indexedDB.open(dbName, 1);
-    request.onupgradeneeded = () => {
-      request.result.createObjectStore("devices");
-      request.result.createObjectStore("pins");
-    };
-    request.onerror = () => reject(Error("Local device vault unavailable"));
-    request.onblocked = () => reject(Error("Local device vault busy"));
-    request.onsuccess = () => resolve(request.result);
-  });
+  return openNativeStorage(dbName, 1, (db) => {
+    db.createObjectStore("devices");
+    db.createObjectStore("pins");
+  }, "Local device vault unavailable", "NATIVE_DEVICE_OTHER_TAB");
 }
 function vaultOp(db, store, operation, key, value) {
   return new Promise((resolve, reject) => {

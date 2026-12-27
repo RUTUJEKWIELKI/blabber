@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { readAdmissionStatus } from "./native-admission-read";
 import { nativeProductionDmEnabled } from "./native-dm-config";
 
 const id = z.string().regex(/^[A-Za-z0-9_-]{1,255}$/);
@@ -15,9 +16,9 @@ export class GroupPreferenceError extends Error {
   constructor(readonly code: "unavailable"|"step_up_required"|"stale") {super(code);}
 }
 type Endpoint = "production-group-admission"|"production-group-device-admission"|"production-group-consent"|"production-media-preference";
-async function request(endpoint:Endpoint,owner:string,body:object,signal:AbortSignal){
+async function request(endpoint:Endpoint,owner:string,body:object,signal:AbortSignal,requestFetch:(url:URL,init:RequestInit)=>Promise<Response>=fetch){
   if(location.origin !== "https://www.incommon.rocks" || !globalThis.isSecureContext) throw new GroupPreferenceError("unavailable");
-  const res = await fetch(new URL("/api/secure-messages/mls/"+endpoint,location.origin),{method:"POST",cache:"no-store",
+  const res = await requestFetch(new URL("/api/secure-messages/mls/"+endpoint,location.origin),{method:"POST",cache:"no-store",
     credentials:"same-origin",redirect:"error",referrerPolicy:"no-referrer",headers:{"Content-Type":"application/json"},
     signal:AbortSignal.any([AbortSignal.timeout(15_000),signal]),body:JSON.stringify({expectedOwnerId:id.parse(owner),...body})});
   if(!res.ok){
@@ -37,7 +38,8 @@ function parseStatus(raw:unknown,owner:string){
   return value;
 }
 export async function readGroupAdmission(owner:string,conversation:string,signal:AbortSignal){
-  return parseStatus(await request("production-group-admission",owner,{conversationId:id.parse(conversation)},signal),owner);
+  return readAdmissionStatus(async (current, fetchStatus) =>
+    parseStatus(await request("production-group-admission",owner,{conversationId:id.parse(conversation)},current,fetchStatus),owner), signal);
 }
 export async function writeGroupConsent(owner:string,conversation:string,seen:ProductionGroupAdmission,decision:"approve"|"withdraw",signal:AbortSignal){
   if(!seen.eligible || !seen.memberIds.includes(owner))throw new GroupPreferenceError("unavailable");
@@ -45,8 +47,13 @@ export async function writeGroupConsent(owner:string,conversation:string,seen:Pr
     rosterVersion:seen.rosterVersion,memberIds:seen.memberIds},signal),owner);
 }
 export async function checkGroupDeviceAdmission(owner:string,signal:AbortSignal){
-  return z.object({eligible:z.boolean()}).strict().parse(await request("production-group-device-admission",owner,{},signal)).eligible;
+  return readAdmissionStatus(async (current, fetchStatus) =>
+    z.object({eligible:z.boolean()}).strict().parse(await request("production-group-device-admission",owner,{},current,fetchStatus)).eligible, signal);
 }
 export async function filePreference(owner:string,signal:AbortSignal,decision?:"approve"|"withdraw"){
-  return z.object({enabled:z.boolean()}).strict().parse(await request("production-media-preference",owner,decision?{decision}:{},signal)).enabled;
+  const schema = z.object({enabled:z.boolean()}).strict();
+  if (decision !== undefined)
+    return schema.parse(await request("production-media-preference",owner,{decision},signal)).enabled;
+  return readAdmissionStatus(async (current, fetchStatus) =>
+    schema.parse(await request("production-media-preference",owner,{},current,fetchStatus)).enabled, signal);
 }

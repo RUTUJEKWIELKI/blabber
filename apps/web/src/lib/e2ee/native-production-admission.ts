@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { readAdmissionStatus } from "./native-admission-read";
 
 const id = z.string().regex(/^[A-Za-z0-9_-]{1,255}$/);
 const admissionSchema = z.object({
@@ -31,6 +32,7 @@ async function request(
   decision?: "approve" | "withdraw",
   signal?: AbortSignal,
   accountScope?: "all-private-dms-v1",
+  requestFetch: (url: URL, init: RequestInit) => Promise<Response> = fetch,
 ): Promise<ProductionAdmission> {
   const expectedOwnerId = id.parse(ownerId);
   const scope = conversationId === undefined ? {} : {conversationId: id.parse(conversationId)};
@@ -38,7 +40,7 @@ async function request(
   // API URL or the cryptographic relay. No private message or key is sent.
   if (location.origin !== "https://www.incommon.rocks" || !globalThis.isSecureContext)
     throw new ProductionAdmissionError("unavailable");
-  const response = await fetch(new URL("/api/secure-messages/mls/" + endpoint, location.origin), {
+  const response = await requestFetch(new URL("/api/secure-messages/mls/" + endpoint, location.origin), {
     method: "POST",
     headers: {"Content-Type": "application/json"},
     credentials: "same-origin", redirect: "error", cache: "no-store",
@@ -65,30 +67,10 @@ async function request(
 // admission transaction holds a SKIP LOCKED owner/room row. Re-read only
 // this read-only operation with bounded backoff; never turn a denial into
 // a success ourselves, retry a mutation, or ignore an abort.
-const admissionRetryDelays = [125, 300, 750] as const;
-function waitForAdmissionRetry(delay: number, signal: AbortSignal): Promise<void> {
-  signal.throwIfAborted();
-  return new Promise((resolve, reject) => {
-    const abort = () => { clearTimeout(timer); signal.removeEventListener("abort", abort); reject(signal.reason); };
-    const timer = setTimeout(() => { signal.removeEventListener("abort", abort); resolve(); }, delay);
-    signal.addEventListener("abort", abort, { once: true });
-  });
-}
-export async function readProductionAdmission(ownerId: string, conversationId?: string, signal?: AbortSignal) {
-  const operationSignal = AbortSignal.any([AbortSignal.timeout(15_000), ...(signal ? [signal] : [])]);
-  const read = async () => {
-    operationSignal.throwIfAborted();
-    const status = await request("production-admission", ownerId, conversationId, undefined, operationSignal);
-    operationSignal.throwIfAborted();
-    return status;
-  };
-  let status = await read();
-  for (const delay of admissionRetryDelays) {
-    if (status.eligible) return status;
-    await waitForAdmissionRetry(delay, operationSignal);
-    status = await read();
-  }
-  return status; // A persistent denial remains denied; the UI offers a manual retry.
+export function readProductionAdmission(ownerId: string, conversationId?: string, signal?: AbortSignal) {
+  return readAdmissionStatus((current, fetchStatus) =>
+    request("production-admission", ownerId, conversationId, undefined, current, undefined, fetchStatus),
+    signal, status => !status.eligible);
 }
 export function writeProductionConsent(ownerId: string, conversationId: string | undefined, decision: "approve" | "withdraw", signal?: AbortSignal) {
   return request("production-consent", ownerId, conversationId, decision, signal);

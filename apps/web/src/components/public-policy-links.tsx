@@ -3,7 +3,7 @@ import { useI18n } from "@/lib/i18n";
 import { legalUiCopy } from "@/lib/i18n/legal-ui";
 import { compareHeading } from "@/lib/i18n/compare-heading";
 
-/** Policy pages remain informational until their published effective date is set. */
+/** Draft policies remain informational until an explicitly approved publication release. */
 export function PublicPolicyLinks({ includeCompare = false, className = "" }: { includeCompare?: boolean; className?: string }) {
   const { language } = useI18n();
   const copy = legalUiCopy(language);
