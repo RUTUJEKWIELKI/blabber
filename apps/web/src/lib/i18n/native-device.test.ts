@@ -19,6 +19,7 @@ describe("native encrypted device management translations", () => {
     expect(copy.boundary).toContain("cannot export or restore active encryption keys");
     expect(copy.boundary).toContain("Ordinary messages are unchanged.");
     expect(copy.revokeWarning).toContain("Copies already held by participants are not erased");
+    expect(copy.forgetWarning).toContain("Saved contact fingerprints are kept");
     expect(copy.forgetWarning).toContain("Old encrypted history will be unavailable here");
     expect(copy.forgetWarning).toContain("does not securely erase copies");
   });

@@ -340,6 +340,8 @@ async function callApi(path: string, body: object) {
       throw Error("NATIVE_CUTOVER_STEP_UP_REQUIRED");
     if (result.status === 409 && problem?.error === "cutover_approval_expired")
       throw Error("NATIVE_CUTOVER_APPROVAL_EXPIRED");
+    if (result.status === 409 && problem?.error === "recovery_required")
+      throw Error("NATIVE_ACCOUNT_RECOVERY_REQUIRED");
     if (result.status === 409 && problem?.error === "native_policy_pending") {
       // The authenticated V3 route denies pre-marker work. Persist the
       // account/thread closure high-water even before a Wire engine opens.
@@ -1432,6 +1434,7 @@ export async function nativeGroup(
             );
             return snapshot();
           } catch (error) {
+            if (error instanceof Error && error.message === "NATIVE_ACCOUNT_RECOVERY_REQUIRED") throw error;
             requestNeedsStepUp = error instanceof Error && error.message === "NATIVE_CUTOVER_STEP_UP_REQUIRED";
             return snapshot(false, [], false, true);
           }
@@ -1492,6 +1495,7 @@ export async function nativeGroup(
               "NATIVE_GENERATION_REQUEST_NOT_ACKNOWLEDGED",
             );
           } catch (error) {
+            if (error instanceof Error && error.message === "NATIVE_ACCOUNT_RECOVERY_REQUIRED") throw error;
             requestNeedsStepUp = error instanceof Error && error.message === "NATIVE_CUTOVER_STEP_UP_REQUIRED";
             return snapshot(false, [], false, true);
           }
@@ -1793,6 +1797,7 @@ export async function nativeGroup(
                   pending,
                 );
               } catch (error) {
+                if (error instanceof Error && error.message === "NATIVE_ACCOUNT_RECOVERY_REQUIRED") throw error;
                 if (
                   error instanceof Error &&
                   error.message === "NATIVE_CUTOVER_STEP_UP_REQUIRED"
@@ -2000,6 +2005,7 @@ export async function nativeGroup(
           insist(!contentAction, "ENCRYPTED_DM_NOT_ACTIVE");
           return snapshot(true);
         } catch (error) {
+          if (error instanceof Error && error.message === "NATIVE_ACCOUNT_RECOVERY_REQUIRED") throw error;
           if (
             action.kind !== "refresh" &&
             action.kind !== "enroll" &&

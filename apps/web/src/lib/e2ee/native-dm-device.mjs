@@ -815,14 +815,12 @@ export function forgetRetiredNativeLocalDevice(ownerId, expectedDeviceId, verify
     requireThat(record?.deviceId === expectedDeviceId, "Local device changed");
     requireThat(await verifyRetired(expectedDeviceId) === true, "Device retirement not confirmed");
     requireThat(!navigator.serviceWorker?.controller, "Native device storage unavailable");
-    // Remove this exact owner's device record and independent peer pins in one
-    // transaction; never affect another signed-in account on this browser.
+    // Forget only this viewer's retired device secret. Public contact pins
+    // are account-scoped, not device-scoped; keeping them prevents a replaced
+    // local browser identity from silently re-trusting a changed peer.
     await new Promise((resolve, reject) => {
-      const tx = vault.transaction(["devices", "pins"], "readwrite");
+      const tx = vault.transaction("devices", "readwrite");
       tx.objectStore("devices").delete(ownerId);
-      // pinId is canonical JSON, always starts with '['. Bound by owner as the
-      // first IndexedDB array-key element, not a string-prefix guess.
-      tx.objectStore("pins").delete(IDBKeyRange.bound([ownerId, ""], [ownerId, "\uffff"]));
       tx.oncomplete = () => resolve();
       tx.onerror = tx.onabort = () => reject(Error("Local reset transaction failed"));
     });

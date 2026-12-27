@@ -19,6 +19,9 @@ import { requestStepUp } from "@/lib/step-up";
 import { NativeOwnFingerprint } from "./native-own-fingerprint";
 import { NativeDmSetupProgress } from "./native-dm-setup-progress";
 import { nativeDmOfflineCopy } from "@/lib/i18n/native-dm-offline";
+import { nativeAccountKeyCopy } from "@/lib/i18n/native-account-key";
+import { privateSetupCopy } from "@/lib/i18n/private-messaging-setup";
+import { inspectNativeLocalDevice, readNativeRecoveryStatus } from "@/lib/e2ee/native-device-management";
 import { nativeDmAccountCopy } from "@/lib/i18n/native-dm-account";
 import { readProductionAdmission } from "@/lib/e2ee/native-production-admission";
 import { groupReleaseCopy } from "@/lib/i18n/native-group-release";
@@ -67,9 +70,54 @@ type NativeGroupPanelProps = {
 export function NativeGroupPanel(props: NativeGroupPanelProps) {
   const cache = useQueryClient();
   const viewer = useSyncExternalStore(subscribeViewer, () => cachedViewer(cache));
-  return viewer === props.ownerId
-    ? <ScopedNativeGroupPanel key={JSON.stringify([props.ownerId, props.conversationId])} {...props}/>
-    : null;
+  if (viewer !== props.ownerId) return null;
+  const key = JSON.stringify([props.ownerId, props.conversationId]);
+  return nativeProductionDmEnabled() ? <AccountRecoveryEntrance key={key} {...props}/> : <ScopedNativeGroupPanel key={key} {...props}/>;
+}
+
+// The thread must not create device state, run MLS setup, or start polling
+// while the account recovery policy or this browser's setup is unconfirmed.
+function AccountRecoveryEntrance(props: NativeGroupPanelProps) {
+  const { ownerId } = props;
+  const { language, t } = useI18n(), cache = useQueryClient();
+  const copy = privateSetupCopy(language);
+  const [stage, setStage] = useState<"checking" | "ready" | "needsKey" | "unavailable">("checking");
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    const current = () => !controller.signal.aborted && cachedViewer(cache) === ownerId;
+    void (async () => {
+      try {
+        const status = await readNativeRecoveryStatus(ownerId, controller.signal);
+        if (!current()) return;
+        // A ready legacy browser cannot bypass the newly required account key.
+        if (status.required && !status.configured) { setStage("needsKey"); return; }
+        if (status.required || status.configured) {
+          const local = await inspectNativeLocalDevice(ownerId);
+          if (!current()) return;
+          if (local?.state !== "ready") { setStage("needsKey"); return; }
+        }
+        setStage("ready");
+      } catch {
+        if (current()) setStage("unavailable");
+      }
+    })();
+    return () => controller.abort();
+  }, [ownerId, attempt, cache]);
+  if (stage === "ready") return <ScopedNativeGroupPanel {...props} onRecoveryRequired={() => setStage("needsKey")}/>;
+  return <section className="min-w-0 space-y-3 rounded-2xl border border-border bg-card p-3 sm:p-5" aria-busy={stage === "checking"}>
+    <h2 className="flex items-center gap-2 text-lg font-semibold"><LockKeyhole className="size-5 shrink-0 text-primary-text" aria-hidden="true"/>{copy.title}</h2>
+    {stage === "checking" ? <p role="status" className="text-sm text-muted-foreground">{secureInboxCopy(language).checking}</p> :
+      stage === "unavailable" ? <><p role="alert" className="text-sm text-muted-foreground">{secureInboxCopy(language).failed}</p>
+        <a href={nativeDevicePath} className="inline-flex min-h-11 max-w-full items-center rounded-xl border border-border px-4 py-2 text-center text-sm font-semibold text-primary-text focus-visible:outline-2 focus-visible:outline-ring">{nativeDmAccountCopy(language).manage}</a></> :
+        <><p className="text-sm text-muted-foreground">{copy.why}</p>
+          <p className="text-sm leading-relaxed text-muted-foreground">{nativeAccountKeyCopy(language).purpose}</p>
+          <a href={nativeDevicePath} className="inline-flex min-h-11 max-w-full items-center rounded-xl bg-primary px-4 py-2 text-center text-sm font-semibold text-primary-foreground focus-visible:outline-2 focus-visible:outline-ring">{nativeDmAccountCopy(language).setup}</a>
+        </>}
+    {stage !== "checking" && <div>
+      <Button type="button" className="min-h-11" variant="outline" onClick={() => {setStage("checking"); setAttempt(n => n+1);}}>{t("common.tryAgain")}</Button>
+    </div>}
+  </section>;
 }
 function ScopedNativeGroupPanel({
   ownerId,
@@ -78,8 +126,8 @@ function ScopedNativeGroupPanel({
   requiredPending = false,
   requiredLegacy = false,
   onNativeClosed,
-  onCutoverChanged,
-}: NativeGroupPanelProps) {
+  onCutoverChanged, onRecoveryRequired,
+}: NativeGroupPanelProps & {onRecoveryRequired?: () => void}) {
   const cache = useQueryClient();
   const currentOwner = () => cachedViewer(cache) === ownerId;
   const approvalWindowId = useId();
@@ -109,6 +157,7 @@ function ScopedNativeGroupPanel({
   const [busy, setBusy] = useState(false),
     [failed, setFailed] = useState(false);
   const [policyWaiting, setPolicyWaiting] = useState(false);
+  const recoveryBlocked = useRef(false);
   const [fileChoice,setFileChoice]=useState<{file:File;head:GenerationHead}|null>(null);
   const [badSize,setBadSize]=useState(false);
   // null = eligible defaults; [] = a deliberate empty selection.
@@ -135,7 +184,7 @@ function ScopedNativeGroupPanel({
     };
   }, [ownerId, conversationId]);
   async function run(action: NativeGroupAction) {
-    if (working.current || !currentOwner()) return;
+    if (working.current || recoveryBlocked.current || !currentOwner()) return;
     working.current = true;
     lastAttempt.current = Date.now();
     const controller = new AbortController();
@@ -265,6 +314,14 @@ function ScopedNativeGroupPanel({
         setFingerprints({});
     } catch (error) {
       if (alive.current && !controller.signal.aborted && currentOwner()) {
+        // Policy may turn ON after the initial read. Drop the panel before
+        // another interval or automatic setup can run; never replay a write.
+        if (onRecoveryRequired && error instanceof Error && ["NATIVE_ACCOUNT_RECOVERY_REQUIRED","NATIVE_RECOVERY_REQUIRED"].includes(error.message)) {
+          recoveryBlocked.current = true;
+          setSnapshot(null); setText("");
+          onRecoveryRequired();
+          return;
+        }
         setFailed(true);
         pollFailures.current = Math.min(2, pollFailures.current + 1);
         if (
@@ -397,7 +454,7 @@ function ScopedNativeGroupPanel({
     };
   }, [hasSnapshot, ownerId, conversationId]);
   async function stepUpForApproval() {
-    if (working.current || !currentOwner()) return;
+    if (working.current || recoveryBlocked.current || !currentOwner()) return;
     working.current = true;
     setBusy(true);
     setFailed(false);
@@ -493,7 +550,10 @@ function ScopedNativeGroupPanel({
     !fingerprintPattern.test(fingerprints[id]?.trim() ?? "") &&
     otherIds.filter(other => ownerOf(other) === ownerOf(id)).length === 1);
   const unverifiedIds = otherIds.filter(id => !trusted.has(id) && !automaticFirstIds.includes(id));
-  const changedSelected = otherIds.some(id => changed.has(id));
+  const changedSelected = otherIds.some(id => changed.has(id)) || (request && eligible.some(member =>
+    member.ownerId !== ownerId && member.devices.length > 0 &&
+    !member.devices.some(record => trusted.has(record.deviceId)) &&
+    member.devices.some(record => changed.has(record.deviceId))));
   const firstContactShown = automaticFirstIds.length > 0 || otherIds.some(id => tofuPins.has(id));
   const validateFingerprints =
     otherIds.length > 0 &&
@@ -659,26 +719,31 @@ function ScopedNativeGroupPanel({
   useEffect(() => {
     const mandatoryFirstContact = firstContactEnabled && mandatoryEncryption && !productionGroup &&
       (head === null || (head.generation === 1 && needsConsent));
+    const selectedPeer = mandatoryFirstContact && selected === null && Object.keys(fingerprints).length === 0 &&
+      eligible.length === 2 && selectedForApproval.length === 2 && selectedForApproval.includes(self ?? "") &&
+      otherIds.length === 1 && ownerOf(otherIds[0]!) !== ownerId ? otherIds[0] : undefined;
+    const autoPeer = selectedPeer ?? singlePeer;
     if ((!accountDefault && !mandatoryFirstContact) || !productionDm || (closedNative && !mandatoryFirstContact) || busy || failed || blocked ||
-        pending || restartOpen || !singlePeer || (!trusted.has(singlePeer) && !automaticFirstIds.includes(singlePeer)) ||
+        pending || restartOpen || !autoPeer || (!trusted.has(autoPeer) && !automaticFirstIds.includes(autoPeer)) ||
         snapshot?.locallyBlocked || (!snapshot?.status.asyncSetupAvailable && snapshot?.status.asyncSetup !== "async-v1") ||
         typeof document === "undefined" || document.visibilityState !== "visible" || navigator.onLine === false ||
         unverifiedIds.length !== 0 || !currentOwner() || working.current) return;
     // Elect one deterministic automatic initiator to prevent two browsers
     // racing their locally persisted request intents. The other may still
     // initiate explicitly rather than waiting for its peer to visit.
-    const start = request && head === null && validRequest && self !== undefined && self < singlePeer;
+    const start = request && head === null && validRequest && self !== undefined && self < autoPeer;
     const consent = needsConsent && validConsent && selectedForApproval.length === 2 &&
-      (trusted.has(singlePeer) || (mandatoryFirstContact && automaticFirstIds.includes(singlePeer)));
+      (trusted.has(autoPeer) || (mandatoryFirstContact && automaticFirstIds.includes(autoPeer)));
     if (!start && !consent) return;
-    const key = JSON.stringify([start ? "request" : "consent", head, singlePeer]);
+    const key = JSON.stringify([start ? "request" : "consent", head, autoPeer]);
     if (autoAttempted.current.has(key)) return;
     autoAttempted.current.add(key);
     void runRef.current(start
       ? { kind: "request", selectedDeviceIds: selectedIds, fingerprints: {}, ...(automaticFirstIds.length ? { firstUseDeviceIds: automaticFirstIds } : {}), expectedHead: null }
       : { kind: "consent", fingerprints: {}, ...(automaticFirstIds.length ? { firstUseDeviceIds: automaticFirstIds } : {}), expectedHead: head });
   }, [accountDefault, productionDm, productionGroup, closedNative, busy, failed, blocked, pending, restartOpen,
-    firstContactEnabled, mandatoryEncryption, singlePeer, snapshot, request, head, validRequest, needsConsent, validConsent]);
+    firstContactEnabled, mandatoryEncryption, singlePeer, snapshot, request, head, validRequest, needsConsent, validConsent,
+    selected, fingerprints]);
   // A saved approval or a roster returned by the server is not local proof
   // of key ownership. Do not mark the conversation ready on those alone.
   const interrupted = failed || policyWaiting || blocked || !!snapshot?.locallyBlocked || status?.state === "invalidated";
