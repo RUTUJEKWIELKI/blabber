@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { createSharedRateLimiter } from "@blabber/api/lib/rate-limit";
+import { requireProductionQuota } from "./native-mls-production-quota";
 import { stepUpState } from "@blabber/api/lib/step-up";
 import type { NativeMediaStore } from "@blabber/api/lib/native-mls-attachment-storage";
 import { NativeMlsFault, nativeMlsAdmissionTransaction, requireNativeMls as check,
@@ -27,10 +28,10 @@ export function registerNativeMlsFilePreference(app:FastifyInstance,{db,origin,r
   app.post("/api/secure-messages/mls/production-media-preference",{bodyLimit:1024},async(req,reply)=>{
     reply.headers({"Cache-Control":"private, no-store","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"});
     try{
-      check(await ip.allow(req.ip),429,"rate_limited");
+      await requireProductionQuota(ip,req.ip);
       check(origin==="https://www.incommon.rocks"&&req.headers.origin===origin&&nativeMlsProductionRequestHost(req.headers.host)&&
         !req.headers.authorization&&!req.headers["content-encoding"]&&/^application\/json(?:;|$)/i.test(req.headers["content-type"]??""),403,"forbidden");
-      const actor=await session(req);check(actor,401,"session_required");check(await owner.allow(actor.userId),429,"rate_limited");
+      const actor=await session(req);check(actor,401,"session_required");await requireProductionQuota(owner,actor.userId);
       const parsed=body.safeParse(req.body);check(parsed.success,400,"invalid_request");
       check(parsed.data.expectedOwnerId===actor.userId,403,"forbidden");
       const decision=parsed.data.decision;
@@ -54,6 +55,7 @@ export function registerNativeMlsFilePreference(app:FastifyInstance,{db,origin,r
     }catch(error){
       const fault=error instanceof NativeMlsFault?error:new NativeMlsFault(503,"unavailable");
       if(fault.status===429)reply.header("Retry-After","60");
+      else if(fault.code==="rate_limit_unavailable")reply.header("Retry-After","30");
       return reply.code(fault.status).send({error:fault.code});
     }
   });

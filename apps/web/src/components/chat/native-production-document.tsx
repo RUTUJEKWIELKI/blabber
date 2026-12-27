@@ -1,3 +1,5 @@
+import { useAdmissionWait } from "./use-admission-wait";
+import { nativeAdmissionWait } from "@/lib/i18n/native-admission-wait";
 import { CircleAlert, LoaderCircle, LockKeyhole, Settings } from "lucide-react";
 import { Button } from "@blabber/ui/components/button";
 import { useQuery } from "@tanstack/react-query";
@@ -50,6 +52,7 @@ function ScopedDocument({ ownerId, conversationId, children }: Props) {
     },
     enabled:allowed && online,staleTime:0,gcTime:0,retry:false,refetchOnWindowFocus:true,refetchOnReconnect:true,refetchInterval:15_000,
   });
+  const retryAt = useAdmissionWait(query.error);
   const waiting = allowed && online && (query.isPending || (query.isSuccess && !query.isFetchedAfterMount));
   const slow = useSlowNativeRead(waiting && query.isFetching ? JSON.stringify([ownerId, conversationId]) : null);
   // Never start from a cached decision while offline. A connection hint alone
@@ -66,10 +69,10 @@ function ScopedDocument({ ownerId, conversationId, children }: Props) {
       {waiting ? <p role="status" className="flex items-center gap-2 text-sm"><LoaderCircle className="size-4 shrink-0 motion-safe:animate-spin" aria-hidden="true"/>{slow ? nativeConnectionCopy(language, "slow") : t("common.loading")}</p> :
         <p role="alert" className="flex items-start gap-3 text-sm leading-relaxed">
           <CircleAlert className="mt-0.5 size-5 shrink-0 text-muted-foreground" aria-hidden="true"/>
-          {accountFirst ? guide.accountFirst : allowed && query.isError ? nativeConnectionCopy(language, "unavailable") : nativeRequiredCopy(language).unavailable}
+          {retryAt ? nativeAdmissionWait(language,retryAt) : accountFirst ? guide.accountFirst : allowed && query.isError ? nativeConnectionCopy(language, "unavailable") : nativeRequiredCopy(language).unavailable}
         </p>}
       {accountFirst && <a className={workspaceAction} href="/settings?section=account#settings-account-e2ee"><Settings className="size-4" aria-hidden="true"/>{t("nav.settings")}</a>}
-      {allowed && query.isError && <Button type="button" className="min-h-11" variant="outline" disabled={query.isFetching} onClick={() => void query.refetch()}>{t("common.tryAgain")}</Button>}
+      {allowed && query.isError && <Button type="button" className="min-h-11" variant="outline" disabled={query.isFetching || !!retryAt} onClick={() => void query.refetch()}>{t("common.tryAgain")}</Button>}
     </section>}
   </NativeWorkspaceFrame>;
 }

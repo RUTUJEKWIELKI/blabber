@@ -1,3 +1,4 @@
+import { nativeAdmissionWait } from "@/lib/i18n/native-admission-wait";
 import type { ReactNode } from "react";
 import { QueryClient,QueryClientProvider } from "@tanstack/react-query";
 import { act,render,screen,waitFor } from "@testing-library/react";
@@ -166,4 +167,21 @@ describe("connection recovery never retries a write",()=>{
    await act(async()=>document.dispatchEvent(new Event("visibilitychange")));
    expect(api.read).not.toHaveBeenCalled();expect(api.prepare).not.toHaveBeenCalled();
  });
+});
+
+it("does not fetch an account fallback for a denied DM when plaintext is already forbidden",async()=>{
+  const writer=vi.fn();
+  api.read.mockResolvedValue({...plain,eligible:false,mode:"off",acceptingNew:false});
+  mount("room",writer,true);
+  await waitFor(()=>expect(writer).toHaveBeenLastCalledWith(false));
+  expect(api.read).toHaveBeenCalledOnce();
+  expect(api.prepare).not.toHaveBeenCalled();
+});
+it("localizes the cooldown time in every supported language",()=>{
+  const at=Date.UTC(2026,10,1,13,22,33);
+  for(const language of SUPPORTED_LANGUAGES) {
+    const value=nativeAdmissionWait(language,at);
+    expect(value).toContain(new Intl.DateTimeFormat(language,{hour:"numeric",minute:"2-digit",second:"2-digit"}).format(at));
+    expect(value).not.toContain("{time}");
+  }
 });

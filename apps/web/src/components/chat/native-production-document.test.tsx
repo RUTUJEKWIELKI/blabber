@@ -1,3 +1,4 @@
+import { AdmissionWait } from "@/lib/e2ee/native-admission-cooldown";
 import { QueryClient,QueryClientProvider } from "@tanstack/react-query";
 import { act,render,screen,waitFor } from "@testing-library/react";
 import { afterEach,beforeEach,describe,expect,it,vi } from "vitest";
@@ -111,4 +112,14 @@ it("does not enter from a previously cached allow or a response from the prior r
   expect(screen.queryByTestId("browser-preparation")).toBeNull();
   view.rerender(renderGate("b"));await screen.findByRole("alert");
   await act(async()=>finish(base));expect(screen.queryByTestId("browser-preparation")).toBeNull();
+});
+
+it("shows a timed read-only pause instead of a retry loop or crypto controls", async () => {
+  const waitUntil = Date.now()+60_000;
+  admission.mockRejectedValue(new AdmissionWait("dm",waitUntil));
+  mount("dm");
+  expect(await screen.findByRole("alert")).toHaveTextContent("Try again after");
+  expect(screen.getByRole("button",{name:"common.tryAgain"})).toBeDisabled();
+  expect(screen.queryByTestId("browser-preparation")).toBeNull();
+  expect(admission).toHaveBeenCalledOnce();
 });

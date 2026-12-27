@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { FastifyInstance } from "fastify";
 import type { Database } from "@blabber/db";
 import { createSharedRateLimiter } from "@blabber/api/lib/rate-limit";
+import { requireProductionQuota } from "./native-mls-production-quota";
 import { stepUpState } from "@blabber/api/lib/step-up";
 import { nativeMlsProductionRequestHost } from "./native-mls-production";
 import { nativeMlsAdmissionTransaction, NativeMlsFault as Fault, requireNativeMls as assertAllowed,
@@ -72,10 +73,10 @@ export function registerNativeMlsProductionLifecycle(app:FastifyInstance,{db,ori
   for(const action of ["admission","consent","prepare"] as const)app.post("/api/secure-messages/mls/production-"+action,{bodyLimit:2048},async(req,reply)=>{
     reply.header("Cache-Control","private, no-store").header("Referrer-Policy","no-referrer").header("X-Content-Type-Options","nosniff");
     try{
-      assertAllowed(await ip.allow(req.ip),429,"rate_limited");
+      await requireProductionQuota(ip,req.ip);
       assertAllowed(req.headers.origin===origin&&nativeMlsProductionRequestHost(req.headers.host)&&!req.headers.authorization&&/^application\/json(?:;|$)/i.test(req.headers["content-type"]??""),403,"forbidden");
       const actor=await session(req); assertAllowed(actor,401,"session_required");
-      assertAllowed(await owner.allow(actor.userId),429,"rate_limited");
+      await requireProductionQuota(owner,actor.userId);
       const parsed=(action==="consent"?consentRequest:action==="prepare"?prepareRequest:statusRequest).safeParse(req.body);
       assertAllowed(parsed.success,400,"invalid_request");
       assertAllowed(parsed.data.expectedOwnerId===actor.userId,403,"forbidden");
@@ -122,6 +123,7 @@ export function registerNativeMlsProductionLifecycle(app:FastifyInstance,{db,ori
     }catch(error){
       const fault=error instanceof Fault?error:new Fault(503,"unavailable");
       if(fault.status===429)reply.header("Retry-After","60");
+      else if(fault.code==="rate_limit_unavailable")reply.header("Retry-After","30");
       return reply.code(fault.status).send({error:fault.code});
     }
   });

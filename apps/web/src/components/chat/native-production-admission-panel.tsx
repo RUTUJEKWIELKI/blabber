@@ -1,3 +1,5 @@
+import { useAdmissionWait } from "./use-admission-wait";
+import { nativeAdmissionWait } from "@/lib/i18n/native-admission-wait";
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
@@ -47,6 +49,7 @@ function Panel({ownerId, conversationId, onLegacyWriterChange,required=false,reg
   const [snapshot,setSnapshot] = useState<ProductionAdmission|null>(null);
   const [busy,setBusy] = useState(false);
   const [problem,setProblem] = useState<ProductionAdmissionError["code"]|"manual_prepare"|null>(null);
+  const retryAt = useAdmissionWait(problem === "unavailable" ? "dm" : null);
   const online = useNativeOnline();
   const [revision,setRevision] = useState({number:0, reconcileOnly:false});
   const refresh = (reconcileOnly = false) => setRevision(r => ({number:r.number+1,reconcileOnly}));
@@ -78,7 +81,7 @@ function Panel({ownerId, conversationId, onLegacyWriterChange,required=false,reg
         if(!valid())return;
         // Room denials intentionally redact all enrollment state. Ask only for
         // this viewer’s account preference, never infer permission from denial.
-        const account=conversationId && onLegacyWriterChange && !next.eligible?
+        const account=!required && conversationId && onLegacyWriterChange && !next.eligible?
           await readProductionAdmission(ownerId,undefined,controller.signal):next;
         if(!valid())return;
         onLegacyWriterChange?.(!required && account.eligible && !account.accountWideDm && !next.accountWideDm && next.mode!=="active");
@@ -188,7 +191,7 @@ function Panel({ownerId, conversationId, onLegacyWriterChange,required=false,reg
   const settingsLink=<Link to="/settings" search={{section:"account"}} hash="settings-account-e2ee" className={control}>{labels.setup}</Link>;
   const primary=problem==="step_up_required"?<Button type="button" className="min-h-11" disabled={busy || !online} onClick={()=>void stepUp()}>{t("stepUp.confirmIdentity")}</Button>:
     problem==="manual_prepare" ? <Button type="button" className="min-h-11" variant="outline" disabled={busy || !online} onClick={()=>refresh()}>{copy.setup}</Button>:
-    problem==="unavailable" || problem==="pending_legacy_writes" || denied ? <Button type="button" variant="ghost" className="min-h-11" disabled={busy || !online} onClick={()=>refresh()}>{t("common.tryAgain")}</Button>:
+    problem==="unavailable" || problem==="pending_legacy_writes" || denied ? <Button type="button" variant="ghost" className="min-h-11" disabled={busy || !online || !!retryAt} onClick={()=>refresh(true)}>{t("common.tryAgain")}</Button>:
     !actionable?null:conversationId?
       ready||active?<a href={nativeThreadPath(conversationId)} className={control}>{copy.setup}</a>:
       accepting&&!snapshot?.accountWideDm&&!snapshot?.ownApproved?settingsLink:
@@ -228,7 +231,7 @@ function Panel({ownerId, conversationId, onLegacyWriterChange,required=false,reg
     </div>
     {!online && <NativeOfflineNotice/>}
     {problem==="pending_legacy_writes"&&<p role="alert" className="pb-2 text-sm text-muted-foreground">{labels.pendingWrites}</p>}
-    {online && problem==="unavailable"&&<p role="alert" className="pb-2 text-sm text-muted-foreground">{nativeConnectionCopy(language,"unavailable")}</p>}
+    {online && problem==="unavailable"&&<p role="alert" className="pb-2 text-sm text-muted-foreground">{retryAt ? nativeAdmissionWait(language,retryAt) : nativeConnectionCopy(language,"unavailable")}</p>}
     <div id={detailsId} hidden={!expanded} className="space-y-2 border-t border-border py-3 text-sm text-muted-foreground">
       <p>{filePreference?labels.scope:copy.description}</p>{filePreference&&<a className="inline-flex min-h-11 items-center text-primary-text underline" href="/settings?section=account#settings-account-encrypted-files">{filePreference.allowFiles}</a>}<p>{nativePolicyIntroCopy(language).backupUnavailable}</p><p>{copy.pilotLimits}</p>
       <p>{nativeDmOfflineCopy(language).delivery}</p>
