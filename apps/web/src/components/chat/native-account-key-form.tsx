@@ -55,7 +55,7 @@ export function NativeAccountKeyForm({publicKey, busy, onUse, onReset}: Props) {
     if (resetting) {
       // Only a deliberate, separately downloaded replacement and the exact
       // confirmation text can reach this non-retried action.
-      if (!publicKey || !onReset || !generated || !saved || !exported || confirmation !== RESET_CONFIRMATION || uncertain) return;
+      if (!onReset || !generated || !saved || !exported || confirmation !== RESET_CONFIRMATION || uncertain) return;
       try {await onReset(generated.credential);}
       catch {if (current()) {clear(); setUncertain(true);} }
       return;
@@ -135,7 +135,7 @@ export function NativeAccountKeyForm({publicKey, busy, onUse, onReset}: Props) {
         <Button type="submit" className={ctl} disabled={disabled || !text || !trusted}>{recovery.newDevice}</Button>
       </form>
     </>)}
-    {publicKey && onReset && <Button type="button" variant="ghost" className={ctl} disabled={disabled} onClick={() => {
+    {(publicKey || error === "original" || resetting) && onReset && <Button type="button" variant="ghost" className={ctl} disabled={disabled} onClick={() => {
       clear(); setError(null); setResetting(!resetting);
     }}>{resetting ? t("common.cancel") : recovery.lost}</Button>}
   </section>;

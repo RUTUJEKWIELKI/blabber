@@ -58,7 +58,7 @@ model NativeMlsAccountRecovery {
   identity  NativeMlsIdentity @relation(fields: [ownerId], references: [ownerId], onDelete: Cascade, onUpdate: Restrict)
   publicKey String @unique
   version   Int @default(1)
-  createdAt DateTime @default(now())
+  createdAt DateTime @default(dbgenerated("(CURRENT_TIMESTAMP AT TIME ZONE 'UTC'::text)"))
   retiredAt DateTime?
   @@id([ownerId, version])
   @@map("native_mls_account_recovery")

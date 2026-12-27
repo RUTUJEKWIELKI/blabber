@@ -161,6 +161,11 @@ it("protects the original browser when a legacy account already owns a device",a
   await user.click(screen.getByRole("button",{name:"Save"}));
   expect(await screen.findByRole("alert")).toHaveTextContent("already set up for your messages");
   expect(screen.queryByRole("button",{name:"Create recovery key"})).toBeNull();
+  expect(mock.reset).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("button",{name:"I lost my key"}));
+  expect(screen.getByRole("alert")).toHaveTextContent("revokes all your existing devices");
+  expect(screen.getByRole("button",{name:"Create recovery key"})).toBeVisible();
+  expect(mock.reset).not.toHaveBeenCalled();
   expect(mock.forget).not.toHaveBeenCalled();expect(mock.revoke).not.toHaveBeenCalled();
 });
 

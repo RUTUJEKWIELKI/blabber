@@ -53,16 +53,16 @@ test("production device recovery: own account only, step-up, bound file, no hist
   assert.ok(["localhost","127.0.0.1"].includes(dbUrl.hostname)); assert.equal(dbUrl.pathname,"/blabber_test"); assert.equal(dbUrl.username,"blabber");
   assert.ok(process.execArgv.some(x=>x.endsWith("/db/test/local-postgres.mjs")));
   const db = createPrismaClient({DATABASE_URL:dbUrl.href});
-  const owner=randomUUID(), newcomer=randomUUID(), sid=randomUUID(), sid2=randomUUID(), room=randomUUID();
+  const owner=randomUUID(), newcomer=randomUUID(), lostOriginal=randomUUID(), sid=randomUUID(), sid2=randomUUID(), sid3=randomUUID(), room=randomUUID();
   const origin="https://www.incommon.rocks", host="www.incommon.rocks";
-  const sessions = [{userId:owner,sessionId:sid}, {userId:newcomer,sessionId:sid2}];
+  const sessions = [{userId:owner,sessionId:sid}, {userId:newcomer,sessionId:sid2}, {userId:lostOriginal,sessionId:sid3}];
   const apps=sessions.map(()=>Fastify());
   t.after(async()=>{
     await Promise.all(apps.map(x=>x.close()));
     await db.$executeRaw`UPDATE native_mls_account_recovery_policy SET enabled=false`;
     await db.$executeRaw`UPDATE native_mls_production_enrollment_policy SET "acceptingNew"=false WHERE id='ordinary-dm-v1'`;
     await db.conversation.deleteMany({where:{id:room}});
-    await db.user.deleteMany({where:{id:{in:[owner,newcomer]}}});
+    await db.user.deleteMany({where:{id:{in:[owner,newcomer,lostOriginal]}}});
     await db.$disconnect();
   });
   assert.equal((await db.$queryRaw<{enabled:boolean}[]>`SELECT enabled FROM native_mls_account_recovery_policy`)[0]!.enabled,false);
@@ -83,7 +83,7 @@ test("production device recovery: own account only, step-up, bound file, no hist
   const checked=(r:Awaited<ReturnType<typeof api>>,status=200)=>{assert.equal(r.statusCode,status,r.body);return r.json();};
   for (const [i,s] of sessions.entries()) {
     checked(await api(i,"production-consent",{expectedOwnerId:s.userId,decision:"approve"}));
-    checked(await api(i,"production-consent",{expectedOwnerId:s.userId,conversationId:room,decision:"approve"}));
+    if (i<2) checked(await api(i,"production-consent",{expectedOwnerId:s.userId,conversationId:room,decision:"approve"}));
   }
   const first=fixtureSigner(), second=fixtureSigner(), root=fixtureSigner(), wrong=fixtureSigner();
   const mls1=randomBytes(32).toString("base64url"),mls2=randomBytes(32).toString("base64url");
@@ -101,6 +101,11 @@ test("production device recovery: own account only, step-up, bound file, no hist
       ...(c.operation==="enroll"?{mlsPublicKey:mls}:{}),...(recovery?{recovery:{publicKey:recovery.publicKey,
         proof:recovery.sign(bytes),bindingProof:leaf.sign(bytes)}}:{})};
   };
+  // An old browser enrolled before account recovery was introduced; it is
+  // no longer available to the owner, and no account recovery root exists.
+  const legacyOnly=fixtureSigner(), legacyOnlyMls=randomBytes(32).toString("base64url");
+  const legacyOnlyChallenge=await challenge(2,legacyOnly);
+  checked(await api(2,"device/complete",proof(legacyOnlyChallenge,legacyOnly,legacyOnlyMls)));
   const initial=await challenge(0,first);
   checked(await api(0,"device/complete",proof(initial,first,mls1)));
   const fresh=await challenge(0,second);
@@ -212,4 +217,24 @@ test("production device recovery: own account only, step-up, bound file, no hist
   assert.equal(checked(await api(0,"device/complete",proof(nextChallenge,next,mlsNext,resetRoot))).credentialState,"candidate");
   assert.equal(await db.nativeMlsDevice.count({where:{ownerId:owner,revokedAt:null}}),1);
   assert.equal(await db.nativeMlsDevice.count({where:{ownerId:newcomer,revokedAt:null}}),1);
+
+  // Mandatory recovery must not strand accounts with an inaccessible old
+  // browser and no recovery key. Only the explicit fresh-start protocol can
+  // register a root without proof of that original browser.
+  assert.deepEqual(checked(await status(2)),{required:true,configured:false,publicKey:null});
+  const replacementRoot=fixtureSigner();
+  const replacement=checked(await api(2,"device/recovery-reset-challenge",{
+    expectedOwnerId:lostOriginal,publicKey:replacementRoot.publicKey,confirmation:intent}));
+  assert.equal(replacement.version,1); assert.equal(replacement.accountUuid,legacyOnlyChallenge.accountUuid);
+  const replacementProof={expectedOwnerId:lostOriginal,confirmation:intent,challengeId:replacement.challengeId,
+    proof:replacementRoot.sign(JSON.stringify(["incommon:native-account-recovery-reset:v1",intent,origin,lostOriginal,
+      replacement.accountUuid,replacement.challengeId,replacement.expiresAt,replacement.version,replacement.publicKey]))};
+  assert.deepEqual(checked(await api(2,"device/recovery-reset-complete",replacementProof)),
+    {reset:true,publicKey:replacementRoot.publicKey,version:1,revokedDevices:1});
+  assert.deepEqual(checked(await status(2)),{required:true,configured:true,publicKey:replacementRoot.publicKey});
+  checked(await api(2,"device/challenge",{expectedOwnerId:lostOriginal,operation:"check",deviceId:legacyOnlyChallenge.deviceId}),404);
+  assert.equal(await db.nativeMlsDevice.count({where:{ownerId:lostOriginal,revokedAt:{not:null}}}),1);
+  const replacementLeaf=fixtureSigner(), replacementMls=randomBytes(32).toString("base64url");
+  const replacementEnrollment=await challenge(2,replacementLeaf);
+  assert.equal(checked(await api(2,"device/complete",proof(replacementEnrollment,replacementLeaf,replacementMls,replacementRoot))).credentialState,"candidate");
 });

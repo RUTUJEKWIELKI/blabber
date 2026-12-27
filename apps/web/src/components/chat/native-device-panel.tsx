@@ -143,7 +143,7 @@ function DevicePanel({ownerId, recovery, onRecoveryChange}: {ownerId: string; re
     } finally { working.current = false; if (alive.current) setBusy(false); }
   }
   async function reset(credential: NativeAccountRecoveryCredential) {
-    if (working.current || local !== null || !recovery?.required || !recovery.configured) throw Error("NATIVE_RECOVERY_RESET_UNAVAILABLE");
+    if (working.current || local !== null || !recovery?.required) throw Error("NATIVE_RECOVERY_RESET_UNAVAILABLE");
     working.current = true; interaction.current++; setBusy(true);
     const controller = new AbortController(); resetOperation.current = controller;
     try {
@@ -193,7 +193,7 @@ function DevicePanel({ownerId, recovery, onRecoveryChange}: {ownerId: string; re
         <details className="min-w-0"><summary className="min-h-11 cursor-pointer content-center text-sm text-primary-text">{dm.fingerprint}</summary>
           <p className="mb-2 text-sm text-muted-foreground">{guide.share}</p><NativeOwnFingerprint ownerId={ownerId} fingerprint={fingerprint}/></details>)}
       {justReset && <p role="status" className="rounded-xl bg-muted p-3 text-sm">{keyLabels.resetDone}</p>}
-      {needsKey && <NativeAccountKeyForm key={ownerId + ":" + (recovery?.publicKey ?? "create")} busy={busy} publicKey={recovery!.publicKey} onReset={local === null && recovery?.required && recovery.configured ? reset : undefined} onUse={credential => run(localReady ? "check" : "enroll", undefined, credential, "tofu-v1")}/>}
+      {needsKey && <NativeAccountKeyForm key={ownerId + ":" + (recovery?.publicKey ?? "create")} busy={busy} publicKey={recovery!.publicKey} onReset={local === null && recovery?.required ? reset : undefined} onUse={credential => run(localReady ? "check" : "enroll", undefined, credential, "tofu-v1")}/>}
       {offerTrust && <div className="space-y-2 rounded-xl bg-muted/50 p-3"><p className="text-sm leading-relaxed">{keyLabels.contactTrust}</p>
         <Button type="button" className={control} disabled={busy} onClick={() => void run("check", undefined, undefined, "tofu-v1")}>{keyLabels.acceptTrust}</Button></div>}
       <footer className="flex flex-wrap gap-2">
