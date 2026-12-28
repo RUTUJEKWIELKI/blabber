@@ -17,9 +17,9 @@
     "@blabber/auth": "workspace:*",
     "@blabber/db": "workspace:*",
     "@fastify/cors": "^11.4.3",
-    "@fastify/rate-limit": "11.3.0",
-    "@hono/trpc-server": "^0.4.2",
-    "@neon/realtime": "^0.2.3",
+    "@fastify/rate-limit": "11.3.1",
+    "@hono/trpc-server": "^0.4.3",
+    "@neon/realtime": "^0.3.0",
     "@trpc/server": "catalog:",
     "better-auth": "catalog:",
     "dotenv": "^18.0.10",
@@ -32,7 +32,7 @@
   "devDependencies": {
     "@blabber/config": "workspace:*",
     "@types/node": "catalog:",
-    "tsdown": "^0.23.7",
+    "tsdown": "^0.23.12",
     "tsx": "^4.23.16",
     "typescript": "catalog:"
   }
