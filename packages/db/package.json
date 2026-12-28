@@ -22,7 +22,7 @@
   },
   "devDependencies": {
     "@blabber/config": "workspace:*",
-    "prisma": "^7.10.1",
+    "prisma": "^8.0.1",
     "typescript": "catalog:",
     "varlock": "catalog:"
   }
